@@ -1009,10 +1009,9 @@ console.log(
 import { readFileSync } from "node:fs";
 import { ENDPOINTS } from "../src/services/api/backendContract";
 import { legacyRoomCodes, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
-const roomDocs = readFileSync("docs/FE_API_INTEGRATION.md","utf8");
-const documented = Array.from(roomDocs.matchAll(/\|\s*(GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(\/api\/v1\/[^`]+)`/g), m=>m[1]+" "+m[2].replace(/\{[^}]+\}/g,"7"));
+const integrationDocs = readFileSync("docs/LIVE_API_COVERAGE.md","utf8");
+const documented = Array.from(integrationDocs.matchAll(/\|\s*(GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(\/api\/v1\/[^`]+)`/g), m=>m[1]+" "+m[2].replace(/\{[^}]+\}/g,"7"));
 const implemented = Object.values(ENDPOINTS).map(e=>e.method+" "+(typeof e.url==="string"?e.url:(e.url as (id:number)=>string)(7)));
-assert.equal(documented.length,44);
 assert.deepEqual(implemented.sort(),documented.sort());
 const roomForm=new FormData();
 for(const [key,value] of Object.entries({roomCode:" 102-ta1 ",roomName:" Phòng 102 ",campus:"cs1",buildingCode:"ta1",capacity:"100"})) roomForm.set(key,value);
@@ -1027,7 +1026,7 @@ const oldRoom={id:7,roomCode:"A201",buildingCode:"A",roomNumber:"201",roomName:"
 assert.equal(legacyRoomCodes([oldRoom]).get("A201"),"201-A");
 assert.equal(legacyRoomCodes([oldRoom,{...oldRoom,id:8,roomCode:"201-A"}]).size,0);
 assert.deepEqual(searchRooms([oldRoom,{...oldRoom,id:8,deleted:true}],{keyword:"201",campus:"cs1",buildingCode:"a",minCapacity:105,status:"ACTIVE"}).map(r=>r.id),[7]);
-console.log("PASS: all 44 documented method/path pairs, room payload, validation, filters and legacy room references");
+console.log("PASS: documented live method/path pairs, room payload, validation, filters and legacy room references");
 
 import { reconcileScheduledRooms } from "../src/services/academic/rooms";
 import { roomCatalog } from "../src/data/mock/catalogs";

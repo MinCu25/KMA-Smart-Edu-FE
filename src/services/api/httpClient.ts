@@ -1,5 +1,8 @@
 import type { ApiResponse, FieldErrorDetail } from "../../types/dto";
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, "");
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(
+  /\/+$/,
+  "",
+);
 export const backendEnabled = import.meta.env?.VITE_AUTH_MODE === "api";
 export class ApiError extends Error {
   constructor(
@@ -13,12 +16,14 @@ export class ApiError extends Error {
   }
 }
 /** Paths/methods must come from the backend Controller once implemented. */
-export async function apiRequest<T>(
+async function requestResponse(
   path: string,
-  init: RequestInit = {},
+  init: RequestInit,
   accessToken?: string,
-): Promise<T | undefined> {
-  if (API_BASE_URL === undefined) throw new Error("Chưa cấu hình VITE_API_BASE_URL.");
+  accept = "application/json",
+): Promise<Response> {
+  if (API_BASE_URL === undefined)
+    throw new Error("Chưa cấu hình VITE_API_BASE_URL.");
   const headers = new Headers(init.headers);
   if (
     init.body &&
@@ -26,7 +31,7 @@ export async function apiRequest<T>(
     !headers.has("Content-Type")
   )
     headers.set("Content-Type", "application/json");
-  headers.set("Accept", "application/json");
+  headers.set("Accept", accept);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let response: Response;
   try {
@@ -40,6 +45,41 @@ export async function apiRequest<T>(
       0,
     );
   }
+  return response;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  accessToken?: string,
+): Promise<T | undefined> {
+  return responseData<T>(await requestResponse(path, init, accessToken));
+}
+
+const spreadsheetType =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+export async function apiSpreadsheet(
+  path: string,
+  init: RequestInit,
+  accessToken: string,
+) {
+  const response = await requestResponse(
+    path,
+    init,
+    accessToken,
+    `${spreadsheetType}, application/json`,
+  );
+  if (
+    response.ok &&
+    response.headers.get("Content-Type")?.includes(spreadsheetType)
+  )
+    return response.blob();
+  await responseData(response);
+  throw new ApiError("Backend chưa trả tệp Excel.", response.status);
+}
+
+async function responseData<T>(response: Response): Promise<T | undefined> {
   if (response.status === 204) return undefined;
   let body: ApiResponse<T>;
   try {
@@ -48,14 +88,24 @@ export async function apiRequest<T>(
     throw new ApiError("Backend không trả về JSON hợp lệ.", response.status);
   }
   if (!body || typeof body !== "object" || Array.isArray(body))
-    throw new ApiError("Backend trả dữ liệu không đúng định dạng.", response.status);
+    throw new ApiError(
+      "Backend trả dữ liệu không đúng định dạng.",
+      response.status,
+    );
   if (!response.ok || body.success === false)
     throw new ApiError(
-      typeof body.message === "string" && body.message ? body.message : `Lỗi HTTP ${response.status}`,
+      typeof body.message === "string" && body.message
+        ? body.message
+        : `Lỗi HTTP ${response.status}`,
       response.status,
       body.code ?? undefined,
       Array.isArray(body.errors)
-        ? body.errors.filter(item => item && typeof item.field === "string" && typeof item.message === "string")
+        ? body.errors.filter(
+            (item) =>
+              item &&
+              typeof item.field === "string" &&
+              typeof item.message === "string",
+          )
         : [],
     );
   if (body.success !== true)

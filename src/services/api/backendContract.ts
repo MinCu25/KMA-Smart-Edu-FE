@@ -2,6 +2,49 @@ import { API_URLS } from "../../../docs/fe-api-contract";
 export * from "../../../docs/fe-api-contract";
 
 export const ENDPOINTS = {
+  facultyOptions: { method: "GET", url: "/api/v1/faculties" },
+  majorOptions: { method: "GET", url: "/api/v1/majors" },
+  cohortOptions: { method: "GET", url: "/api/v1/cohorts" },
+  createTimetablePlan: { method: "POST", url: API_URLS.timetables.createPlan },
+  readTimetablePlan: { method: "GET", url: API_URLS.timetables.planDetail },
+  stopTimetablePlan: { method: "POST", url: API_URLS.timetables.stopPlan },
+  applyTimetablePlan: { method: "POST", url: API_URLS.timetables.applyPlan },
+  publishClasses: { method: "POST", url: API_URLS.moduleClasses.publish },
+  withdrawClasses: {
+    method: "POST",
+    url: API_URLS.moduleClasses.withdrawPublication,
+  },
+  rosterOptions: { method: "GET", url: API_URLS.moduleClassRosters.list },
+  classRoster: { method: "GET", url: API_URLS.moduleClassRosters.detail },
+  scoreRoster: { method: "GET", url: API_URLS.processScores.detail },
+  importScores: { method: "POST", url: API_URLS.processScores.import },
+  updateScores: { method: "PATCH", url: API_URLS.processScores.update },
+  academicOverview: { method: "GET", url: API_URLS.studentAcademics.overview },
+  academicTranscript: {
+    method: "GET",
+    url: API_URLS.studentAcademics.transcript,
+  },
+  studentCurriculum: {
+    method: "GET",
+    url: API_URLS.studentAcademics.curriculum,
+  },
+  registrationOptions: { method: "GET", url: API_URLS.enrollments.options },
+  registerEnrollment: { method: "POST", url: API_URLS.enrollments.register },
+  dropEnrollment: { method: "POST", url: API_URLS.enrollments.drop },
+  studentWeekly: { method: "GET", url: API_URLS.timetables.studentWeekly },
+  lecturerWeekly: { method: "GET", url: API_URLS.timetables.lecturerWeekly },
+  semesterWeekly: { method: "GET", url: API_URLS.timetables.semesterWeekly },
+  sendChat: { method: "POST", url: API_URLS.ai.chat },
+  chatSessions: { method: "GET", url: API_URLS.ai.sessions },
+  chatSession: { method: "GET", url: API_URLS.ai.session },
+  knowledgeSources: { method: "GET", url: API_URLS.ai.knowledgeSources },
+  uploadKnowledge: { method: "POST", url: API_URLS.ai.knowledgeSources },
+  activateKnowledge: { method: "POST", url: API_URLS.ai.activateSource },
+  deactivateKnowledge: { method: "POST", url: API_URLS.ai.deactivateSource },
+  reprocessKnowledge: { method: "POST", url: API_URLS.ai.reprocessSource },
+  deleteKnowledge: { method: "DELETE", url: API_URLS.ai.deleteSource },
+  systemConfigs: { method: "GET", url: API_URLS.systemConfigs.list },
+  updateSystemConfigs: { method: "PATCH", url: API_URLS.systemConfigs.update },
   administrativeClasses: {
     method: "GET",
     url: "/api/v1/administrative-classes",
@@ -9,10 +52,6 @@ export const ENDPOINTS = {
   admissionConfiguration: {
     method: "GET",
     url: "/api/v1/student-admissions/configuration",
-  },
-  admissionPlanCreate: {
-    method: "POST",
-    url: "/api/v1/student-admissions/plans",
   },
   admissionPlanImport: {
     method: "POST",
@@ -63,19 +102,10 @@ export const ENDPOINTS = {
   studentUpdate: { method: "PUT", url: API_URLS.students.update },
   myStudentGet: { method: "GET", url: API_URLS.students.me },
   myStudentUpdate: { method: "PATCH", url: API_URLS.students.updateMe },
-  admissionPreview: { method: "POST", url: API_URLS.students.admissionPreview },
-  admissionAdjustAssignment: {
-    method: "PUT",
-    url: API_URLS.students.admissionAssignment,
-  },
-  admissionConfirm: { method: "POST", url: API_URLS.students.admissionConfirm },
   lecturersSearch: { method: "GET", url: API_URLS.lecturers.list },
   lecturerGet: { method: "GET", url: API_URLS.lecturers.detail },
   lecturerCreate: { method: "POST", url: API_URLS.lecturers.create },
-  lecturerResendNotification: {
-    method: "POST",
-    url: API_URLS.lecturers.resendAccountNotification,
-  },
+  lecturerUpdate: { method: "PUT", url: API_URLS.lecturers.detail },
   subjectsSearch: { method: "GET", url: API_URLS.subjects.list },
   subjectGet: { method: "GET", url: API_URLS.subjects.detail },
   subjectCreate: { method: "POST", url: API_URLS.subjects.create },
@@ -94,6 +124,10 @@ export const ENDPOINTS = {
   moduleClassesCreateBatch: {
     method: "POST",
     url: API_URLS.semesters.createModuleClassesBatch,
+  },
+  moduleClassConfiguration: {
+    method: "GET",
+    url: API_URLS.moduleClasses.configuration,
   },
   moduleClassesSearch: { method: "GET", url: API_URLS.moduleClasses.list },
   moduleClassGet: { method: "GET", url: API_URLS.moduleClasses.detail },

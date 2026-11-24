@@ -148,9 +148,10 @@ export function EditForm({
       </div>
       {children}
       {form.errors._form?.length ? (
-        <p className="field-error" role="alert">
-          {form.errors._form.join(" ")}
-        </p>
+        <div className="form-error-summary" role="alert">
+          <strong>{form.errors._form[0]}</strong>
+          {form.errors._form.length > 1 && <ul>{form.errors._form.slice(1).map((text,i)=><li key={i}>{text}</li>)}</ul>}
+        </div>
       ) : null}
       {form.formError && (
         <p className="field-error" role="alert">

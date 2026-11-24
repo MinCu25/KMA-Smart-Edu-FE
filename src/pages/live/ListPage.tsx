@@ -1,3 +1,4 @@
+import { ClassPlanningTab } from "./TimetablePlanning";
 import { exportCsv } from "../../utils/exportCsv";
 import { useUI } from "../../context/UIContext";
 import { useEffect, useRef, useState } from "react";
@@ -216,16 +217,11 @@ export function ListPage({ page }: { page: string }) {
         />
       )}
       {tab > 0 ? (
-        <section className="card">
-          <h2>{tab === 1 ? "Xếp lịch học" : "Công bố đăng ký"}</h2>
-          <p className="empty-state">
-            Chờ API{" "}
-            {tab === 1
-              ? "phân công giảng viên và xếp lịch học"
-              : "công bố lớp và mở đăng ký"}
-            .
-          </p>
-        </section>
+        <ClassPlanningTab
+          key={tab}
+          mode={tab === 1 ? "planning" : "publication"}
+          onChanged={() => refresh((n) => n + 1)}
+        />
       ) : (
         <section
           className={

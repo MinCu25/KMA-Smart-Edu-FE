@@ -1,5 +1,9 @@
 import { useAuth } from "../../context/AuthContext";
-import { apiRequest, ApiError } from "../../services/api/httpClient";
+import {
+  apiRequest,
+  apiSpreadsheet,
+  ApiError,
+} from "../../services/api/httpClient";
 import { ENDPOINTS } from "../../services/api/backendContract";
 import type { Op } from "./catalog";
 import { useCallback } from "react";
@@ -39,6 +43,7 @@ export function useLiveRequest() {
             "adminUserResetPassword",
             "subjectDelete",
             "roomDelete",
+            "deleteKnowledge",
           ].includes(op)
         )
           throw Error("Backend chưa trả dữ liệu.");
@@ -51,6 +56,28 @@ export function useLiveRequest() {
     },
     [session, clearSession],
   );
+}
+
+export function useLiveSpreadsheet() {
+  const { session, clearSession } = useAuth();
+  return async (path: string, filename: string, init: RequestInit = {}) => {
+    if (!session) throw Error("Phiên đăng nhập đã hết hạn.");
+    try {
+      const blob = await apiSpreadsheet(path, init, session.accessToken);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401 && e.code !== 4003)
+        clearSession();
+      throw e;
+    }
+  };
 }
 
 export async function readAllPages<T>(

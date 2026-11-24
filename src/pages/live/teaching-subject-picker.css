@@ -1,0 +1,121 @@
+.teaching-picker {
+  margin-top: 20px;
+  border: 1px solid #dbe1e8;
+  border-radius: 9px;
+  padding: 16px;
+  min-width: 0;
+}
+.teaching-picker-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.teaching-picker-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.teaching-picker-heading > span {
+  color: #881c38;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.teaching-picker-hint {
+  color: #607085;
+  font-size: 0.85rem;
+  margin: 6px 0 12px;
+}
+.teaching-picked {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  max-height: 120px;
+  overflow: auto;
+}
+.teaching-picked button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #e4c6cf;
+  border-radius: 5px;
+  background: #fbf0f3;
+  color: #7b2038;
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 6px 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.student-form .teaching-search {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #bfc9d5;
+  border-radius: 6px;
+  padding: 0 10px;
+  margin: 0;
+}
+.student-form .teaching-search input {
+  border: 0 !important;
+  box-shadow: none !important;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  padding: 10px 0;
+}
+.teaching-search:focus-within {
+  outline: 2px solid #a54760;
+  outline-offset: 2px;
+}
+.teaching-options {
+  max-height: 230px;
+  overflow-y: auto;
+  margin-top: 10px;
+  overscroll-behavior: contain;
+}
+.student-form label.teaching-option {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 12px;
+  padding: 10px 8px;
+  margin: 0;
+  border-bottom: 1px solid #edf0f3;
+  cursor: pointer;
+  text-align: left;
+}
+.student-form .teaching-option input[type="checkbox"] {
+  appearance: auto;
+  width: 17px !important;
+  height: 17px !important;
+  min-height: 17px !important;
+  flex: 0 0 17px;
+  padding: 0;
+  margin: 0;
+  accent-color: #901b37;
+}
+.teaching-option > span {
+  display: grid;
+  gap: 3px;
+}
+.teaching-option strong {
+  font-size: 0.9rem;
+  font-weight: 550;
+  color: #29384b;
+}
+.teaching-option small {
+  font-size: 0.8rem;
+  color: #627086;
+}
+.teaching-option:has(input:checked) {
+  background: #fcf5f7;
+}
+.teaching-options > p {
+  padding: 14px;
+  color: #617084;
+  font-size: 0.9rem;
+}

@@ -33,6 +33,8 @@ export const names: Record<string, string> = {
   academicWarningStatus: "Trạng thái cảnh báo học vụ",
   academicWarningReason: "Lý do cảnh báo",
   statusReason: "Lý do cập nhật",
+  totalTeachingPeriods: "Tổng số tiết",
+  recruitmentYear: "Năm tuyển dụng",
   facultyId: "ID khoa",
   facultyName: "Khoa",
   lecturerCode: "Mã giảng viên",
@@ -171,9 +173,15 @@ export const catalog: Record<string, Screen> = {
     create: act(
       "lecturerCreate",
       "Thêm giảng viên",
-      "fullName! dateOfBirth! email! phone citizenId facultyId! reason!",
+      "fullName! dateOfBirth! email! phone citizenId facultyId! recruitmentYear! teachingSubjectIds! reason!",
     ),
-    actions: [act("lecturerResendNotification", "Gửi lại email tài khoản")],
+    actions: [
+      act(
+        "lecturerUpdate",
+        "Cập nhật hồ sơ",
+        "fullName dateOfBirth email phone citizenId teachingSubjectIds reason",
+      ),
+    ],
   },
   subjects: {
     title: "Danh mục học phần",
@@ -186,10 +194,14 @@ export const catalog: Record<string, Screen> = {
     create: act(
       "subjectCreate",
       "Thêm học phần",
-      "subjectCode! subjectName! credits! description",
+      "subjectCode! subjectName! credits! totalTeachingPeriods! description",
     ),
     actions: [
-      act("subjectUpdate", "Sửa học phần", "subjectName! credits! description"),
+      act(
+        "subjectUpdate",
+        "Sửa học phần",
+        "subjectName! credits! totalTeachingPeriods description",
+      ),
       act(
         "subjectSetPrerequisites",
         "Thay danh sách tiên quyết",

@@ -1,3 +1,12 @@
+import {
+  StudentAcademics,
+  StudentRegistration,
+} from "../live/StudentAcademics";
+import { TeachingPage } from "../live/TeachingPage";
+import { WeeklyPage } from "../live/WeeklyPage";
+import { LiveChat } from "../live/LiveChat";
+import { LiveKnowledge } from "../live/LiveKnowledge";
+import { LiveSystemConfigs } from "../live/LiveSystemConfigs";
 import { LiveRoomsPage } from "../academic-admin/RoomsPage";
 import { useEffect, useState } from "react";
 import { catalog } from "../live/catalog";
@@ -66,7 +75,21 @@ export function LiveAccountPage({
   onNavigate,
 }: { page: Page } & PageProps) {
   if (page === "profile") return <StudentProfile />;
-  if (page === "academic") return <><StudentProfile /><PendingPage page="academic" onNavigate={onNavigate} /></>;
+  if (page === "academic") return <StudentAcademics />;
+  if (page === "register") return <StudentRegistration />;
+  if (page === "schedule") return <WeeklyPage kind="student" />;
+  if (
+    page === "teaching-classes" ||
+    page === "lecturer-dashboard" ||
+    page === "grades"
+  )
+    return <TeachingPage grading={page === "grades"} onNavigate={onNavigate} />;
+  if (page === "teaching-schedule") return <WeeklyPage kind="lecturer" />;
+  if (page === "academic-timetable") return <WeeklyPage kind="semester" />;
+  if (page === "chat" || page === "chat-history" || page === "chat-graduation")
+    return <LiveChat page={page} onNavigate={onNavigate} />;
+  if (page === "knowledge") return <LiveKnowledge />;
+  if (page === "settings") return <LiveSystemConfigs />;
   if (page === "rooms") return <LiveRoomsPage />;
   if (page === "accounts") return <LiveAccounts />;
   if (page === "admissions") return <Admission />;

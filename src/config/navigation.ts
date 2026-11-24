@@ -1,3 +1,4 @@
+import { backendEnabled } from "../services/api/httpClient";
 import type { NavigationItem } from "../types/navigation";
 export const studentNavigation: NavigationItem[] = [
   { id: "academic", label: "Học vụ cá nhân" },
@@ -25,6 +26,9 @@ export const lecturerNavigation: NavigationItem[] = [
 ];
 export const systemNavigation: NavigationItem[] = [
   { id: "accounts", label: "Tài khoản người dùng" },
+  ...(backendEnabled
+    ? [{ id: "settings", label: "Tham số hệ thống" } as const]
+    : []),
   { id: "system-password", label: "Đổi mật khẩu" },
 ];
 export const passwordPage = {
@@ -48,10 +52,15 @@ export const roleHome = {
 
 export function accountRole(value: string) {
   switch (value) {
-    case "STUDENT": return "student";
-    case "LECTURER": return "lecturer";
-    case "ACADEMIC_ADMIN": return "academic-admin";
-    case "SYSTEM_ADMIN": return "system-admin";
-    default: throw Error("Vai trò của tài khoản chưa được hỗ trợ.");
+    case "STUDENT":
+      return "student";
+    case "LECTURER":
+      return "lecturer";
+    case "ACADEMIC_ADMIN":
+      return "academic-admin";
+    case "SYSTEM_ADMIN":
+      return "system-admin";
+    default:
+      throw Error("Vai trò của tài khoản chưa được hỗ trợ.");
   }
 }

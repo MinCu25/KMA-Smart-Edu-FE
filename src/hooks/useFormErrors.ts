@@ -26,6 +26,18 @@ export function useFormErrors(validate: (data: FormData) => FieldErrors) {
   }
   function applyError(error: unknown) {
     if (error instanceof ApiError && error.errors.length) {
+      if (error.code === 4310 || error.code === 4311) {
+        const registration = error.code === 4311;
+        const heading = registration
+          ? "Khoảng đăng ký đã chọn trùng với kỳ khác."
+          : "Khoảng thời gian học đã chọn trùng với kỳ khác.";
+        const details = error.errors.map(({message}) =>
+          message.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1")
+        );
+        setErrors({_form: [heading, ...details]});
+        setFormError("");
+        return;
+      }
       const next: FieldErrors = {};
       const general: string[] = [];
       for (const detail of error.errors) {

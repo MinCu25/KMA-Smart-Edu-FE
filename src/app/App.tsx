@@ -1,3 +1,4 @@
+import { PageErrorBoundary } from "../components/common/PageErrorBoundary";
 import { backendEnabled } from "../services/api/httpClient";
 import { LiveAccountPage } from "../pages/auth/LiveAccountPage";
 import { roleHome, passwordPage } from "../config/navigation";
@@ -19,7 +20,7 @@ export default function App() {
       "system-dashboard",
       "permissions",
       "audit",
-      "settings",
+      ...(backendEnabled ? [] : ["settings"]),
     ].includes(raw)
       ? "accounts"
       : raw;
@@ -37,7 +38,10 @@ export default function App() {
   function navigate(next: Page) {
     setShowHome(false);
     if (next === "academic-dashboard") next = "admin";
-    if (["system-dashboard", "permissions", "audit", "settings"].includes(next))
+    if (
+      ["system-dashboard", "permissions", "audit"].includes(next) ||
+      (next === "settings" && !backendEnabled)
+    )
       next = "accounts";
     dismissToast();
     window.location.hash = next;
@@ -97,7 +101,7 @@ export default function App() {
           onNavigate={navigate}
           onLogout={confirmLogout}
         >
-          {content}
+          <PageErrorBoundary key={activePage}>{content}</PageErrorBoundary>
         </AdminLayout>
       ) : (
         <StudentLayout
@@ -105,7 +109,7 @@ export default function App() {
           onNavigate={navigate}
           onLogout={confirmLogout}
         >
-          {content}
+          <PageErrorBoundary key={activePage}>{content}</PageErrorBoundary>
         </StudentLayout>
       )}
       <Toast />

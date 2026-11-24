@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useLiveData } from "./LiveData";
+import { useCallback, useEffect, useState } from "react";
 import {
   Download,
   RefreshCw,
@@ -48,8 +49,18 @@ export function Admission() {
   const [capacity, setCapacity] = useState<Record<keyof Capacity, string>>();
   const [majorId, setMajor] = useState("");
   const [cohortId, setCohort] = useState("");
-  const [total, setTotal] = useState("");
-  const [entryMode, setEntryMode] = useState<"file" | "estimate">("file");
+  type Option = { id: number; label: string };
+  const [catalogRevision, retryCatalog] = useState(0);
+  const catalogs = useLiveData(
+    useCallback(async () => {
+      const [majors, cohorts] = await Promise.all([
+        request<Option[]>("majorOptions"),
+        request<Option[]>("cohortOptions"),
+      ]);
+      return { majors, cohorts };
+    }, [request]),
+    catalogRevision,
+  );
   const [planId, setPlanId] = useState(
     () => sessionStorage.getItem("admission-plan-id") || "",
   );
@@ -136,7 +147,7 @@ export function Admission() {
         (v) => Number.isSafeInteger(Number(v)) && Number(v) > 0,
       )
     )
-      throw Error("Nhập ID ngành và khóa hợp lệ.");
+      throw Error("Chọn ngành đào tạo và khóa tuyển sinh.");
     if (
       !capacity ||
       Number(capacity.minimum) < 1 ||
@@ -354,220 +365,155 @@ export function Admission() {
           {!plan ? (
             <>
               <h2>1. Thông tin đợt nhập học</h2>
-              <p className="admission-helper">
-                Nhập ID ngành và khóa theo danh mục quản lý đào tạo.
-              </p>
+              {catalogs?.error && (
+                <p role="alert">
+                  {catalogs.error}{" "}
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => retryCatalog((n) => n + 1)}
+                  >
+                    Tải lại danh mục
+                  </button>
+                </p>
+              )}
               <div className="academic-fields">
                 <label>
-                  ID ngành
-                  <input
-                    type="number"
-                    min="1"
+                  Ngành đào tạo
+                  <select
                     value={majorId}
+                    disabled={!catalogs?.data?.majors.length}
                     onChange={(e) => setMajor(e.target.value)}
-                  />
+                  >
+                    <option value="">
+                      {catalogs?.error
+                        ? "Lỗi tải danh mục"
+                        : !catalogs?.data
+                          ? "Đang tải…"
+                          : catalogs.data.majors.length
+                            ? "Chọn ngành đào tạo"
+                            : "Chưa có ngành đào tạo"}
+                    </option>
+                    {catalogs?.data?.majors.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
                 <label>
-                  ID khóa
-                  <input
-                    type="number"
-                    min="1"
+                  Khóa tuyển sinh
+                  <select
                     value={cohortId}
+                    disabled={!catalogs?.data?.cohorts.length}
                     onChange={(e) => setCohort(e.target.value)}
-                  />
+                  >
+                    <option value="">
+                      {catalogs?.error
+                        ? "Lỗi tải danh mục"
+                        : !catalogs?.data
+                          ? "Đang tải…"
+                          : catalogs.data.cohorts.length
+                            ? "Chọn khóa tuyển sinh"
+                            : "Chưa có khóa tuyển sinh"}
+                    </option>
+                    {catalogs?.data?.cohorts.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                {(["minimum", "maximum", "reserve"] as const).map((key, i) => (
-                  <label key={key}>
-                    {["Sĩ số tối thiểu", "Sĩ số tối đa", "Suất dự bị"][i]}
-                    <input
-                      type="number"
-                      min={key === "reserve" ? 0 : 1}
-                      max={key === "reserve" ? 98 : 99}
-                      disabled={!capacity}
-                      value={capacity?.[key] ?? ""}
-                      onChange={(e) =>
-                        setCapacity((c) => c && { ...c, [key]: e.target.value })
-                      }
-                    />
-                  </label>
-                ))}
               </div>
-              <div className="admission-method-heading">
-                <h3>Chọn cách lập phương án</h3>
-                <p className="admission-helper">
-                  Bạn đã có file Excel danh sách sinh viên chưa?
-                </p>
-              </div>
-              <div
-                className="admission-methods"
-                role="group"
-                aria-label="Cách lập phương án"
+              <section
+                className="admission-entry-panel"
+                aria-label="Nhập danh sách Excel"
               >
-                <button
-                  type="button"
-                  aria-pressed={entryMode === "file"}
-                  onClick={() => setEntryMode("file")}
-                >
-                  <FileSpreadsheet size={22} aria-hidden="true" />
-                  <span>
-                    <strong>Đã có danh sách Excel</strong>
-                    <small>Nhập hồ sơ sinh viên để đề xuất và phân lớp.</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={entryMode === "estimate"}
-                  onClick={() => setEntryMode("estimate")}
-                >
-                  <span className="admission-method-number" aria-hidden="true">
-                    123
-                  </span>
-                  <span>
-                    <strong>Chưa có danh sách — lập dự kiến</strong>
-                    <small>
-                      Chuẩn bị lớp theo số lượng, bổ sung Excel sau.
-                    </small>
-                  </span>
-                </button>
-              </div>
-              {entryMode === "file" && (
-                <section
-                  className="admission-entry-panel"
-                  aria-label="Nhập danh sách Excel"
-                >
-                  <div className="admission-section-head">
-                    <div>
-                      <h3>Danh sách trúng tuyển</h3>
-                      <p>Tải mẫu theo ngành và khóa trước khi nhập dữ liệu.</p>
-                    </div>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        void run(async () => {
-                          scope();
-                          const base =
-                            import.meta.env.VITE_API_BASE_URL?.trim().replace(
-                              /\/+$/,
-                              "",
-                            );
-                          if (base === undefined || !session)
-                            throw Error(
-                              "Chưa có cấu hình API hoặc phiên đăng nhập.",
-                            );
-                          const response = await fetch(
-                            `${base}/api/v1/student-admissions/template?majorId=${majorId}&cohortId=${cohortId}`,
-                            {
-                              headers: {
-                                Authorization: `Bearer ${session.accessToken}`,
-                              },
-                            },
-                          );
-                          if (!response.ok) {
-                            if (response.status === 401) clearSession();
-                            let detail = `Không tải được mẫu (HTTP ${response.status}).`;
-                            try {
-                              detail =
-                                (await response.json()).message || detail;
-                            } catch {}
-                            throw Error(detail);
-                          }
-                          const url = URL.createObjectURL(
-                            await response.blob(),
-                          );
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download = "admission-template.xlsx";
-                          a.click();
-                          setTimeout(() => URL.revokeObjectURL(url), 1000);
-                        })
-                      }
-                    >
-                      <Download size={16} />
-                      Tải mẫu Excel
-                    </button>
+                <div className="admission-section-head">
+                  <div>
+                    <h3>Danh sách trúng tuyển</h3>
+                    <p>Tải mẫu theo ngành và khóa trước khi nhập dữ liệu.</p>
                   </div>
-                  <label className="admission-file-row">
-                    <FileSpreadsheet size={22} />
-                    <input
-                      type="file"
-                      accept=".xlsx"
-                      onChange={(e) => setFile(e.target.files?.[0])}
-                    />
-                  </label>
-                  <p className="admission-helper">
-                    Tệp .xlsx tối đa 10 MB. Giữ nguyên tên cột và mã ngành, mã
-                    khóa trong mẫu.
-                  </p>
-                  <div className="admission-actions">
-                    <button
-                      className="btn primary"
-                      disabled={!file || !capacity}
-                      onClick={() =>
-                        void run(async () => {
-                          const values = scope();
-                          const form = upload();
-                          Object.entries(values).forEach(([k, v]) =>
-                            form.set(k, String(v)),
-                          );
-                          update(
-                            await request<AdmissionPlan>(
-                              "admissionPlanImport",
-                              undefined,
-                              form,
-                            ),
-                          );
-                        })
-                      }
-                    >
-                      Lập phương án từ danh sách
-                    </button>
-                  </div>
-                </section>
-              )}
-              {entryMode === "estimate" && (
-                <section
-                  className="admission-entry-panel admission-estimate"
-                  aria-label="Lập phương án dự kiến"
-                >
-                  <h3>Lập phương án theo số lượng dự kiến</h3>
-                  <p className="admission-helper">
-                    Chỉ cần số sinh viên dự kiến để chuẩn bị lớp. Khi có danh
-                    sách chính thức, bạn nhập Excel vào phương án này để tiếp
-                    tục.
-                  </p>
-                  <label>
-                    Số sinh viên dự kiến
-                    <input
-                      type="number"
-                      min="1"
-                      value={total}
-                      onChange={(e) => setTotal(e.target.value)}
-                      placeholder="Nhập số sinh viên dự kiến"
-                    />
-                  </label>
                   <button
-                    className="btn primary"
-                    disabled={
-                      !capacity ||
-                      !Number.isSafeInteger(Number(total)) ||
-                      Number(total) < 1
-                    }
+                    className="btn"
                     onClick={() =>
-                      void run(async () =>
-                        update(
-                          await request<AdmissionPlan>(
-                            "admissionPlanCreate",
-                            undefined,
-                            { ...scope(), totalStudents: Number(total) },
-                          ),
-                        ),
-                      )
+                      void run(async () => {
+                        scope();
+                        const base =
+                          import.meta.env.VITE_API_BASE_URL?.trim().replace(
+                            /\/+$/,
+                            "",
+                          );
+                        if (base === undefined || !session)
+                          throw Error(
+                            "Chưa có cấu hình API hoặc phiên đăng nhập.",
+                          );
+                        const response = await fetch(
+                          `${base}/api/v1/student-admissions/template?majorId=${majorId}&cohortId=${cohortId}`,
+                          {
+                            headers: {
+                              Authorization: `Bearer ${session.accessToken}`,
+                            },
+                          },
+                        );
+                        if (!response.ok) {
+                          if (response.status === 401) clearSession();
+                          let detail = `Không tải được mẫu (HTTP ${response.status}).`;
+                          try {
+                            detail = (await response.json()).message || detail;
+                          } catch {}
+                          throw Error(detail);
+                        }
+                        const url = URL.createObjectURL(await response.blob());
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = "admission-template.xlsx";
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      })
                     }
                   >
-                    Lập phương án dự kiến
+                    <Download size={16} />
+                    Tải mẫu Excel
                   </button>
-                </section>
-              )}
+                </div>
+                <label className="admission-file-row">
+                  <FileSpreadsheet size={22} />
+                  <input
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(e) => setFile(e.target.files?.[0])}
+                  />
+                </label>
+                <p className="admission-helper">
+                  Tệp .xlsx tối đa 10 MB. Giữ nguyên tên cột và mã ngành, mã
+                  khóa trong mẫu.
+                </p>
+                <div className="admission-actions">
+                  <button
+                    className="btn primary"
+                    disabled={!file || !capacity}
+                    onClick={() =>
+                      void run(async () => {
+                        const values = scope();
+                        const form = upload();
+                        Object.entries(values).forEach(([k, v]) =>
+                          form.set(k, String(v)),
+                        );
+                        update(
+                          await request<AdmissionPlan>(
+                            "admissionPlanImport",
+                            undefined,
+                            form,
+                          ),
+                        );
+                      })
+                    }
+                  >
+                    Lập phương án từ danh sách
+                  </button>
+                </div>
+              </section>
             </>
           ) : (
             <>
