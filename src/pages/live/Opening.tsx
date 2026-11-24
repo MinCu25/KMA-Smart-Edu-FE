@@ -126,66 +126,100 @@ export function Opening({ back }: { back: () => void }) {
       ) : (
         capacity && (
           <fieldset disabled={busy}>
-            <label>
-              Kỳ học
-              <select
-                value={term}
-                onChange={(e) => {
-                  setTerm(e.target.value);
-                  setSuggest(undefined);
-                  setGroups([empty(capacity.defaultCapacity)]);
+            <div className="opening-term-tools">
+              <label>
+                Kỳ học
+                <select
+                  value={term}
+                  onChange={(e) => {
+                    setTerm(e.target.value);
+                    setSuggest(undefined);
+                    setGroups([empty(capacity.defaultCapacity)]);
+                    setErrors({});
+                  }}
+                >
+                  <option value="">Chọn kỳ học</option>
+                  {terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {show("semesterName", t.semesterName)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="btn"
+                disabled={!term}
+                onClick={async () => {
+                  setBusy(true);
                   setErrors({});
+                  try {
+                    setSuggest(
+                      await request<OpeningSubjectResponse[]>(
+                        "openingSubjects",
+                        Number(term),
+                      ),
+                    );
+                  } catch (e) {
+                    setErrors({ suggest: message(e) });
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
-                <option value="">Chọn kỳ học</option>
-                {terms.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {show("semesterName", t.semesterName)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                Xem gợi ý học phần
+              </button>
+            </div>
             {errors.term && <p className="field-error">{errors.term}</p>}
-            <button
-              className="btn"
-              disabled={!term}
-              onClick={async () => {
-                setBusy(true);
-                setErrors({});
-                try {
-                  setSuggest(
-                    await request<OpeningSubjectResponse[]>(
-                      "openingSubjects",
-                      Number(term),
-                    ),
-                  );
-                } catch (e) {
-                  setErrors({ suggest: message(e) });
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Xem gợi ý học phần
-            </button>
             {errors.suggest && (
               <p role="alert">
                 {errors.suggest} Bạn vẫn có thể chọn học phần bên dưới.
               </p>
             )}
             {suggest && (
-              <div className="live-scroll">
-                <p>{suggest.length} học phần được gợi ý</p>
-                {suggest.map((s) => (
-                  <p key={s.subjectId}>
-                    {s.subjectCode} · {s.subjectName} · {s.expectedStudentCount}{" "}
-                    sinh viên (đúng kỳ {s.onTimeStudentCount}, học lại{" "}
-                    {s.retakeStudentCount}, học chậm {s.missedStudentCount}) ·
-                    Đề xuất {s.recommendedClassCount} lớp · Hiện có{" "}
-                    {s.existingClassCount} lớp
+              <section
+                className="opening-suggestions"
+                aria-labelledby="opening-suggestions-title"
+              >
+                <header>
+                  <h3 id="opening-suggestions-title">Gợi ý mở lớp</h3>
+                  <span>{suggest.length} học phần</span>
+                </header>
+                {suggest.length ? (
+                  <DataTable
+                    headers={[
+                      "Học phần",
+                      "Sinh viên dự kiến",
+                      "Lớp hiện có",
+                      "Lớp đề xuất",
+                    ]}
+                    rows={suggest.map((subject) => ({
+                      id: subject.subjectId,
+                      cells: [
+                        <>
+                          <strong>{subject.subjectName}</strong>
+                          <small>{subject.subjectCode}</small>
+                        </>,
+                        <>
+                          <strong>{subject.expectedStudentCount}</strong>
+                          <small>
+                            Đúng kỳ {subject.onTimeStudentCount} · Học lại{" "}
+                            {subject.retakeStudentCount} · Học chậm{" "}
+                            {subject.missedStudentCount}
+                          </small>
+                        </>,
+                        subject.existingClassCount,
+                        <strong className="opening-recommended">
+                          {subject.recommendedClassCount}
+                        </strong>,
+                      ],
+                    }))}
+                  />
+                ) : (
+                  <p className="opening-suggestion-empty">
+                    Kỳ này chưa có học phần được gợi ý.
                   </p>
-                ))}
-              </div>
+                )}
+              </section>
             )}
             <h3>Danh sách lớp cần mở</h3>
             {groups.map((g, i) => (

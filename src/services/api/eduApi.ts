@@ -40,6 +40,7 @@ function query(input: object, allowed: string[]) {
 export function createEduApi(options: {
   getAccessToken: () => string | undefined;
   onUnauthorized?: () => void;
+  withAccessToken?: <T>(request: (token: string) => Promise<T>) => Promise<T>;
 }) {
   async function call<T>(
     path: string,
@@ -47,18 +48,19 @@ export function createEduApi(options: {
     body?: unknown,
     authenticated = true,
   ) {
+    const send = (token?: string) =>
+      apiRequest<T>(
+        `/api/v1${path}`,
+        { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
+        token,
+      );
+    if (authenticated && options.withAccessToken)
+      return options.withAccessToken(send);
     const token = authenticated ? options.getAccessToken() : undefined;
     if (authenticated && !token)
       throw new ApiError("Vui lòng đăng nhập lại.", 401);
     try {
-      return await apiRequest<T>(
-        `/api/v1${path}`,
-        {
-          method,
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        },
-        token,
-      );
+      return await send(token);
     } catch (e) {
       if (
         e instanceof ApiError &&

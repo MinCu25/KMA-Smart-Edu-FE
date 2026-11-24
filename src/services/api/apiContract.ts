@@ -115,6 +115,11 @@ export interface LoginResponse {
   user: UserInfoResponse;
   requirePasswordChange: boolean; // true: JWT chỉ dùng đổi mật khẩu/đăng xuất; API nghiệp vụ trả 403/4006.
 }
+export type RefreshTokenResponse = Pick<
+  LoginResponse,
+  "accessToken" | "refreshToken" | "tokenType" | "expiresIn" | "requirePasswordChange"
+>;
+
 export interface LogoutRequest {
   refreshToken: string; // Cùng phiên accessToken ở header; logout chỉ revoke refresh token, access token còn hạn vẫn hợp lệ.
 }
@@ -1134,6 +1139,7 @@ export const API_URLS = {
     session: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
     knowledgeSources: API_BASE_PATH + "/ai/documents",
     knowledgeSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId),
+    downloadSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/download",
     deactivateSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/deactivate",
     activateSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/activate",
     reprocessSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/reprocess",
@@ -1147,6 +1153,7 @@ export const API_URLS = {
   },
   auth: {
     login: API_BASE_PATH + "/auth/login",
+    refresh: API_BASE_PATH + "/auth/refresh",
     logout: API_BASE_PATH + "/auth/logout",
     changePassword: API_BASE_PATH + "/auth/change-password",
   },

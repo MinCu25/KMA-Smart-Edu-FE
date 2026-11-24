@@ -367,6 +367,39 @@
   gap: 16px;
   margin: 18px 0 24px;
 }
+.admission-cohort-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.admission-cohort-picker > label {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.admission-plan-content .admission-scope-fields {
+  grid-template-columns: minmax(0, 20rem) minmax(0, 24rem);
+}
+.admission-entry-panel.admission-cohort-panel {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 16px;
+}
+.admission-cohort-form-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.admission-cohort-form-fields label {
+  width: 8rem;
+}
+@media (max-width: 640px) {
+  .admission-plan-content .admission-scope-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .admission-plan-content label {
   font-size: 12px;
   font-weight: 500;

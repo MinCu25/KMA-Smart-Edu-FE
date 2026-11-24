@@ -1,1 +1,191 @@
-.course-grades{max-width:1400px;margin:0 auto;color:#243448}.course-grade-heading{margin:8px 0 28px}.course-grade-heading h1{font-family:Georgia,serif;font-size:30px;line-height:1.25;color:#741426;margin:0 0 10px}.course-grade-heading p,.course-grade-hint{color:#718096;font-size:14px;line-height:1.65}.course-grade-tools{display:grid;grid-template-columns:minmax(260px,.9fr) minmax(340px,1.1fr);padding:0;margin:0 0 28px;border:1px solid #dbe0e8;border-radius:10px;background:white;min-width:0}.course-grade-tools h2,.course-grade-results h2{font-size:18px;margin:0 0 18px;font-weight:600}.course-grade-search,.course-grade-import{padding:26px 28px;min-width:0}.course-grade-import{border-left:1px solid #e2e6ed}.course-grade-search-row{display:flex;align-items:flex-end;gap:12px}.course-grades label{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:500}.course-grade-search-row label{flex:1}.course-grades input{box-sizing:border-box;border:1px solid #cbd3df;border-radius:5px;background:#fff;color:#243448;padding:10px 12px;min-height:42px;font:inherit;min-width:0}.course-grade-search-row input{width:100%}.course-grades input:focus-visible{outline:2px solid #981b32;outline-offset:2px}.course-grades .btn{min-height:42px;padding:10px 18px;white-space:nowrap;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #cbd3df;border-radius:5px;background:#fff;color:#30425a;display:inline-flex;align-items:center;justify-content:center}.course-grades .btn.primary{background:#981b32;color:white;border-color:#981b32}.course-grades .btn:hover:not(:disabled){filter:brightness(.95)}.course-grades .btn:disabled{opacity:.45;cursor:not-allowed}.course-grade-hint{margin:12px 0 16px}.course-grade-upload{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}.course-grade-upload input{flex:1;width:100%;background:#f8f9fb;font-size:13px}.course-grade-results{background:#fff;border:1px solid #dbe0e8;border-radius:10px;overflow:auto}.course-grade-results-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 28px;border-bottom:1px solid #e2e6ed}.course-grade-results-heading h2{margin:0}.course-grade-results-heading span{font-size:13px;color:#718096}.course-grade-edit{display:flex;gap:8px;align-items:center}.course-grade-edit input{width:100px;font-variant-numeric:tabular-nums}.course-grade-pagination{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:18px 24px;border-top:1px solid #e2e6ed;font-size:13px;color:#718096}.course-grade-error{padding:14px 18px;border:1px solid #ebc7ce;background:#fff3f5;color:#981b32;border-radius:5px}.course-grade-results table{width:100%;border-collapse:collapse}.course-grade-results th{background:#f7f8fa;text-align:left;font-size:13px;color:#596b80}.course-grade-results th,.course-grade-results td{padding:14px 24px;border-bottom:1px solid #edf0f4}.course-grade-results td{font-size:14px;font-variant-numeric:tabular-nums}@media(max-width:800px){.course-grade-tools{grid-template-columns:1fr}.course-grade-import{border-left:0;border-top:1px solid #e2e6ed}.course-grade-search,.course-grade-import{padding:20px}.course-grade-search-row{flex-wrap:wrap}.course-grade-pagination{justify-content:center}.course-grade-heading h1{font-size:26px}}
+.course-grades {
+  max-width: 87.5rem;
+  margin-inline: auto;
+  color: #243448;
+}
+
+.course-grades .course-grade-heading h1 {
+  margin: 0 0 1.25rem;
+  color: #741426;
+  font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+  font-size: clamp(1.45rem, 2.6vw, 2rem);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.course-grade-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 33rem);
+  gap: 1rem;
+  min-width: 0;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.course-grade-filters label {
+  display: grid;
+  gap: .5rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.course-grades :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: .5rem .65rem;
+  border: 1px solid #cbd3df;
+  border-radius: .375rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.course-grades :is(input, select, button):focus-visible {
+  outline: 2px solid #981b32;
+  outline-offset: 2px;
+}
+
+.course-grades .btn {
+  min-height: 2.5rem;
+  white-space: nowrap;
+}
+
+.course-grades .btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.course-grade-results {
+  background: #fff;
+  border: 1px solid #dbe0e8;
+  border-radius: .625rem;
+}
+
+.course-grade-results-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  padding: 1.25rem 1.5rem 1rem;
+}
+
+.course-grade-results-heading h2 {
+  margin: 0 0 .375rem;
+  font-size: 1.125rem;
+}
+
+.course-grade-results-heading p {
+  margin: 0;
+  font-size: .9rem;
+}
+
+.course-grade-results-heading span,
+.course-grade-state,
+.course-grade-locked {
+  color: #526175;
+  font-size: .875rem;
+}
+
+.course-grade-state {
+  margin: 0;
+  padding: 1.25rem 1.5rem;
+  background: #f7f8fa;
+}
+
+.course-grade-excel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0 1.5rem 1.25rem;
+  padding: .75rem 0 0;
+  border: 0;
+  border-top: 1px solid #e2e6ed;
+}
+
+.course-grade-excel legend {
+  padding-right: .5rem;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.course-grade-upload,
+.course-grade-edit {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.course-grade-upload {
+  flex-wrap: wrap;
+}
+
+.course-grade-upload input {
+  width: min(100%, 17rem);
+  font-size: .825rem;
+}
+
+.course-grade-edit input {
+  width: 5.5rem;
+}
+
+.course-grade-results table {
+  width: 100%;
+  min-width: 32rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-grade-results th,
+.course-grade-results td {
+  padding: .65rem 1rem;
+}
+
+.course-grade-results :is(th, td):nth-child(3) {
+  text-align: right;
+}
+
+.course-grade-results :is(th, td):last-child {
+  width: 12rem;
+}
+
+.course-grade-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .75rem;
+  padding: .85rem 1.5rem;
+  font-size: .875rem;
+}
+
+.course-grade-error,
+.course-grade-message {
+  padding: .75rem 1rem;
+  border-radius: .375rem;
+}
+
+.course-grade-error {
+  background: #fff1f3;
+  color: #86142b;
+}
+
+.course-grade-message {
+  background: #eff5f0;
+  color: #244f32;
+}
+
+@media (max-width: 640px) {
+  .course-grade-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .course-grade-pagination {
+    justify-content: center;
+  }
+}

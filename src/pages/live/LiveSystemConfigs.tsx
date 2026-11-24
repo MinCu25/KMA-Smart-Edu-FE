@@ -1,11 +1,21 @@
 import { useCallback, useState } from "react";
-import { Card } from "../../components/common";
 import type {
   SystemConfigResponse,
   UpdateSystemConfigsRequest,
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
-import { DataStatus, DataTable, useLiveData } from "./LiveData";
+import { DataStatus, useLiveData } from "./LiveData";
+import "./system-configs.css";
+
+const groupLabels: Record<string, string> = {
+  PEOPLE: "Sinh viên và giảng viên",
+  CURRICULUM: "Chương trình đào tạo",
+  ADMISSION: "Nhập học",
+  ENROLLMENT: "Đăng ký học phần",
+  SCHEDULING: "Lớp học phần",
+  IDENTITY: "Tài khoản và phiên đăng nhập",
+  NOTIFICATION: "Thông báo",
+};
 
 export function LiveSystemConfigs() {
   const request = useLiveRequest();
@@ -16,7 +26,8 @@ export function LiveSystemConfigs() {
   );
   const result = useLiveData(load, revision);
   return (
-    <Card title="Tham số hệ thống">
+    <section className="system-config-page">
+      <h1>Tham số hệ thống</h1>
       {result?.data ? (
         <ConfigForm
           rows={result.data}
@@ -33,7 +44,7 @@ export function LiveSystemConfigs() {
           )}
         </>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -49,6 +60,12 @@ function ConfigForm({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const groups = new Map<string, SystemConfigResponse[]>();
+  for (const row of rows) {
+    const group = groups.get(row.group) ?? [];
+    group.push(row);
+    groups.set(row.group, group);
+  }
   const configurations = rows.flatMap((row) =>
     draft[row.key] !== undefined && draft[row.key] !== row.value
       ? [
@@ -85,54 +102,81 @@ function ConfigForm({
         void save();
       }}
     >
-      <fieldset disabled={busy}>
-        <DataTable
-          headers={["Nhóm", "Tham số", "Giá trị", "Nguồn"]}
-          rows={rows.map((row) => {
-            const value = draft[row.key] ?? row.value ?? "";
-            const update = (next: string) =>
-              setDraft((old) => ({ ...old, [row.key]: next }));
-            return {
-              id: row.key,
-              cells: [
-                row.group,
-                row.label,
-                row.dataType === "BOOLEAN" ? (
-                  <select
-                    aria-label={row.label}
-                    value={value}
-                    onChange={(e) => update(e.target.value)}
-                  >
-                    {!value && <option value="">Chưa thiết lập</option>}
-                    <option value="true">Bật</option>
-                    <option value="false">Tắt</option>
-                  </select>
-                ) : (
-                  <input
-                    aria-label={row.label}
-                    value={value}
-                    placeholder={
-                      row.value === null ? "Chưa thiết lập" : undefined
-                    }
-                    type={row.dataType === "INTEGER" ? "number" : "text"}
-                    onChange={(e) => update(e.target.value)}
-                  />
-                ),
-                row.configured ? "Đã cấu hình" : "Mặc định",
-              ],
-            };
-          })}
-        />
-        <div className="management-toolbar">
+      <fieldset className="system-config-fields" disabled={busy}>
+        {!rows.length && <p>Chưa có tham số hệ thống.</p>}
+        {[...groups].map(([group, entries]) => (
+          <section className="system-config-group" key={group}>
+            <h2>{groupLabels[group] ?? group}</h2>
+            {entries.map((row) => {
+              const value = draft[row.key] ?? row.value ?? "";
+              const update = (next: string) =>
+                setDraft((old) => ({ ...old, [row.key]: next }));
+              const inputId = `system-config-${row.key}`;
+              const changed =
+                draft[row.key] !== undefined && draft[row.key] !== row.value;
+              return (
+                <div className="system-config-row" key={row.key}>
+                  <label htmlFor={inputId}>{row.label}</label>
+                  {row.dataType === "BOOLEAN" ? (
+                    <select
+                      id={inputId}
+                      value={value}
+                      onChange={(e) => update(e.target.value)}
+                    >
+                      {!value && <option value="">Chưa thiết lập</option>}
+                      <option value="true">Bật</option>
+                      <option value="false">Tắt</option>
+                    </select>
+                  ) : row.dataType === "STRING_MAP" ? (
+                    <textarea
+                      id={inputId}
+                      value={value}
+                      onChange={(e) => update(e.target.value)}
+                      spellCheck={false}
+                      rows={3}
+                    />
+                  ) : (
+                    <input
+                      id={inputId}
+                      value={value}
+                      placeholder={
+                        row.value === null ? "Chưa thiết lập" : undefined
+                      }
+                      type={row.dataType === "INTEGER" ? "number" : "text"}
+                      onChange={(e) => update(e.target.value)}
+                    />
+                  )}
+                  <span className="system-config-source" data-changed={changed}>
+                    {changed
+                      ? "Chưa lưu"
+                      : row.configured
+                        ? "Đã cấu hình"
+                        : "Mặc định"}
+                  </span>
+                </div>
+              );
+            })}
+          </section>
+        ))}
+        <div className="system-config-actions">
+          {error && (
+            <p className="system-config-error" role="alert">
+              {error}
+            </p>
+          )}
+          <span aria-live="polite">
+            {configurations.length
+              ? `${configurations.length} thay đổi chưa lưu`
+              : ""}
+          </span>
           <button className="btn primary" disabled={!configurations.length}>
-            Lưu thay đổi
+            {busy ? "Đang lưu…" : "Lưu thay đổi"}
           </button>
           <button type="button" className="btn" onClick={onSaved}>
             Tải giá trị hiện tại
           </button>
         </div>
       </fieldset>
-      {error && <p role="alert">{error}</p>}
     </form>
   );
 }

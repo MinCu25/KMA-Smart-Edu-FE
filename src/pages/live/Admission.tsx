@@ -11,8 +11,8 @@ import {
   Clock3,
   AlertCircle,
 } from "lucide-react";
-import { useLiveRequest } from "./client";
-import { useAuth } from "../../context/AuthContext";
+import { useLiveRequest, useLiveSpreadsheet } from "./client";
+import { API_URLS } from "../../services/api/backendContract";
 import { ApiError } from "../../services/api/httpClient";
 import type {
   AdmissionPlan,
@@ -42,7 +42,7 @@ const states: Record<string, string> = {
 };
 export function Admission() {
   const request = useLiveRequest();
-  const { session, clearSession } = useAuth();
+  const download = useLiveSpreadsheet();
   const [plan, setPlan] = useState<AdmissionPlan>();
   const [result, setResult] = useState<AdmissionConfirmation>();
   const [notifications, setNotifications] = useState<AdmissionNotification[]>();
@@ -51,9 +51,16 @@ export function Admission() {
   const [capacity, setCapacity] = useState<Record<keyof Capacity, string>>();
   const [majorId, setMajor] = useState("");
   const [cohortId, setCohort] = useState("");
+  const [showCohortForm, setShowCohortForm] = useState(false);
+  const [createdCohort, setCreatedCohort] = useState<CohortResponse>();
   const [catalogRevision, refreshCatalog] = useState(0);
   const majors = useLiveData(useCallback(() => request<MajorResponse[]>("majorOptions"), [request]));
   const cohorts = useLiveData(useCallback(() => request<CohortResponse[]>("cohortOptions"), [request]), catalogRevision);
+  const cohortOptions = cohorts?.data ?? [];
+  const visibleCohorts = createdCohort && !cohortOptions.some((item) => item.id === createdCohort.id)
+    ? [createdCohort, ...cohortOptions]
+    : cohortOptions;
+  const hasScope = Boolean(majorId && cohortId);
   const [planId, setPlanId] = useState(
     () => sessionStorage.getItem("admission-plan-id") || "",
   );
@@ -134,13 +141,20 @@ export function Admission() {
     form.set("file", file);
     return form;
   }
-  function scope() {
+  function selectedScope() {
     if (
       ![majorId, cohortId].every(
         (v) => Number.isSafeInteger(Number(v)) && Number(v) > 0,
       )
     )
       throw Error("Chọn ngành đào tạo và khóa tuyển sinh.");
+    return {
+      majorId: Number(majorId),
+      cohortId: Number(cohortId),
+    };
+  }
+  function scope() {
+    const selection = selectedScope();
     if (
       !capacity ||
       Number(capacity.minimum) < 1 ||
@@ -155,10 +169,7 @@ export function Admission() {
       throw Error(
         "Kiểm tra cấu hình sĩ số: tối thiểu ≤ tối đa (1–99), dự bị 0–98.",
       );
-    return {
-      majorId: Number(majorId),
-      cohortId: Number(cohortId),
-    };
+    return selection;
   }
   const editable = plan && !["CONFIRMED", "CONFIRMING"].includes(plan.state);
   const scenario = plan?.scenarios.find((s) => s.classCount === count);
@@ -355,51 +366,61 @@ export function Admission() {
           {!plan ? (
             <>
               <h2>1. Thông tin đợt nhập học</h2>
-              <div className="academic-fields">
-                <label>
-                  ID ngành đào tạo
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]+"
-                    list="admission-majorId"
+              <div className="academic-fields admission-scope-fields">
+                <div className="admission-cohort-picker">
+                  <label>
+                    Khóa tuyển sinh
+                    <select
+                      disabled={busy || !visibleCohorts.length}
+                      value={cohortId}
+                      onChange={(e) => {
+                        setCohort(e.target.value);
+                        setFile(undefined);
+                      }}
+                    >
+                      <option value="">{cohorts?.error ?? (!cohorts ? "Đang tải khóa…" : visibleCohorts.length ? "Chọn khóa" : "Chưa có khóa tuyển sinh")}</option>
+                      {visibleCohorts.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.startYear && item.endYear
+                            ? `${item.cohortCode} · ${item.startYear}–${item.endYear}`
+                            : item.cohortCode}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn"
                     disabled={busy}
-                    placeholder="Nhập ID ngành đào tạo"
+                    aria-expanded={showCohortForm}
+                    aria-controls={showCohortForm ? "admission-cohort-form" : undefined}
+                    onClick={() => setShowCohortForm((visible) => !visible)}
+                  >
+                    {showCohortForm ? "Đóng" : "Tạo khóa mới"}
+                  </button>
+                </div>
+                <label>
+                  Ngành đào tạo
+                  <select
+                    disabled={busy || !majors?.data?.length}
                     value={majorId}
-                    onChange={(e) => setMajor(e.target.value)}
-                  />
-                  <datalist id="admission-majorId">
-                    {majors?.data?.map(item => <option key={item.id} value={item.id} label={item.majorCode + " - " + item.majorName} />)}
-                  </datalist>
-                </label>
-                <label>
-                  ID khóa tuyển sinh
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]+"
-                    list="admission-cohortId"
-                    disabled={busy}
-                    placeholder="Nhập ID khóa tuyển sinh"
-                    value={cohortId}
-                    onChange={(e) => setCohort(e.target.value)}
-                  />
-                  <datalist id="admission-cohortId">
-                    {cohorts?.data?.map(item => <option key={item.id} value={item.id} label={item.cohortCode + (item.startYear && item.endYear ? " - " + item.startYear + " / " + item.endYear : "")} />)}
-                  </datalist>
+                    onChange={(e) => {
+                      setMajor(e.target.value);
+                      setFile(undefined);
+                    }}
+                  >
+                    <option value="">{majors?.error ?? (!majors ? "Đang tải ngành…" : majors.data?.length ? "Chọn ngành" : "Chưa có ngành đào tạo")}</option>
+                    {majors?.data?.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.majorCode} · {item.majorName}
+                      </option>
+                    ))}
+                  </select>
                 </label>
               </div>
-              <p>Nhập ID ngành và khóa đã có trong hệ thống để tải mẫu và nhập danh sách.</p>
-              <button className="btn" disabled={busy} onClick={() => void run(async () => {
-                scope();
-                const found = await request<{plan: AdmissionPlan | null}>("admissionByScope", undefined, undefined, new URLSearchParams({majorId, cohortId}));
-                if (found.plan) update(found.plan);
-                else setError("Chua co phuong an cho nganh va khoa nay. Hay nhap Excel.");
-              })}>Tìm phương án theo ngành và khóa</button>
-
-              {cohorts?.data && (
-                <details className="admission-entry-panel">
-                  <summary>Tạo khóa tuyển sinh</summary>
+              {showCohortForm && (
+                <section id="admission-cohort-form" className="admission-entry-panel admission-cohort-panel">
+                  <h3>Tạo khóa tuyển sinh</h3>
                   <form onSubmit={(event) => {
                     event.preventDefault();
                     const data = new FormData(event.currentTarget);
@@ -411,20 +432,28 @@ export function Admission() {
                       if (body.endYear <= body.startYear)
                         throw Error("Năm kết thúc phải sau năm bắt đầu.");
                       const created = await request<CohortResponse>("cohortCreate", undefined, body);
+                      setCreatedCohort(created);
                       setCohort(String(created.id));
                       setFile(undefined);
+                      setShowCohortForm(false);
                       refreshCatalog(value => value + 1);
                     });
                   }}>
-                    <div className="academic-fields">
+                    <div className="admission-cohort-form-fields">
                       <label>Năm bắt đầu<input name="startYear" type="number" min="1" max="9998" step="1" required /></label>
                       <label>Năm kết thúc<input name="endYear" type="number" min="2" max="9999" step="1" required /></label>
+                      <button className="btn primary" disabled={busy}>Tạo khóa</button>
                     </div>
-                    <button className="btn" disabled={busy}>Tạo khóa</button>
                   </form>
-                </details>
+                </section>
               )}
-              <section
+              <button className="btn" disabled={busy || !hasScope} onClick={() => void run(async () => {
+                selectedScope();
+                const found = await request<{plan: AdmissionPlan | null}>("admissionByScope", undefined, undefined, new URLSearchParams({majorId, cohortId}));
+                if (found.plan) update(found.plan);
+                else setError("Chưa có phương án cho ngành và khóa này. Hãy nhập Excel.");
+              })}>Tìm phương án theo ngành và khóa</button>
+              {hasScope ? <section
                 className="admission-entry-panel"
                 aria-label="Nhập danh sách Excel"
               >
@@ -435,40 +464,18 @@ export function Admission() {
                   </div>
                   <button
                     className="btn"
+                    disabled={busy}
                     onClick={() =>
                       void run(async () => {
-                        scope();
-                        const base =
-                          import.meta.env.VITE_API_BASE_URL?.trim().replace(
-                            /\/+$/,
-                            "",
-                          );
-                        if (base === undefined || !session)
-                          throw Error(
-                            "Chưa có cấu hình API hoặc phiên đăng nhập.",
-                          );
-                        const response = await fetch(
-                          `${base}/api/v1/student-admissions/template?majorId=${majorId}&cohortId=${cohortId}`,
-                          {
-                            headers: {
-                              Authorization: `Bearer ${session.accessToken}`,
-                            },
-                          },
+                        const selection = selectedScope();
+                        const query = new URLSearchParams({
+                          majorId: String(selection.majorId),
+                          cohortId: String(selection.cohortId),
+                        });
+                        await download(
+                          `${API_URLS.admissions.template}?${query}`,
+                          "admission-template.xlsx",
                         );
-                        if (!response.ok) {
-                          if (response.status === 401) clearSession();
-                          let detail = `Không tải được mẫu (HTTP ${response.status}).`;
-                          try {
-                            detail = (await response.json()).message || detail;
-                          } catch {}
-                          throw Error(detail);
-                        }
-                        const url = URL.createObjectURL(await response.blob());
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = "admission-template.xlsx";
-                        a.click();
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
                       })
                     }
                   >
@@ -479,8 +486,10 @@ export function Admission() {
                 <label className="admission-file-row">
                   <FileSpreadsheet size={22} />
                   <input
+                    key={`${cohortId}:${majorId}`}
                     type="file"
                     accept=".xlsx"
+                    disabled={busy}
                     onChange={(e) => setFile(e.target.files?.[0])}
                   />
                 </label>
@@ -491,7 +500,7 @@ export function Admission() {
                 <div className="admission-actions">
                   <button
                     className="btn primary"
-                    disabled={!file || !capacity}
+                    disabled={busy || !file || !capacity}
                     onClick={() =>
                       void run(async () => {
                         const values = scope();
@@ -512,7 +521,11 @@ export function Admission() {
                     Lập phương án từ danh sách
                   </button>
                 </div>
-              </section>
+              </section> : (
+                <p className="admission-helper">
+                  Chọn khóa tuyển sinh và ngành đào tạo để tải mẫu hoặc lập phương án từ Excel.
+                </p>
+              )}
             </>
           ) : (
             <>

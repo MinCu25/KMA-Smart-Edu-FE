@@ -59,6 +59,26 @@ export async function apiRequest<T>(
 const spreadsheetType =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+export async function apiDownload(path: string, accessToken: string, fallbackName: string) {
+  const response = await requestResponse(path, {}, accessToken, "*/*");
+  if (!response.ok || response.headers.get("Content-Type")?.includes("application/json")) {
+    await responseData(response);
+    throw new ApiError("Backend chưa trả tệp tải xuống.", response.status);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const encodedName = /(?:^|;)\s*filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
+  const plainName = /(?:^|;)\s*filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(disposition);
+  let filename = plainName?.[1]?.replace(/\\(["\\])/g, "$1") ?? plainName?.[2]?.trim() ?? fallbackName;
+  if (encodedName) {
+    try {
+      filename = decodeURIComponent(encodedName.trim());
+    } catch {
+      // Fall back to filename when filename* is malformed.
+    }
+  }
+  return { blob: await response.blob(), filename };
+}
+
 export async function apiSpreadsheet(
   path: string,
   init: RequestInit,

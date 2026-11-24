@@ -1,17 +1,185 @@
+import { useCallback, useState } from "react";
+import {
+  API_URLS,
+  type CourseGradeResponse,
+  type ModuleClassResponse,
+  type PageResponse,
+} from "../../services/api/backendContract";
+import { readAllPages, useLiveRequest, useLiveSpreadsheet } from "./client";
+import { DataStatus, DataTable, SemesterPicker, useLiveData, useSemesters } from "./LiveData";
 import "./course-grades.css";
-import {useCallback,useState} from "react";
-import {useLiveRequest,useLiveSpreadsheet} from "./client";
-import {useLiveData,DataStatus,DataTable} from "./LiveData";
-import { API_URLS, type CourseGradeResponse, type PageResponse } from "../../services/api/backendContract";
-export function CourseGrades(){
- const request=useLiveRequest(),download=useLiveSpreadsheet();
- const [classId,setClassId]=useState("");const [selected,setSelected]=useState("");const [page,setPage]=useState(0);const [revision,reload]=useState(0);const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- const result=useLiveData(useCallback(()=>request<PageResponse<CourseGradeResponse>>("courseGrades",undefined,undefined,new URLSearchParams({page:String(page),size:"20",...(selected?{moduleClassId:selected}:{})})),[request,page,selected]),revision);
- async function run(action:()=>Promise<unknown>){setBusy(true);setError("");try{await action();reload(n=>n+1);}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- function id(){const n=Number(classId);if(!Number.isSafeInteger(n)||n<1)throw Error("Nhap ID lớp học phần hop le");return n;}
- return <section className="course-grades"><header className="course-grade-heading"><h1>Điểm thi học phần</h1><p>Tra cứu kết quả, cập nhật điểm thi và nhập danh sách từ Excel.</p></header><fieldset className="course-grade-tools" disabled={busy}><div className="course-grade-search"><h2>Tra cứu bảng điểm</h2><div className="course-grade-search-row"><label>ID lớp học phần<input type="number" min="1" placeholder="VD: 12" value={classId} onChange={e=>setClassId(e.target.value)}/></label>
- <button className="btn primary" onClick={()=>void run(async()=>{setSelected(String(id()));setPage(0);})}>Tra cứu</button></div><p className="course-grade-hint">Nhập ID lớp học phần để lọc danh sách.</p></div><div className="course-grade-import"><h2>Nhập điểm từ Excel</h2><p className="course-grade-hint">Tải mẫu, điền điểm và chọn tệp .xlsx để nhập.</p>
- <button className="btn" onClick={()=>void run(()=>download(API_URLS.courseGrades.template(id()),"course-grades.xlsx"))}>Tải mẫu Excel</button>
- <form className="course-grade-upload" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);void run(()=>request("courseGradeImport",id(),data));}}><input name="file" type="file" accept=".xlsx" required/><button className="btn primary">Nhập điểm Excel</button></form></div>
- </fieldset>{error&&<p className="course-grade-error" role="alert">{error}</p>}{result?.error && <DataStatus error={result.error}/>}<div className="course-grade-results"><div className="course-grade-results-heading"><h2>Danh sách điểm thi</h2><span>{result?.data ? `${result.data.totalElements} kết quả` : "Đang tải…"}</span></div>{result?.data&&<><DataTable headers={["MSSV","Họ tên","Điểm thi","Cập nhật"]} rows={result.data.content.map(row=>({id:row.enrollmentId,cells:[row.studentCode,row.fullName,String(row.finalExamScore??""),<form className="course-grade-edit" onSubmit={e=>{e.preventDefault();const score=Number(new FormData(e.currentTarget).get("score"));void run(()=>request("courseGradeUpdate",row.enrollmentId,{finalExamScore:score}));}}><input aria-label="Điểm thi" name="score" type="number" min="0" max="10" step="0.001" required defaultValue={row.finalExamScore??""}/><button className="btn" disabled={busy}>Lưu</button></form>]}))}/><div className="course-grade-pagination"><button className="btn" disabled={!page} onClick={()=>setPage(n=>n-1)}>Trang trước</button><span>Trang {page+1} / {Math.max(1,result.data.totalPages)}</span><button className="btn" disabled={result.data.last} onClick={()=>setPage(n=>n+1)}>Trang sau</button></div></>}</div></section>;
+
+const formatNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 });
+
+export function CourseGrades() {
+  const request = useLiveRequest();
+  const download = useLiveSpreadsheet();
+  const semesters = useSemesters();
+  const [semesterId, setSemesterId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [page, setPage] = useState(0);
+  const [revision, reload] = useState(0);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadClasses = useCallback(
+    () => readAllPages<ModuleClassResponse>(
+      request, "moduleClassesSearch", new URLSearchParams({ semesterId }),
+    ),
+    [request, semesterId],
+  );
+  const classes = useLiveData(semesterId ? loadClasses : undefined);
+  const selectedClass = classes?.data?.find((item) => String(item.id) === classId);
+  const loadGrades = useCallback(
+    () => request<PageResponse<CourseGradeResponse>>(
+      "courseGrades", undefined, undefined,
+      new URLSearchParams({ moduleClassId: classId, page: String(page), size: "20" }),
+    ),
+    [request, classId, page],
+  );
+  const result = useLiveData(selectedClass ? loadGrades : undefined, revision);
+  const grades = result?.data;
+
+  function selectClass(nextId: string) {
+    setClassId(nextId);
+    setPage(0);
+    setError("");
+    setMessage("");
+  }
+
+  async function run(action: () => Promise<unknown>, success?: string) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await action();
+      if (success) {
+        setMessage(success);
+        reload((value) => value + 1);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Thao tác chưa hoàn tất.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="course-grades">
+      <header className="course-grade-heading">
+        <h1>Điểm thi học phần</h1>
+      </header>
+
+      <fieldset className="course-grade-filters" disabled={busy}>
+        <SemesterPicker
+          semesters={semesters?.data ?? []}
+          value={semesterId}
+          onChange={(value) => {
+            setSemesterId(value);
+            selectClass("");
+          }}
+        />
+        <label>
+          Lớp học phần
+          <select
+            value={classId}
+            disabled={!classes?.data?.length}
+            onChange={(event) => selectClass(event.target.value)}
+          >
+            <option value="">
+              {semesterId && !classes ? "Đang tải lớp…" : "Chọn lớp học phần"}
+            </option>
+            {classes?.data?.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.moduleClassCode} · {item.subjectName || item.subjectCode || "Học phần"}
+              </option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
+      {(!semesters || semesters.error) && <DataStatus error={semesters?.error} />}
+      {semesters?.data?.length === 0 && <p className="course-grade-state">Chưa có kỳ học.</p>}
+      {classes?.error && <DataStatus error={classes.error} />}
+      {classes?.data?.length === 0 && <p className="course-grade-state">Kỳ này chưa có lớp học phần.</p>}
+
+      {error && <p className="course-grade-error" role="alert">{error}</p>}
+      {message && <p className="course-grade-message" role="status">{message}</p>}
+
+      {selectedClass ? (
+        <section className="course-grade-results" aria-labelledby="course-grade-list-heading">
+          <header className="course-grade-results-heading">
+            <div>
+              <h2 id="course-grade-list-heading">Bảng điểm thi</h2>
+              <p>{selectedClass.moduleClassCode} · {selectedClass.subjectName || selectedClass.subjectCode}</p>
+            </div>
+            {grades && <span>{formatNumber.format(grades.totalElements)} sinh viên</span>}
+          </header>
+
+          <fieldset className="course-grade-excel" disabled={busy}>
+            <legend>Điểm thi từ Excel</legend>
+            <button className="btn" type="button" onClick={() => void run(() =>
+              download(
+                API_URLS.courseGrades.template(selectedClass.id),
+                `${selectedClass.moduleClassCode}-diem-thi.xlsx`,
+              ),
+            )}>Tải mẫu Excel</button>
+            <form key={selectedClass.id} className="course-grade-upload" onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              void run(async () => {
+                await request("courseGradeImport", selectedClass.id, data);
+                form.reset();
+              }, "Đã nhập điểm từ Excel.");
+            }}>
+              <input aria-label="Tệp điểm thi Excel" name="file" type="file" accept=".xlsx" required />
+              <button className="btn primary">Nhập điểm Excel</button>
+            </form>
+          </fieldset>
+
+          {grades ? (
+            <>
+              {grades.content.length ? (
+                <DataTable
+                  headers={["MSSV", "Họ và tên", "Điểm thi", "Cập nhật"]}
+                  rows={grades.content.map((row) => ({
+                    id: row.enrollmentId,
+                    cells: [
+                      row.studentCode,
+                      row.fullName,
+                      row.finalExamScore == null ? "—" : formatNumber.format(row.finalExamScore),
+                      row.gradeLocked ? <span className="course-grade-locked">Đã khóa điểm</span> : (
+                        <form className="course-grade-edit" onSubmit={(event) => {
+                          event.preventDefault();
+                          const score = Number(new FormData(event.currentTarget).get("score"));
+                          void run(() => request("courseGradeUpdate", row.enrollmentId, {
+                            finalExamScore: score,
+                          }), `Đã lưu điểm cho ${row.studentCode}.`);
+                        }}>
+                          <input
+                            aria-label={`Điểm thi của ${row.studentCode}`}
+                            name="score" type="number" min="0" max="10" step="0.001"
+                            required disabled={busy} defaultValue={row.finalExamScore ?? ""}
+                          />
+                          <button className="btn" disabled={busy}>Lưu</button>
+                        </form>
+                      ),
+                    ],
+                  }))}
+                />
+              ) : <p className="course-grade-state">Lớp này chưa có sinh viên trong bảng điểm.</p>}
+              {grades.totalPages > 1 && (
+                <nav className="course-grade-pagination" aria-label="Phân trang bảng điểm">
+                  <button className="btn" disabled={busy || !page} onClick={() => setPage((value) => value - 1)}>Trang trước</button>
+                  <span>Trang {page + 1} / {grades.totalPages}</span>
+                  <button className="btn" disabled={busy || grades.last} onClick={() => setPage((value) => value + 1)}>Trang sau</button>
+                </nav>
+              )}
+            </>
+          ) : <DataStatus error={result?.error} />}
+        </section>
+      ) : <p className="course-grade-state">Chọn kỳ học và lớp học phần để xem bảng điểm.</p>}
+    </section>
+  );
 }

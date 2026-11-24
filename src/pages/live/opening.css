@@ -3,6 +3,61 @@
   color: #591b2e;
   font-size: 1.4rem;
 }
+.opening-term-tools {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.opening-term-tools label {
+  display: grid;
+  flex: 0 1 22rem;
+  gap: .4rem;
+  min-width: 0;
+}
+.opening-term-tools select {
+  width: 100%;
+}
+.opening-suggestions {
+  margin: 1rem 0 1.5rem;
+  overflow: hidden;
+  border: 1px solid #dbe0e8;
+  border-radius: .5rem;
+}
+.opening-suggestions header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .875rem 1rem;
+}
+.opening-suggestions h3,
+.opening-suggestion-empty {
+  margin: 0;
+}
+.opening-suggestions small,
+.opening-suggestions header span {
+  color: #526175;
+  font-size: .8rem;
+}
+.opening-suggestions small {
+  display: block;
+  margin-top: .25rem;
+}
+.opening-suggestions table {
+  min-width: 36rem;
+  font-variant-numeric: tabular-nums;
+}
+.opening-suggestions :is(th, td):nth-child(n+3) {
+  text-align: right;
+}
+.opening-recommended {
+  color: #741426;
+}
+.opening-suggestion-empty {
+  padding: .75rem 1rem 1rem;
+}
 .opening-form > fieldset {
   border: 0;
   padding: 0;

@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "../../components/common";
+import { API_URLS } from "../../services/api/backendContract";
 import type {
   KnowledgeSourceResponse,
   PageResponse,
 } from "../../services/api/backendContract";
-import { useLiveRequest } from "./client";
+import { useLiveDownload, useLiveRequest } from "./client";
 import { DataStatus, DataTable, useLiveData } from "./LiveData";
+import "./knowledge.css";
+
+function formatDate(value: string | null) {
+  return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
+}
 
 export function LiveKnowledge() {
   const request = useLiveRequest();
+  const download = useLiveDownload();
   const [detail, setDetail] = useState<KnowledgeSourceResponse>();
   const [page, setPage] = useState(0);
   const [revision, reload] = useState(0);
@@ -38,13 +45,17 @@ export function LiveKnowledge() {
     const timer = setTimeout(() => reload((n) => n + 1), 5000);
     return () => clearTimeout(timer);
   }, [processing, busy, revision]);
-  async function run(action: () => Promise<unknown>, done?: () => void) {
+  async function run(
+    action: () => Promise<unknown>,
+    done?: () => void,
+    refresh = true,
+  ) {
     setBusy(true);
     setError("");
     try {
       await action();
       done?.();
-      reload((n) => n + 1);
+      if (refresh) reload((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -52,8 +63,7 @@ export function LiveKnowledge() {
     }
   }
   return (
-    <>
-      {detail && <section><button onClick={() => setDetail(undefined)}>Đóng chi tiết</button><dl>{Object.entries(detail).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value ?? "")}</dd></div>)}</dl></section>}
+    <section className="knowledge-page">
       <h1>Nguồn tri thức AI</h1>
       <Card title="Thêm tài liệu">
         <form
@@ -74,17 +84,8 @@ export function LiveKnowledge() {
             );
           }}
         >
-          <fieldset className="management-toolbar" disabled={busy}>
-            <label>
-              Tệp PDF, DOCX hoặc TXT{" "}
-              <input
-                type="file"
-                name="file"
-                accept=".pdf,.docx,.txt"
-                required
-              />
-            </label>
-            <label>
+          <fieldset className="knowledge-upload" disabled={busy}>
+            <label className="knowledge-title-field">
               Tiêu đề <input name="title" maxLength={255} required />
             </label>
             <label>
@@ -101,11 +102,26 @@ export function LiveKnowledge() {
               ID phiên bản trước{" "}
               <input name="prevSourceId" type="number" min={1} step={1} />
             </label>
-            <button className="btn primary">Tải lên</button>
+            <div className="knowledge-upload-footer">
+              <label>
+                Tệp tài liệu <span>PDF, DOCX hoặc TXT</span>
+                <input
+                  type="file"
+                  name="file"
+                  accept=".pdf,.docx,.txt"
+                  required
+                />
+              </label>
+              <button className="btn primary">Tải lên</button>
+            </div>
           </fieldset>
         </form>
-        {error && <p role="alert">{error}</p>}
       </Card>
+      {error && (
+        <p className="knowledge-error" role="alert">
+          {error}
+        </p>
+      )}
       <Card
         title="Danh sách tài liệu"
         action={
@@ -114,9 +130,9 @@ export function LiveKnowledge() {
           </button>
         }
       >
-        <div className="management-toolbar">
+        <div className="knowledge-filters">
           <label>
-            Tiêu đề{" "}
+            Tìm theo tiêu đề{" "}
             <input
               value={keyword}
               onChange={(e) => {
@@ -143,23 +159,116 @@ export function LiveKnowledge() {
             </select>
           </label>
         </div>
+        {detail && (
+          <section
+            className="knowledge-detail"
+            aria-labelledby="knowledge-detail-title"
+          >
+            <header>
+              <h3 id="knowledge-detail-title">{detail.title}</h3>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDetail(undefined)}
+              >
+                Đóng chi tiết
+              </button>
+            </header>
+            <dl>
+              {[
+                ["ID tài liệu", detail.id],
+                ["Tệp gốc", detail.originalFilename],
+                ["Loại tài liệu", detail.documentType],
+                ["Trạng thái", labels[detail.status] ?? detail.status],
+                ["Hiệu lực", formatDate(detail.effectiveDate)],
+                ["Hết hạn", formatDate(detail.expiryDate)],
+                ["Ngày tải lên", formatDate(detail.uploadedAt)],
+                ["ID người tải", detail.uploadedBy],
+                ["ID phiên bản trước", detail.prevSourceId],
+                [
+                  "Mô hình embedding",
+                  [detail.embeddingModel, detail.embeddingModelVersion]
+                    .filter(Boolean)
+                    .join(" · "),
+                ],
+                ["Số đoạn", detail.chunkCount],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value === "" || value == null ? "—" : value}</dd>
+                </div>
+              ))}
+            </dl>
+            {detail.errorMessage && (
+              <p className="knowledge-error">{detail.errorMessage}</p>
+            )}
+          </section>
+        )}
         {result?.data ? (
           <>
             <DataTable
-              headers={["ID", "Tiêu đề", "Hiệu lực", "Trạng thái", "Thao tác"]}
+              headers={["Tài liệu", "Hiệu lực", "Trạng thái", "Thao tác"]}
               rows={result.data.content.map((row) => {
                 const action = transitions[row.status];
                 return {
                   id: row.id,
                   cells: [
-                    row.id,
-                    row.title,
-                    row.effectiveDate,
-                    [labels[row.status] ?? row.status, row.errorMessage]
-                      .filter(Boolean)
-                      .join(" · "),
                     <>
-                      <button className="btn" disabled={busy} onClick={() => void run(async () => setDetail(await request<KnowledgeSourceResponse>("knowledgeGet", row.id)))}>Chi tiết</button>
+                      <strong>{row.title}</strong>
+                      <small>
+                        #{row.id}
+                        {row.documentType ? ` · ${row.documentType}` : ""}
+                      </small>
+                    </>,
+                    <time dateTime={row.effectiveDate ?? undefined}>
+                      {formatDate(row.effectiveDate)}
+                    </time>,
+                    <>
+                      <span
+                        className="knowledge-status"
+                        data-status={row.status}
+                      >
+                        {labels[row.status] ?? row.status}
+                      </span>
+                      {row.errorMessage && <small>{row.errorMessage}</small>}
+                    </>,
+                    <div className="knowledge-actions">
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () =>
+                              setDetail(
+                                await request<KnowledgeSourceResponse>(
+                                  "knowledgeGet",
+                                  row.id,
+                                ),
+                              ),
+                            undefined,
+                            false,
+                          )
+                        }
+                      >
+                        Chi tiết
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            () =>
+                              download(
+                                API_URLS.ai.downloadSource(row.id),
+                                row.originalFilename || `tai-lieu-${row.id}`,
+                              ),
+                            undefined,
+                            false,
+                          )
+                        }
+                      >
+                        Tải tệp gốc
+                      </button>
                       {action && (
                         <button
                           className="btn"
@@ -172,43 +281,56 @@ export function LiveKnowledge() {
                         </button>
                       )}
                       <button
-                        className="btn"
+                        className="btn knowledge-delete"
                         disabled={busy}
                         onClick={() => {
                           if (window.confirm(`Xóa tài liệu “${row.title}”?`))
                             void run(
                               () => request("deleteKnowledge", row.id),
-                              () => setPage(0),
+                              () => {
+                                setPage(0);
+                                if (detail?.id === row.id) setDetail(undefined);
+                              },
                             );
                         }}
                       >
                         Xóa
                       </button>
-                    </>,
+                    </div>,
                   ],
                 };
               })}
             />
-            <button
-              className="btn"
-              disabled={!page}
-              onClick={() => setPage((n) => n - 1)}
-            >
-              Trang trước
-            </button>
-            <button
-              className="btn"
-              disabled={result.data.last}
-              onClick={() => setPage((n) => n + 1)}
-            >
-              Trang sau
-            </button>
+            {result.data.totalPages > 1 && (
+              <nav
+                className="knowledge-pagination"
+                aria-label="Phân trang tài liệu"
+              >
+                <button
+                  className="btn"
+                  disabled={!page}
+                  onClick={() => setPage((n) => n - 1)}
+                >
+                  Trang trước
+                </button>
+                <span>
+                  Trang {page + 1} / {result.data.totalPages}
+                </span>
+                <button
+                  className="btn"
+                  disabled={result.data.last}
+                  onClick={() => setPage((n) => n + 1)}
+                >
+                  Trang sau
+                </button>
+              </nav>
+            )}
           </>
         ) : (
           <DataStatus error={result?.error} />
         )}
       </Card>
-    </>
+    </section>
   );
 }
 const labels: Partial<Record<KnowledgeSourceResponse["status"], string>> = {
