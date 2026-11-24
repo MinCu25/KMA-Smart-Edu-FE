@@ -126,9 +126,12 @@ function AccountScreen({
     setStatus("");
     setPage(1);
   }
-  function open(user: UserInfoResponse, mode: "lock" | "reset") {
+  async function open(user: UserInfoResponse, mode: "lock" | "reset") {
     form.reset();
-    setModal({ user, mode });
+    try {
+      const detail = live ? await request<UserInfoResponse>("adminUserGet", user.id) : user;
+      setModal({ user: detail, mode });
+    } catch (e) { notifyError((e as Error).message); }
   }
   function unlock(user: UserInfoResponse) {
     setDialog({

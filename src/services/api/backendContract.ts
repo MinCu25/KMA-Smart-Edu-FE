@@ -1,10 +1,14 @@
-import { API_URLS } from "../../../docs/fe-api-contract";
-export * from "../../../docs/fe-api-contract";
+import { API_URLS } from "./apiContract";
+export * from "./apiContract";
 
 export const ENDPOINTS = {
-  facultyOptions: { method: "GET", url: "/api/v1/faculties" },
-  majorOptions: { method: "GET", url: "/api/v1/majors" },
-  cohortOptions: { method: "GET", url: "/api/v1/cohorts" },
+  academicRegistration: { method: "GET", url: API_URLS.studentAcademics.registration },
+  semesterTimetable: { method: "GET", url: API_URLS.timetables.semesterTimetable },
+  facultyOptions: { method: "GET", url: API_URLS.faculties.list },
+  majorOptions: { method: "GET", url: API_URLS.majors.list },
+  cohortCreate: { method: "POST", url: API_URLS.cohorts.create },
+  trainingTypeOptions: { method: "GET", url: API_URLS.trainingTypes.list },
+  cohortOptions: { method: "GET", url: API_URLS.cohorts.list },
   createTimetablePlan: { method: "POST", url: API_URLS.timetables.createPlan },
   readTimetablePlan: { method: "GET", url: API_URLS.timetables.planDetail },
   stopTimetablePlan: { method: "POST", url: API_URLS.timetables.stopPlan },
@@ -45,47 +49,44 @@ export const ENDPOINTS = {
   deleteKnowledge: { method: "DELETE", url: API_URLS.ai.deleteSource },
   systemConfigs: { method: "GET", url: API_URLS.systemConfigs.list },
   updateSystemConfigs: { method: "PATCH", url: API_URLS.systemConfigs.update },
-  administrativeClasses: {
-    method: "GET",
-    url: "/api/v1/administrative-classes",
-  },
   admissionConfiguration: {
     method: "GET",
-    url: "/api/v1/student-admissions/configuration",
+    url: API_URLS.admissions.configuration,
   },
   admissionPlanImport: {
     method: "POST",
-    url: "/api/v1/student-admissions/plans/import",
+    url: API_URLS.admissions.createPlanFromFile,
   },
   admissionPlanGet: {
     method: "GET",
-    url: (id: number) => `/api/v1/student-admissions/plans/${id}`,
+    url: API_URLS.admissions.planDetail,
   },
   admissionApplicants: {
     method: "POST",
-    url: (id: number) => `/api/v1/student-admissions/plans/${id}/applicants`,
-  },
-  admissionAllocation: {
-    method: "POST",
-    url: (id: number) =>
-      `/api/v1/student-admissions/plans/${id}/allocation/preview`,
+    url: API_URLS.admissions.importApplicants,
   },
   admissionAllocationAdjust: {
     method: "PATCH",
-    url: (id: number) => `/api/v1/student-admissions/plans/${id}/allocation`,
+    url: API_URLS.admissions.adjustAssignments,
   },
   admissionPlanConfirm: {
     method: "POST",
-    url: (id: number) => `/api/v1/student-admissions/plans/${id}/confirm`,
+    url: API_URLS.admissions.confirmEnrollment,
   },
   admissionNotifications: {
     method: "GET",
-    url: (id: number) => `/api/v1/student-admissions/plans/${id}/notifications`,
+    url: API_URLS.admissions.notifications,
   },
-  admissionPrepareClasses: {
-    method: "POST",
-    url: "/api/v1/administrative-classes/from-admission-plan",
-  },
+  admissionByScope: { method: "GET", url: API_URLS.admissions.planByScope },
+  admissionApplicantUpdate: { method: "PATCH", url: (ids: string) => { const [planId, , applicantId] = ids.split("/"); return API_URLS.admissions.updateApplicant(Number(planId), Number(applicantId)); } },
+  admissionApplicantDelete: { method: "DELETE", url: (ids: string) => { const [planId, , applicantId] = ids.split("/"); return API_URLS.admissions.deleteApplicant(Number(planId), Number(applicantId)); } },
+  admissionProgress: { method: "GET", url: API_URLS.admissions.notificationProgress },
+  admissionNotificationDetails: { method: "GET", url: API_URLS.admissions.notificationDetails },
+  adminUserGet: { method: "GET", url: API_URLS.adminUsers.detail },
+  knowledgeGet: { method: "GET", url: API_URLS.ai.knowledgeSource },
+  courseGrades: { method: "GET", url: API_URLS.courseGrades.search },
+  courseGradeUpdate: { method: "PATCH", url: API_URLS.courseGrades.update },
+  courseGradeImport: { method: "POST", url: API_URLS.courseGrades.import },
   authLogin: { method: "POST", url: API_URLS.auth.login },
   authLogout: { method: "POST", url: API_URLS.auth.logout },
   authChangePassword: { method: "POST", url: API_URLS.auth.changePassword },

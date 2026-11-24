@@ -9,6 +9,7 @@ import { DataStatus, DataTable, useLiveData } from "./LiveData";
 
 export function LiveKnowledge() {
   const request = useLiveRequest();
+  const [detail, setDetail] = useState<KnowledgeSourceResponse>();
   const [page, setPage] = useState(0);
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -52,6 +53,7 @@ export function LiveKnowledge() {
   }
   return (
     <>
+      {detail && <section><button onClick={() => setDetail(undefined)}>Đóng chi tiết</button><dl>{Object.entries(detail).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value ?? "")}</dd></div>)}</dl></section>}
       <h1>Nguồn tri thức AI</h1>
       <Card title="Thêm tài liệu">
         <form
@@ -157,6 +159,7 @@ export function LiveKnowledge() {
                       .filter(Boolean)
                       .join(" · "),
                     <>
+                      <button className="btn" disabled={busy} onClick={() => void run(async () => setDetail(await request<KnowledgeSourceResponse>("knowledgeGet", row.id)))}>Chi tiết</button>
                       {action && (
                         <button
                           className="btn"

@@ -1,3 +1,4 @@
+import { CourseGrades } from "../live/CourseGrades";
 import {
   StudentAcademics,
   StudentRegistration,
@@ -74,6 +75,7 @@ export function LiveAccountPage({
   page,
   onNavigate,
 }: { page: Page } & PageProps) {
+  if (page === "course-grades") return <CourseGrades />;
   if (page === "profile") return <StudentProfile />;
   if (page === "academic") return <StudentAcademics />;
   if (page === "register") return <StudentRegistration />;

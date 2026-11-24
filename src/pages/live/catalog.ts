@@ -134,6 +134,7 @@ export const catalog: Record<string, Screen> = {
   accounts: {
     title: "Tài khoản người dùng",
     list: "adminUsersSearch",
+    detail: "adminUserGet",
     columns: "username email role status",
     filters: "keyword",
     actions: [

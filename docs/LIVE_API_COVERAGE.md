@@ -31,8 +31,6 @@
 | POST | `/api/v1/admin/users/{id}/lock` |
 | POST | `/api/v1/admin/users/{id}/reset-password` |
 | POST | `/api/v1/admin/users/{id}/unlock` |
-| GET | `/api/v1/administrative-classes` |
-| POST | `/api/v1/administrative-classes/from-admission-plan` |
 | POST | `/api/v1/ai/chat` |
 | GET | `/api/v1/ai/documents` |
 | POST | `/api/v1/ai/documents` |
@@ -80,7 +78,6 @@
 | POST | `/api/v1/student-admissions/plans/import` |
 | GET | `/api/v1/student-admissions/plans/{id}` |
 | PATCH | `/api/v1/student-admissions/plans/{id}/allocation` |
-| POST | `/api/v1/student-admissions/plans/{id}/allocation/preview` |
 | POST | `/api/v1/student-admissions/plans/{id}/applicants` |
 | POST | `/api/v1/student-admissions/plans/{id}/confirm` |
 | GET | `/api/v1/student-admissions/plans/{id}/notifications` |
@@ -110,3 +107,19 @@
 | GET | `/api/v1/majors` |
 | GET | `/api/v1/cohorts` |
 | GET | `/api/v1/faculties` |
+| GET | `/api/v1/student-admissions/plans/by-scope` |
+| PATCH | `/api/v1/student-admissions/plans/{planId}/applicants/{applicantId}` |
+| DELETE | `/api/v1/student-admissions/plans/{planId}/applicants/{applicantId}` |
+| GET | `/api/v1/student-admissions/plans/{id}/notifications/progress` |
+| GET | `/api/v1/student-admissions/plans/{id}/notifications/details` |
+| GET | `/api/v1/admin/users/{id}` |
+| GET | `/api/v1/ai/documents/{id}` |
+| GET | `/api/v1/course-grades` |
+| PATCH | `/api/v1/enrollments/{id}/course-grade` |
+| POST | `/api/v1/module-classes/{id}/course-grades/import` |
+
+| GET | `/api/v1/students/me/academic/registration` |
+| GET | `/api/v1/semesters/{semesterId}/timetable` |
+
+| POST | `/api/v1/cohorts` |
+| GET | `/api/v1/training-types` |

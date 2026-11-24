@@ -1,3 +1,4 @@
+import { SemesterTimetable } from "./SemesterSummaries";
 import {
   CalendarDays,
   ChevronLeft,
@@ -62,6 +63,7 @@ export function WeeklyPage({
       ) : (
         <DataStatus error={terms?.error} />
       )}
+      {term && kind === "semester" && <SemesterTimetable key={term.id} semesterId={term.id} />}
       {term && (
         <Week key={semester} term={term} kind={kind} request={request} />
       )}

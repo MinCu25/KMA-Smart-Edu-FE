@@ -12,7 +12,6 @@ import { ApiError } from "../../services/api/httpClient";
 import type {
   RoomResponse as Room,
   RoomSearchRequest as Query,
-  CreateRoomRequest as Input,
   RoomStatus,
   PageResponse,
 } from "../../services/api/backendContract";
@@ -22,6 +21,8 @@ import {
   searchRooms,
   validateRoom,
 } from "../../services/academic/rooms";
+
+type Input = ReturnType<typeof roomInput>;
 
 export const roomTypes = [
   { value: "LECTURE", label: "Phòng lý thuyết" },

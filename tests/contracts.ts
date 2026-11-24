@@ -1011,7 +1011,7 @@ import { ENDPOINTS } from "../src/services/api/backendContract";
 import { legacyRoomCodes, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
 const integrationDocs = readFileSync("docs/LIVE_API_COVERAGE.md","utf8");
 const documented = Array.from(integrationDocs.matchAll(/\|\s*(GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(\/api\/v1\/[^`]+)`/g), m=>m[1]+" "+m[2].replace(/\{[^}]+\}/g,"7"));
-const implemented = Object.values(ENDPOINTS).map(e=>e.method+" "+(typeof e.url==="string"?e.url:(e.url as (id:number)=>string)(7)));
+const implemented = Object.entries(ENDPOINTS).map(([name,e])=>e.method+" "+(typeof e.url==="string"?e.url:(e.url as (id:number|string)=>string)(name === "admissionApplicantUpdate" || name === "admissionApplicantDelete" ? "7/applicants/7" : 7)));
 assert.deepEqual(implemented.sort(),documented.sort());
 const roomForm=new FormData();
 for(const [key,value] of Object.entries({roomCode:" 102-ta1 ",roomName:" Phòng 102 ",campus:"cs1",buildingCode:"ta1",capacity:"100"})) roomForm.set(key,value);

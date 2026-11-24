@@ -1,4 +1,6 @@
 import { useLiveData } from "./LiveData";
+import type { CohortResponse, MajorResponse, CreateCohortRequest } from "../../services/api/backendContract";
+import { AdmissionDelivery } from "./AdmissionDelivery";
 import { useCallback, useEffect, useState } from "react";
 import {
   Download,
@@ -49,18 +51,9 @@ export function Admission() {
   const [capacity, setCapacity] = useState<Record<keyof Capacity, string>>();
   const [majorId, setMajor] = useState("");
   const [cohortId, setCohort] = useState("");
-  type Option = { id: number; label: string };
-  const [catalogRevision, retryCatalog] = useState(0);
-  const catalogs = useLiveData(
-    useCallback(async () => {
-      const [majors, cohorts] = await Promise.all([
-        request<Option[]>("majorOptions"),
-        request<Option[]>("cohortOptions"),
-      ]);
-      return { majors, cohorts };
-    }, [request]),
-    catalogRevision,
-  );
+  const [catalogRevision, refreshCatalog] = useState(0);
+  const majors = useLiveData(useCallback(() => request<MajorResponse[]>("majorOptions"), [request]));
+  const cohorts = useLiveData(useCallback(() => request<CohortResponse[]>("cohortOptions"), [request]), catalogRevision);
   const [planId, setPlanId] = useState(
     () => sessionStorage.getItem("admission-plan-id") || "",
   );
@@ -165,9 +158,6 @@ export function Admission() {
     return {
       majorId: Number(majorId),
       cohortId: Number(cohortId),
-      minCapacity: Number(capacity.minimum),
-      maxCapacity: Number(capacity.maximum),
-      reserveCapacity: Number(capacity.reserve),
     };
   }
   const editable = plan && !["CONFIRMED", "CONFIRMING"].includes(plan.state);
@@ -365,66 +355,75 @@ export function Admission() {
           {!plan ? (
             <>
               <h2>1. Thông tin đợt nhập học</h2>
-              {catalogs?.error && (
-                <p role="alert">
-                  {catalogs.error}{" "}
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => retryCatalog((n) => n + 1)}
-                  >
-                    Tải lại danh mục
-                  </button>
-                </p>
-              )}
               <div className="academic-fields">
                 <label>
-                  Ngành đào tạo
-                  <select
+                  ID ngành đào tạo
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    list="admission-majorId"
+                    disabled={busy}
+                    placeholder="Nhập ID ngành đào tạo"
                     value={majorId}
-                    disabled={!catalogs?.data?.majors.length}
                     onChange={(e) => setMajor(e.target.value)}
-                  >
-                    <option value="">
-                      {catalogs?.error
-                        ? "Lỗi tải danh mục"
-                        : !catalogs?.data
-                          ? "Đang tải…"
-                          : catalogs.data.majors.length
-                            ? "Chọn ngành đào tạo"
-                            : "Chưa có ngành đào tạo"}
-                    </option>
-                    {catalogs?.data?.majors.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
+                  <datalist id="admission-majorId">
+                    {majors?.data?.map(item => <option key={item.id} value={item.id} label={item.majorCode + " - " + item.majorName} />)}
+                  </datalist>
                 </label>
                 <label>
-                  Khóa tuyển sinh
-                  <select
+                  ID khóa tuyển sinh
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]+"
+                    list="admission-cohortId"
+                    disabled={busy}
+                    placeholder="Nhập ID khóa tuyển sinh"
                     value={cohortId}
-                    disabled={!catalogs?.data?.cohorts.length}
                     onChange={(e) => setCohort(e.target.value)}
-                  >
-                    <option value="">
-                      {catalogs?.error
-                        ? "Lỗi tải danh mục"
-                        : !catalogs?.data
-                          ? "Đang tải…"
-                          : catalogs.data.cohorts.length
-                            ? "Chọn khóa tuyển sinh"
-                            : "Chưa có khóa tuyển sinh"}
-                    </option>
-                    {catalogs?.data?.cohorts.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
+                  />
+                  <datalist id="admission-cohortId">
+                    {cohorts?.data?.map(item => <option key={item.id} value={item.id} label={item.cohortCode + (item.startYear && item.endYear ? " - " + item.startYear + " / " + item.endYear : "")} />)}
+                  </datalist>
                 </label>
               </div>
+              <p>Nhập ID ngành và khóa đã có trong hệ thống để tải mẫu và nhập danh sách.</p>
+              <button className="btn" disabled={busy} onClick={() => void run(async () => {
+                scope();
+                const found = await request<{plan: AdmissionPlan | null}>("admissionByScope", undefined, undefined, new URLSearchParams({majorId, cohortId}));
+                if (found.plan) update(found.plan);
+                else setError("Chua co phuong an cho nganh va khoa nay. Hay nhap Excel.");
+              })}>Tìm phương án theo ngành và khóa</button>
+
+              {cohorts?.data && (
+                <details className="admission-entry-panel">
+                  <summary>Tạo khóa tuyển sinh</summary>
+                  <form onSubmit={(event) => {
+                    event.preventDefault();
+                    const data = new FormData(event.currentTarget);
+                    const body: CreateCohortRequest = {
+                      startYear: Number(data.get("startYear")),
+                      endYear: Number(data.get("endYear")),
+                    };
+                    void run(async () => {
+                      if (body.endYear <= body.startYear)
+                        throw Error("Năm kết thúc phải sau năm bắt đầu.");
+                      const created = await request<CohortResponse>("cohortCreate", undefined, body);
+                      setCohort(String(created.id));
+                      setFile(undefined);
+                      refreshCatalog(value => value + 1);
+                    });
+                  }}>
+                    <div className="academic-fields">
+                      <label>Năm bắt đầu<input name="startYear" type="number" min="1" max="9998" step="1" required /></label>
+                      <label>Năm kết thúc<input name="endYear" type="number" min="2" max="9999" step="1" required /></label>
+                    </div>
+                    <button className="btn" disabled={busy}>Tạo khóa</button>
+                  </form>
+                </details>
+              )}
               <section
                 className="admission-entry-panel"
                 aria-label="Nhập danh sách Excel"
@@ -528,80 +527,12 @@ export function Admission() {
                 </div>
                 <span>Phiên bản {plan.revision}</span>
               </div>
+              <AdmissionDelivery planId={plan.id} />
               {plan.warnings.map((w, i) => (
                 <p className="admission-warning" key={i}>
                   {w}
                 </p>
               ))}
-              {editable && !hasEnrolled && !review && (
-                <>
-                  <h3>2. Chọn phương án lớp</h3>
-                  <div
-                    className="admission-scenarios"
-                    role="group"
-                    aria-label="Phương án lớp"
-                  >
-                    {plan.scenarios.map((s) => (
-                      <label
-                        key={s.classCount}
-                        className={s.classCount === count ? "selected" : ""}
-                      >
-                        <input
-                          type="radio"
-                          name="scenario"
-                          checked={count === s.classCount}
-                          onChange={() => {
-                            setCount(s.classCount);
-                            setReserve(false);
-                            setBelow(false);
-                          }}
-                        />
-                        <strong>
-                          {s.classCount} lớp {s.recommended ? "· Đề xuất" : ""}
-                        </strong>
-                        <span>Sĩ số: {s.targetSizes.join(" / ")}</span>
-                        <span>
-                          Dự bị: {s.reserveUsed} · Phòng phù hợp:{" "}
-                          {s.suitableRooms}
-                        </span>
-                        {s.warnings.map((w, i) => (
-                          <small key={i}>{w}</small>
-                        ))}
-                      </label>
-                    ))}
-                  </div>
-                  {acceptance}
-                  <button
-                    className="btn"
-                    disabled={
-                      !scenario ||
-                      (scenario.reserveUsed > 0 && !reserve) ||
-                      (scenario.belowMinimum && !below) ||
-                      ((reserve || below) && !reason.trim())
-                    }
-                    onClick={() =>
-                      void run(async () =>
-                        update(
-                          await request<AdmissionPlan>(
-                            "admissionPrepareClasses",
-                            undefined,
-                            {
-                              planId: plan.id,
-                              expectedRevision: plan.revision,
-                              classCount: count,
-                              acceptReserve: reserve,
-                              acceptBelowMinimum: below,
-                              reason: reason.trim() || null,
-                            },
-                          ),
-                        ),
-                      )
-                    }
-                  >
-                    Chuẩn bị {count || ""} lớp theo phương án
-                  </button>
-                </>
-              )}
               {!!plan.classes.length && (
                 <div className="admission-stats">
                   {plan.classes.map((c) => (
@@ -700,37 +631,10 @@ export function Admission() {
                         ? "Đóng cập nhật Excel"
                         : "Cập nhật danh sách Excel"}
                     </button>
-                    <button
-                      className="btn primary"
-                      disabled={!plan.classes.length || !eligible.length}
-                      onClick={() =>
-                        void run(async () =>
-                          update(
-                            await request<AdmissionPlan>(
-                              "admissionAllocation",
-                              plan.id,
-                              { expectedRevision: plan.revision },
-                            ),
-                          ),
-                        )
-                      }
-                    >
-                      {plan.state === "PREVIEWED"
-                        ? "Chạy lại phân bổ"
-                        : "Chạy phân bổ / xem trước"}
-                    </button>
+
                   </div>
                 )}
               </div>
-              {editable &&
-                !review &&
-                !!plan.applicants.length &&
-                !plan.classes.length && (
-                  <p className="admission-helper">
-                    Chuẩn bị lớp theo phương án ở trên để tiếp tục phân bổ sinh
-                    viên.
-                  </p>
-                )}
               <div className="academic-fields">
                 <label>
                   Tìm tên, mã hồ sơ, email
@@ -829,6 +733,22 @@ export function Admission() {
                           )}
                         </td>
                         <td>
+                          {editable && !review && a.state !== "ENROLLED" && <details>
+                            <summary>Sửa / xóa hồ sơ</summary>
+                            <form onSubmit={(e) => {
+                              e.preventDefault();
+                              const data = new FormData(e.currentTarget);
+                              const patch: Record<string, unknown> = {expectedRevision: plan.revision};
+                              for (const [key, value] of data) if (String(value).trim()) patch[key] = key === "entranceScore" ? Number(value) : String(value).trim();
+                              void run(async () => update(await request<AdmissionPlan>("admissionApplicantUpdate", `${plan.id}/applicants/${a.id}`, patch)));
+                            }}>
+                              {["applicationCode", "fullName", "citizenId", "dateOfBirth", "gender", "email", "phone", "entranceScore"].map(key => <label key={key}>{key}<input name={key} type={key === "dateOfBirth" ? "date" : key === "entranceScore" ? "number" : "text"} step={key === "entranceScore" ? "any" : undefined} /></label>)}
+                              <button className="btn" disabled={busy}>Lưu thay đổi</button>
+                            </form>
+                            <button className="btn" disabled={busy} onClick={() => {
+                              if (window.confirm(`Xóa hồ sơ ${a.fullName}?`)) void run(async () => update(await request<AdmissionPlan>("admissionApplicantDelete", `${plan.id}/applicants/${a.id}`, undefined, new URLSearchParams({expectedRevision: String(plan.revision)}))));
+                            }}>Xóa hồ sơ</button>
+                          </details>}
                           <span className="field-error">{a.error}</span>
                           {a.studentCode && <span>MSSV: {a.studentCode}</span>}
                           {a.reusingAccount && (

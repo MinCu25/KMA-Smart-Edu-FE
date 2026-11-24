@@ -1,3 +1,4 @@
+import { RegistrationSummary } from "./SemesterSummaries";
 import { useCallback, useState } from "react";
 import { Card } from "../../components/common";
 import type {
@@ -279,6 +280,7 @@ export function StudentRegistration() {
   return (
     <>
       <h1>Đăng ký học phần</h1>
+      <RegistrationSummary semesterId={semester} revision={revision} />
       <Card title="Kỳ đăng ký">
         {overview?.data ? (
           <fieldset disabled={busy}>

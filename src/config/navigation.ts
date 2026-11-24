@@ -7,6 +7,7 @@ export const studentNavigation: NavigationItem[] = [
   { id: "chat", label: "Trợ lý AI" },
 ];
 export const academicAdminNavigation: NavigationItem[] = [
+  { id: "course-grades", label: "Điểm thi học phần" },
   { id: "admissions", label: "Phân luồng nhập học" },
   { id: "admin", label: "Quản lý sinh viên" },
   { id: "teachers", label: "Quản lý giảng viên" },

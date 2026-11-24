@@ -19,6 +19,7 @@ export type Page =
   | "terms"
   | "lecturer-dashboard"
   | "teaching-classes"
+  | "course-grades"
   | "grades"
   | "teaching-schedule"
   | "system-dashboard"

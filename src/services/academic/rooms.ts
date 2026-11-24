@@ -1,13 +1,12 @@
 import type { ModuleClassResponse } from "../../types/dto";
 import type {
-  CreateRoomRequest,
   RoomResponse,
   RoomSearchRequest,
 } from "../api/backendContract";
 import type { RoomRecord } from "../../context/AcademicContext";
 import type { FieldErrors } from "../../hooks/useFormErrors";
 
-export function roomInput(form: FormData): CreateRoomRequest {
+export function roomInput(form: FormData) {
   const text = (key: string) => String(form.get(key) ?? "").trim();
   const number = text("roomNumber");
   return {
@@ -19,7 +18,7 @@ export function roomInput(form: FormData): CreateRoomRequest {
     capacity: Number(text("capacity")),
   };
 }
-export function validateRoom(room: CreateRoomRequest, errors: FieldErrors) {
+export function validateRoom(room: ReturnType<typeof roomInput>, errors: FieldErrors) {
   const match = /^(\d+)-([A-Z0-9]+)$/.exec(room.roomCode);
   if (!match || room.roomCode.length > 50)
     errors.roomCode = ["Nhập mã dạng 102-TA1, tối đa 50 ký tự."];

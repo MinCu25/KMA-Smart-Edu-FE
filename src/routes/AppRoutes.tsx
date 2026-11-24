@@ -31,6 +31,7 @@ export const pageRoles: Record<Page, Role> = {
   profile: "student",
   admin: "academic-admin",
   admissions: "academic-admin",
+  "course-grades": "academic-admin",
   knowledge: "academic-admin",
   "academic-timetable": "academic-admin",
   "academic-dashboard": "academic-admin",

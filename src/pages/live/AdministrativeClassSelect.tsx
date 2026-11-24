@@ -35,14 +35,14 @@ export function AdministrativeClassSelect({
     setItems(undefined);
     setError("");
     const timer = setTimeout(() => {
-      request<AdministrativeClass[]>(
-        "administrativeClasses",
+      request<{plan: {classes: AdministrativeClass[]} | null}>(
+        "admissionByScope",
         undefined,
         undefined,
         new URLSearchParams({ majorId, cohortId }),
       )
         .then((rows) => {
-          if (active) setItems(rows);
+          if (active) setItems(rows.plan?.classes ?? []);
         })
         .catch((e) => {
           if (active)

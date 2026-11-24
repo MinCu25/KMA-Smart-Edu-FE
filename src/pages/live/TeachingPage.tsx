@@ -9,7 +9,7 @@ import type {
 } from "../../services/api/backendContract";
 import type { PageProps } from "../../types/navigation";
 import { exportCsv } from "../../utils/exportCsv";
-import { API_URLS } from "../../../docs/fe-api-contract";
+import { API_URLS } from "../../services/api/backendContract";
 import { useLiveRequest, useLiveSpreadsheet } from "./client";
 import {
   DataStatus,
@@ -68,6 +68,7 @@ export function TeachingPage({
   const roster = useLiveData(classId ? loadRoster : undefined, revision);
   return (
     <>
+
       <h1>{grading ? "Quản lý điểm quá trình" : "Lớp học phần của tôi"}</h1>
       <Card title="Lớp được phân công">
         {terms?.data ? (

@@ -1,3 +1,4 @@
+import type { FacultyResponse, TrainingTypeResponse } from "../../services/api/backendContract";
 import { TeachingSubjectPicker } from "./TeachingSubjectPicker";
 import {
   EditForm,
@@ -137,12 +138,18 @@ export function ActionForm({
   }, [request, isPrereq, lecturerSubjects]);
   const [facultyRevision, retryFaculties] = useState(0);
   const loadFaculties = useCallback(
-    () => request<{ id: number; label: string }[]>("facultyOptions"),
+    () => request<FacultyResponse[]>("facultyOptions"),
     [request],
   );
   const faculties = useLiveData(
     action.op === "lecturerCreate" ? loadFaculties : undefined,
     facultyRevision,
+  );
+  const loadTrainingTypes = useCallback(
+    () => request<TrainingTypeResponse[]>("trainingTypeOptions"), [request],
+  );
+  const trainingTypes = useLiveData(
+    action.fields.some(field => field.replace("!", "") === "trainingType") ? loadTrainingTypes : undefined,
   );
   const fields: Field[] = action.fields
     .filter(
@@ -168,15 +175,15 @@ export function ActionForm({
         step: ["targetGpa", "entranceScore"].includes(key) ? "0.01" : "1",
         options:
           key === "facultyId"
-            ? (faculties?.data ?? []).map((item) => ({
+            ? faculties?.data?.filter(item => item.active).map((item) => ({
                 value: String(item.id),
-                label: item.label,
+                label: item.facultyName,
               }))
             : key === "trainingType"
-              ? ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
+              ? (trainingTypes?.data?.map(item => ({value: item.trainingType, label: item.label})) ?? ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
                   value: v,
                   label: labels[v],
-                }))
+                })))
               : undefined,
       };
     });
