@@ -30,6 +30,45 @@
   }
 }
 
+@keyframes portal-rise-out {
+  to {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes portal-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+[data-slide-tabs] {
+  position: relative;
+}
+
+.portal-tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tab-width, 0px);
+  height: 2px;
+  border-radius: 999px;
+  background: #851a36;
+  transform: translate(var(--tab-left, 0px), var(--tab-bottom, 0px));
+  pointer-events: none;
+}
+
+.academic-portal .class-tabs[data-slide-tabs] button.active {
+  border-bottom-color: transparent;
+}
+
+@media (hover: hover) {
+  .academic-portal :is(.management-table, .admin-table) tbody tr:hover {
+    background-color: #faf6f8;
+  }
+}
+
 .portal-loading {
   display: flex;
   align-items: center;
@@ -39,6 +78,20 @@
 @media (prefers-reduced-motion: no-preference) {
   .portal-page-enter {
     animation: portal-fade-in var(--motion-enter) var(--motion-ease);
+  }
+
+  .portal-result-enter {
+    animation: portal-fade-in var(--motion-enter) var(--motion-ease);
+  }
+
+  .portal-tab-indicator[data-ready] {
+    transition:
+      transform var(--motion-enter) var(--motion-ease),
+      width var(--motion-enter) var(--motion-ease);
+  }
+
+  .academic-portal :is(.management-table, .admin-table) tbody tr {
+    transition: background-color var(--motion-fast) ease;
   }
 
   .academic-portal
@@ -74,9 +127,23 @@
 
   .dialog-backdrop .dialog,
   .academic-portal dialog[open],
-  .toast,
-  .student-chat-panel:not([hidden]) {
+  .toast {
     animation: portal-rise-in var(--motion-enter) var(--motion-ease);
+  }
+
+  .academic-portal dialog.dialog[data-closing],
+  .dialog-backdrop .dialog[data-closing] {
+    pointer-events: none;
+    animation: portal-rise-out 180ms ease-in both;
+  }
+
+  .academic-portal dialog[data-closing]::backdrop,
+  .dialog-backdrop:has(.dialog[data-closing]) {
+    animation: portal-fade-out 180ms ease-in both;
+  }
+
+  .academic-portal details[open] > :not(summary) {
+    animation: portal-fade-in 180ms ease-out;
   }
 
   .portal-loading::before {

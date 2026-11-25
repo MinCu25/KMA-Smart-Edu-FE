@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
 import { useUI } from "../../context/UIContext";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 import {
   EditForm,
   Detail,
@@ -300,7 +301,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
     setDetailError("");
     select({ mode, id });
   }
-  const close = () => select(undefined);
+  const close = () => closePortalDialog(dialog.current, () => select(undefined));
   const fields: Field[] = keys.map((key) => ({
     key,
     label: fieldNames[key],
@@ -506,9 +507,8 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           className={`dialog record-dialog live-dialog${sel.mode === "create" ? " academic-create-dialog" : ""}`}
           aria-label={modes[sel.mode]}
           onCancel={(e) => {
-            if (dialog.current?.querySelector('form[aria-busy="true"]'))
-              e.preventDefault();
-            else close();
+            e.preventDefault();
+            if (!dialog.current?.querySelector('form[aria-busy="true"]')) close();
           }}
         >
           <h2>

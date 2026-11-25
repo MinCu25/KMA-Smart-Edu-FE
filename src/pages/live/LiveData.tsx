@@ -5,6 +5,7 @@ import { readAllPages, useLiveRequest } from "./client";
 export function useLiveData<T>(
   load: (() => Promise<T>) | undefined,
   revision = 0,
+  keepWhenDisabled = false,
 ) {
   const [result, setResult] = useState<{
     load: typeof load;
@@ -26,6 +27,7 @@ export function useLiveData<T>(
       active = false;
     };
   }, [load, revision]);
+  if (!load && keepWhenDisabled) return result;
   return result?.load === load && result?.revision === revision
     ? result
     : undefined;
@@ -35,7 +37,9 @@ export function DataStatus({ error }: { error?: string }) {
   return error ? (
     <p role="alert">{error}</p>
   ) : (
-    <p className="portal-loading" role="status">Đang tải dữ liệu…</p>
+    <p className="portal-loading" role="status">
+      Đang tải dữ liệu…
+    </p>
   );
 }
 
@@ -80,9 +84,10 @@ export function DataTable({
   headers: string[];
   rows: { id: string | number; cells: React.ReactNode[] }[];
 }) {
-  if (!rows.length) return <p className="empty-state">Chưa có dữ liệu.</p>;
+  if (!rows.length)
+    return <p className="empty-state portal-result-enter">Chưa có dữ liệu.</p>;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll portal-result-enter">
       <table className="management-table">
         <thead>
           <tr>

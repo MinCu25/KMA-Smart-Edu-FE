@@ -1,29 +1,62 @@
 import { X } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { useUI } from "../../context/UIContext";
 import { useAuth } from "../../context/AuthContext";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./admin-dialog.css";
 export function AppDialog() {
   const { dialog, setDialog, notifyError } = useUI();
   const { role } = useAuth();
-  const admin = role === "academic-admin" || role === "system-admin" || role === "student" || role === "lecturer";
+  const panel = useRef<HTMLElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const activeDialog = useRef(dialog);
+  useLayoutEffect(() => {
+    activeDialog.current = dialog;
+    if (!dialog) return;
+
+    const trigger = document.activeElement;
+    if (panel.current) {
+      panel.current.removeAttribute("data-closing");
+      panel.current.inert = false;
+    }
+    closeButton.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
+  }, [dialog]);
+  const admin =
+    role === "academic-admin" ||
+    role === "system-admin" ||
+    role === "student" ||
+    role === "lecturer";
   if (!dialog) return null;
+  function close() {
+    closePortalDialog(panel.current, () => {
+      if (activeDialog.current === dialog) setDialog(null);
+    });
+  }
   return (
-    <div className={"dialog-backdrop" + (admin ? " admin-dialog-backdrop" : "")} onClick={() => setDialog(null)}>
+    <div
+      className={"dialog-backdrop" + (admin ? " admin-dialog-backdrop" : "")}
+      onClick={close}
+    >
       <section
+        ref={panel}
         className="dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setDialog(null);
+          if (e.key === "Escape") close();
         }}
       >
         <button
-          autoFocus
+          ref={closeButton}
           className="close-dialog"
           aria-label="Đóng"
-          onClick={() => setDialog(null)}
+          onClick={close}
         >
           <X size={18} />
         </button>
@@ -32,7 +65,7 @@ export function AppDialog() {
           <>
             <p>{dialog.body}</p>
             <div className="dialog-actions">
-              <button className="btn" onClick={() => setDialog(null)}>
+              <button className="btn" onClick={close}>
                 {dialog.action ? "Hủy" : "Đóng"}
               </button>
               {dialog.action && (
@@ -41,7 +74,7 @@ export function AppDialog() {
                   onClick={() => {
                     try {
                       dialog.action?.();
-                      setDialog(null);
+                      close();
                     } catch (error) {
                       notifyError(
                         error instanceof Error

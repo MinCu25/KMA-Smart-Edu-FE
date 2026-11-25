@@ -104,7 +104,8 @@ export function EditForm({
       }}
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy || !form.check(e.currentTarget)) return;
+        if (busy || e.currentTarget.closest("[data-closing]")) return;
+        if (!form.check(e.currentTarget)) return;
         const f = new FormData(e.currentTarget);
         setBusy(true);
         try {

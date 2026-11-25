@@ -91,6 +91,9 @@ export function LiveChat({
   }>();
   const composer = useRef<HTMLTextAreaElement>(null);
   const thread = useRef<HTMLDivElement>(null);
+  const historyToggle = useRef<HTMLButtonElement>(null);
+  const historyClose = useRef<HTMLButtonElement>(null);
+  const profileToggle = useRef<HTMLButtonElement>(null);
   const historyPage = page === "chat-history";
   const showHistory = embedded ? historyPage : historyOpen;
   const showConversation = !embedded || !historyPage;
@@ -121,10 +124,12 @@ export function LiveChat({
     () => request<StudentAcademicOverviewResponse>("academicOverview"),
     [request],
   );
-  const sessions = useLiveData(showHistory ? list : undefined, revision);
+  const sessions = useLiveData(showHistory ? list : undefined, revision, true);
   const conversation = useLiveData(session ? detail : undefined, revision);
   const profile = useLiveData(
     !embedded && profileOpen ? loadProfile : undefined,
+    0,
+    true,
   );
   const messages =
     conversation?.data?.messages ??
@@ -146,8 +151,12 @@ export function LiveChat({
     if (id !== recent?.sessionId) setRecent(undefined);
     setMessage("");
     setError("");
-    if (embedded && historyPage) onNavigate("chat");
-    if (!embedded && window.innerWidth <= 820) setHistoryOpen(false);
+    if (embedded && historyPage) {
+      toggleHistory();
+    } else if (!embedded && window.innerWidth <= 820) {
+      setHistoryOpen(false);
+      historyToggle.current?.focus();
+    }
   }
 
   async function send() {
@@ -194,13 +203,20 @@ export function LiveChat({
   function toggleHistory() {
     if (embedded) {
       onNavigate(historyPage ? "chat" : "chat-history");
+      requestAnimationFrame(() => {
+        (historyPage ? historyToggle : historyClose).current?.focus();
+      });
     } else {
       setHistoryOpen(!showHistory);
+      if (showHistory) historyToggle.current?.focus();
     }
   }
 
   return (
-    <div className={`advisor-chat${embedded ? " advisor-embedded" : ""}`}>
+    <div
+      className={`advisor-chat${embedded ? " advisor-embedded" : ""}`}
+      data-history={showHistory}
+    >
       <header className="advisor-top" hidden={!showConversation}>
         {!embedded && (
           <button
@@ -223,6 +239,7 @@ export function LiveChat({
         {embedded ? (
           <>
             <button
+              ref={historyToggle}
               type="button"
               aria-label="Lịch sử hội thoại"
               title="Lịch sử hội thoại"
@@ -253,6 +270,7 @@ export function LiveChat({
               </button>
             )}
             <button
+              ref={historyToggle}
               type="button"
               className="advisor-labeled-action"
               aria-expanded={showHistory}
@@ -262,6 +280,7 @@ export function LiveChat({
             </button>
             <button
               className="advisor-profile-toggle"
+              ref={profileToggle}
               type="button"
               aria-expanded={profileOpen}
               onClick={() => setProfileOpen((value) => !value)}
@@ -271,11 +290,25 @@ export function LiveChat({
           </div>
         )}
       </header>
-      {showHistory && (
-        <aside className="advisor-history" aria-label="Lịch sử hội thoại">
+      <div
+        className="advisor-history-frame"
+        data-open={showHistory}
+        inert={!showHistory}
+        hidden={embedded && !showHistory}
+      >
+        <aside
+          className="advisor-history"
+          aria-label="Lịch sử hội thoại"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            toggleHistory();
+          }}
+        >
           <header>
             <h2>Lịch sử hội thoại</h2>
             <button
+              ref={historyClose}
               type="button"
               aria-label="Đóng lịch sử"
               onClick={toggleHistory}
@@ -352,7 +385,7 @@ export function LiveChat({
             </nav>
           )}
         </aside>
-      )}
+      </div>
       <div className="advisor-main" hidden={!showConversation}>
         <div className="advisor-work">
           <section
@@ -516,77 +549,91 @@ export function LiveChat({
               </div>
             )}
           </section>
-          {!embedded && profileOpen && (
-            <aside className="advisor-profile" aria-label="Bảng học vụ">
-              <section>
-                <h2>
-                  <GraduationCap size={17} /> Hồ sơ học tập
-                </h2>
-                {profile?.data ? (
-                  <dl>
-                    <div>
-                      <dt>GPA tích lũy</dt>
-                      <dd>{profile.data.cumulativeGpa?.toFixed(2) ?? "—"}</dd>
-                    </div>
-                    <div>
-                      <dt>GPA mục tiêu</dt>
-                      <dd>
-                        {profile.data.student.targetGpa?.toFixed(2) ?? "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Tín chỉ tích lũy</dt>
-                      <dd>
-                        {profile.data.accumulatedCredits ?? "—"}
-                        {profile.data.requiredGraduationCredits != null &&
-                          ` / ${profile.data.requiredGraduationCredits}`}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <DataStatus error={profile?.error} />
-                )}
-                {earnedCredits != null &&
-                  requiredCredits != null &&
-                  requiredCredits > 0 && (
-                    <>
-                      <progress
-                        aria-label="Tiến độ tích lũy tín chỉ"
-                        value={Math.min(earnedCredits, requiredCredits)}
-                        max={requiredCredits}
-                      />
-                      {requiredCredits > earnedCredits && (
-                        <small>
-                          Còn {requiredCredits - earnedCredits} tín chỉ cần tích
-                          lũy
-                        </small>
-                      )}
-                    </>
+          {!embedded && (
+            <div
+              className="advisor-profile-frame"
+              data-open={profileOpen}
+              inert={!profileOpen}
+            >
+              <aside
+                className="advisor-profile"
+                aria-label="Bảng học vụ"
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  setProfileOpen(false);
+                  profileToggle.current?.focus();
+                }}
+              >
+                <section>
+                  <h2>
+                    <GraduationCap size={17} /> Hồ sơ học tập
+                  </h2>
+                  {profile?.data ? (
+                    <dl>
+                      <div>
+                        <dt>GPA tích lũy</dt>
+                        <dd>{profile.data.cumulativeGpa?.toFixed(2) ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>GPA mục tiêu</dt>
+                        <dd>
+                          {profile.data.student.targetGpa?.toFixed(2) ?? "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Tín chỉ tích lũy</dt>
+                        <dd>
+                          {profile.data.accumulatedCredits ?? "—"}
+                          {profile.data.requiredGraduationCredits != null &&
+                            ` / ${profile.data.requiredGraduationCredits}`}
+                        </dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <DataStatus error={profile?.error} />
                   )}
-                <button type="button" onClick={() => onNavigate("academic")}>
-                  Xem học vụ cá nhân →
-                </button>
-              </section>
-              <section>
-                <h2>
-                  <FileText size={17} /> Tra cứu văn bản
-                </h2>
-                {documentTopics.map((topic) => (
-                  <button
-                    key={topic}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      suggest(
-                        `Cho tôi biết quy định về ${topic.toLowerCase()}.`,
-                      )
-                    }
-                  >
-                    <FileText size={15} /> {topic}
+                  {earnedCredits != null &&
+                    requiredCredits != null &&
+                    requiredCredits > 0 && (
+                      <>
+                        <progress
+                          aria-label="Tiến độ tích lũy tín chỉ"
+                          value={Math.min(earnedCredits, requiredCredits)}
+                          max={requiredCredits}
+                        />
+                        {requiredCredits > earnedCredits && (
+                          <small>
+                            Còn {requiredCredits - earnedCredits} tín chỉ cần
+                            tích lũy
+                          </small>
+                        )}
+                      </>
+                    )}
+                  <button type="button" onClick={() => onNavigate("academic")}>
+                    Xem học vụ cá nhân →
                   </button>
-                ))}
-              </section>
-            </aside>
+                </section>
+                <section>
+                  <h2>
+                    <FileText size={17} /> Tra cứu văn bản
+                  </h2>
+                  {documentTopics.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        suggest(
+                          `Cho tôi biết quy định về ${topic.toLowerCase()}.`,
+                        )
+                      }
+                    >
+                      <FileText size={15} /> {topic}
+                    </button>
+                  ))}
+                </section>
+              </aside>
+            </div>
           )}
         </div>
       </div>

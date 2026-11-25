@@ -132,7 +132,7 @@ function ConfigForm({
             {[...groups]
               .filter(([group]) => group === activeGroup)
               .map(([group, entries]) => (
-                <section className="system-config-group" key={group}>
+                <section className="system-config-group portal-result-enter" key={group}>
                   <h2>{groupLabels[group] ?? group}</h2>
                   {entries.map((row) => {
                     const value = draft[row.key] ?? row.value ?? "";

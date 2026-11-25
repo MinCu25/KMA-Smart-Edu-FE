@@ -8,6 +8,8 @@ import { ActionForm, fieldType, show, message } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import type { PageResponse } from "../../services/api/backendContract";
 import { Opening } from "./Opening";
+import { useTabIndicator } from "../../hooks/useTabIndicator";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./directory-filters.css";
 import { AdministrativeClassSelect, useAdministrativeClassScopes } from "./AdministrativeClassSelect";
 
@@ -62,6 +64,7 @@ export function ListPage({ page }: { page: string }) {
     [tab, setTab] = useState(0),
     [opening, setOpening] = useState(false);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
+  const classTabs = useTabIndicator(tab);
   const scopes = useAdministrativeClassScopes(page === "admin");
   const [lookups, setLookups] = useState<Record<string, Row[]>>({}),
     [exporting, setExporting] = useState(false);
@@ -135,10 +138,12 @@ export function ListPage({ page }: { page: string }) {
     setAction(a);
   }
   function close() {
-    select(undefined);
-    setRow(undefined);
-    setAction(undefined);
-    setDetailError("");
+    closePortalDialog(dialog.current, () => {
+      select(undefined);
+      setRow(undefined);
+      setAction(undefined);
+      setDetailError("");
+    });
   }
   const cols = s.columns.split(" "),
     applied = new URLSearchParams(query);
@@ -188,6 +193,8 @@ export function ListPage({ page }: { page: string }) {
       {page === "classes" && (
         <div
           className="class-tabs"
+          ref={classTabs}
+          data-slide-tabs
           role="tablist"
           aria-label="Quản lý lớp học phần"
         >
@@ -207,6 +214,7 @@ export function ListPage({ page }: { page: string }) {
               </button>
             ),
           )}
+          <span className="portal-tab-indicator" aria-hidden="true" />
         </div>
       )}
       {opening && (
@@ -218,11 +226,12 @@ export function ListPage({ page }: { page: string }) {
         />
       )}
       {tab > 0 ? (
-        <ClassPlanningTab
-          key={tab}
-          mode={tab === 1 ? "planning" : "publication"}
-          onChanged={() => refresh((n) => n + 1)}
-        />
+        <section className="portal-result-enter" key={tab}>
+          <ClassPlanningTab
+            mode={tab === 1 ? "planning" : "publication"}
+            onChanged={() => refresh((n) => n + 1)}
+          />
+        </section>
       ) : (
         <section
           className={
@@ -415,7 +424,7 @@ export function ListPage({ page }: { page: string }) {
                   <th>Thao tác</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={result ? "portal-result-enter" : undefined}>
                 {result?.content.map((r) => (
                   <tr key={Number(r.id)}>
                     {cols.map((k) => (
@@ -509,9 +518,8 @@ export function ListPage({ page }: { page: string }) {
           ref={dialog}
           aria-label={action?.title ?? "Chi tiết"}
           onCancel={(e) => {
-            if (dialog.current?.querySelector("form[aria-busy=true]"))
-              e.preventDefault();
-            else close();
+            e.preventDefault();
+            if (!dialog.current?.querySelector("form[aria-busy=true]")) close();
           }}
         >
           {id && !row ? (

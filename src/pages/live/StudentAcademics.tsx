@@ -1,5 +1,6 @@
 import { RegistrationSummary } from "./SemesterSummaries";
 import { useCallback, useState } from "react";
+import { useTabIndicator } from "../../hooks/useTabIndicator";
 import { Card } from "../../components/common";
 import type {
   ModuleClassResponse,
@@ -25,6 +26,7 @@ export function StudentAcademics() {
   const [semester, setSemester] = useState("");
   const [curriculumSemester, setCurriculumSemester] = useState<number>();
   const [view, setView] = useState<"results" | "curriculum">("results");
+  const academicTabs = useTabIndicator(view);
   const overview = useLiveData(
     useCallback(
       () => request<StudentAcademicOverviewResponse>("academicOverview"),
@@ -121,6 +123,8 @@ export function StudentAcademics() {
         <div className="personal-academic-toolbar">
           <div
             className="personal-academic-view-switch"
+            ref={academicTabs}
+            data-slide-tabs
             role="group"
             aria-label="Nội dung học vụ"
           >
@@ -138,6 +142,7 @@ export function StudentAcademics() {
             >
               Chương trình đào tạo
             </button>
+            <span className="portal-tab-indicator" aria-hidden="true" />
           </div>
           {view === "results" && (
             <label className="personal-academic-semester-filter">
@@ -245,7 +250,10 @@ export function StudentAcademics() {
                       </button>
                     ))}
                   </div>
-                  <section className="personal-academic-term personal-academic-curriculum">
+                  <section
+                    key={plannedSemester.semesterNumber}
+                    className="personal-academic-term personal-academic-curriculum"
+                  >
                     <header className="personal-academic-term-heading">
                       <h2>Học kỳ {plannedSemester.semesterNumber}</h2>
                       <p>{plannedSemester.subjects.length} học phần</p>
