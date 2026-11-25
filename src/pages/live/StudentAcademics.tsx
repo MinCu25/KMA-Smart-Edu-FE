@@ -17,10 +17,14 @@ import {
   useSemesters,
   useLiveData,
 } from "./LiveData";
+import "./student-academics.css";
+import "./student-registration.css";
 
 export function StudentAcademics() {
   const request = useLiveRequest();
   const [semester, setSemester] = useState("");
+  const [curriculumSemester, setCurriculumSemester] = useState<number>();
+  const [view, setView] = useState<"results" | "curriculum">("results");
   const overview = useLiveData(
     useCallback(
       () => request<StudentAcademicOverviewResponse>("academicOverview"),
@@ -45,135 +49,237 @@ export function StudentAcademics() {
       [request],
     ),
   );
+  const summary = overview?.data;
+  const plannedSemesters = curriculum?.data?.semesters ?? [];
+  const plannedSemester =
+    plannedSemesters.find(
+      (term) => term.semesterNumber === curriculumSemester,
+    ) ?? plannedSemesters[0];
+  const earned = summary?.accumulatedCredits;
+  const required = summary?.requiredGraduationCredits;
+  const progress =
+    earned != null && required != null && required > 0
+      ? Math.min(100, Math.round((100 * earned) / required))
+      : null;
+
   return (
-    <>
+    <div className="student-academics">
       <h1>Học vụ cá nhân</h1>
-      <Card title="Tổng quan">
-        {overview?.data ? (
+      <section
+        className="personal-academic-overview"
+        aria-label="Tổng quan học vụ"
+      >
+        {summary ? (
           <>
-            <div className="student-summary">
-              <div>
-                <strong>{overview.data.student.fullName}</strong>
-                <small>{overview.data.student.studentCode}</small>
-              </div>
-              <dl>
-                <div>
-                  <dt>GPA tích lũy</dt>
-                  <dd>{overview.data.cumulativeGpa ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>Tín chỉ tích lũy</dt>
-                  <dd>
-                    {overview.data.accumulatedCredits ?? "—"}
-                    {overview.data.requiredGraduationCredits != null && (
-                      <small>
-                        {" "}
-                        / {overview.data.requiredGraduationCredits}
-                      </small>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+            <div className="personal-academic-identity">
+              <span>Mã sinh viên · {summary.student.studentCode}</span>
+              <h2>{summary.student.fullName}</h2>
+              <p>
+                {[summary.student.className, summary.student.majorName]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
             </div>
-            <p className="student-scope">{overview.data.scopeNotice}</p>
+            <dl className="personal-academic-metrics">
+              <div>
+                <dt>GPA tích lũy</dt>
+                <dd>
+                  {summary.cumulativeGpa?.toFixed(2) ?? "—"}{" "}
+                  <small>/ 4.00</small>
+                </dd>
+              </div>
+              <div>
+                <dt>Tín chỉ tích lũy</dt>
+                <dd>
+                  <span>{earned ?? "—"}</span>
+                  {required != null && <small> / {required}</small>}
+                  {progress != null && (
+                    <span className="personal-academic-credit-progress">
+                      <progress
+                        aria-label="Tiến độ tích lũy tín chỉ"
+                        value={progress}
+                        max={100}
+                      />
+                      <span aria-hidden="true">{progress}%</span>
+                    </span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {summary.scopeNotice && (
+              <p className="personal-academic-scope">{summary.scopeNotice}</p>
+            )}
           </>
         ) : (
           <DataStatus error={overview?.error} />
         )}
-      </Card>
-      <Card title="Kết quả học tập">
-        <label>
-          Kỳ học{" "}
-          <select
-            value={semester}
-            onChange={(e) => setSemester(e.target.value)}
+      </section>
+      <section
+        className="personal-academic-records"
+        aria-label="Kết quả và chương trình đào tạo"
+      >
+        <div className="personal-academic-toolbar">
+          <div
+            className="personal-academic-view-switch"
+            role="group"
+            aria-label="Nội dung học vụ"
           >
-            <option value="">Tất cả kỳ học</option>
-            {overview?.data?.semesters.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.semesterName}
-              </option>
-            ))}
-          </select>
-        </label>
-        {transcript?.data ? (
-          <>
-            {!transcript.data.semesters.length && (
-              <p className="student-empty">Chưa có kết quả học tập.</p>
-            )}
-            {transcript.data.semesters.map((term) => (
-              <section key={term.semester.id}>
-                <h3>{term.semester.semesterName}</h3>
+            <button
+              type="button"
+              aria-pressed={view === "results"}
+              onClick={() => setView("results")}
+            >
+              Kết quả học tập
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === "curriculum"}
+              onClick={() => setView("curriculum")}
+            >
+              Chương trình đào tạo
+            </button>
+          </div>
+          {view === "results" && (
+            <label className="personal-academic-semester-filter">
+              Kỳ học{" "}
+              <select
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+              >
+                <option value="">Tất cả kỳ học</option>
+                {overview?.data?.semesters.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.semesterName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        {view === "results" &&
+          (transcript?.data ? (
+            <>
+              {!transcript.data.semesters.length && (
+                <p className="student-empty">Chưa có kết quả học tập.</p>
+              )}
+              {transcript.data.semesters.map((term) => (
+                <section
+                  className="personal-academic-term personal-academic-transcript"
+                  key={term.semester.id}
+                >
+                  <header className="personal-academic-term-heading">
+                    <h2>{term.semester.semesterName}</h2>
+                    <p>
+                      <span>
+                        GPA học kỳ <b>{term.semesterGpa?.toFixed(2) ?? "—"}</b>
+                      </span>
+                      <span>
+                        Tín chỉ đăng ký <b>{term.registeredCredits}</b>
+                      </span>
+                    </p>
+                  </header>
+                  <DataTable
+                    headers={[
+                      "Mã môn",
+                      "Học phần",
+                      "TC",
+                      "TP1",
+                      "TP2",
+                      "Quá trình",
+                      "Thi",
+                      "Thang 10",
+                      "Thang 4",
+                      "Điểm chữ",
+                    ]}
+                    rows={term.courses.map(({ enrollment: r }) => ({
+                      id: r.enrollmentId,
+                      cells: [
+                        r.subjectCode,
+                        r.subjectName,
+                        r.credits,
+                        r.componentScore1,
+                        r.componentScore2,
+                        r.processScore,
+                        r.finalExamScore,
+                        r.courseScore10,
+                        r.courseScore4,
+                        r.courseScoreLetter,
+                      ],
+                    }))}
+                  />
+                </section>
+              ))}
+            </>
+          ) : (
+            <DataStatus error={transcript?.error} />
+          ))}
+        {view === "curriculum" &&
+          (curriculum?.data ? (
+            <>
+              <header className="personal-academic-curriculum-heading">
+                <h2>{curriculum.data.curriculumName}</h2>
                 <p>
-                  GPA học kỳ {term.semesterGpa ?? "—"} · Tín chỉ đăng ký{" "}
-                  {term.registeredCredits}
+                  <strong>{curriculum.data.requiredGraduationCredits}</strong>{" "}
+                  tín chỉ tốt nghiệp
                 </p>
-                <DataTable
-                  headers={[
-                    "Mã môn",
-                    "Học phần",
-                    "TC",
-                    "TP1",
-                    "TP2",
-                    "Quá trình",
-                    "Thi",
-                    "Thang 10",
-                    "Thang 4",
-                    "Điểm chữ",
-                  ]}
-                  rows={term.courses.map(({ enrollment: r }) => ({
-                    id: r.enrollmentId,
-                    cells: [
-                      r.subjectCode,
-                      r.subjectName,
-                      r.credits,
-                      r.componentScore1,
-                      r.componentScore2,
-                      r.processScore,
-                      r.finalExamScore,
-                      r.courseScore10,
-                      r.courseScore4,
-                      r.courseScoreLetter,
-                    ],
-                  }))}
-                />
-              </section>
-            ))}
-          </>
-        ) : (
-          <DataStatus error={transcript?.error} />
-        )}
-      </Card>
-      <Card title="Chương trình đào tạo">
-        {curriculum?.data ? (
-          <>
-            <p>
-              {curriculum.data.curriculumName} ·{" "}
-              {curriculum.data.requiredGraduationCredits} tín chỉ tốt nghiệp
-            </p>
-            {curriculum.data.semesters.map((term) => (
-              <details key={term.semesterNumber}>
-                <summary>Kỳ lộ trình {term.semesterNumber}</summary>
-                <DataTable
-                  headers={["Mã môn", "Học phần", "TC", "Loại"]}
-                  rows={term.subjects.map((r) => ({
-                    id: r.subjectId,
-                    cells: [
-                      r.subjectCode,
-                      r.subjectName,
-                      r.credits,
-                      r.subjectType === "REQUIRED" ? "Bắt buộc" : "Tự chọn",
-                    ],
-                  }))}
-                />
-              </details>
-            ))}
-          </>
-        ) : (
-          <DataStatus error={curriculum?.error} />
-        )}
-      </Card>
-    </>
+              </header>
+              {plannedSemester ? (
+                <>
+                  <div
+                    className="personal-academic-semester-list"
+                    role="group"
+                    aria-label="Chọn học kỳ trong chương trình đào tạo"
+                  >
+                    {plannedSemesters.map((term) => (
+                      <button
+                        key={term.semesterNumber}
+                        type="button"
+                        aria-pressed={
+                          term.semesterNumber === plannedSemester.semesterNumber
+                        }
+                        onClick={() =>
+                          setCurriculumSemester(term.semesterNumber)
+                        }
+                      >
+                        Học kỳ {term.semesterNumber}
+                      </button>
+                    ))}
+                  </div>
+                  <section className="personal-academic-term personal-academic-curriculum">
+                    <header className="personal-academic-term-heading">
+                      <h2>Học kỳ {plannedSemester.semesterNumber}</h2>
+                      <p>{plannedSemester.subjects.length} học phần</p>
+                    </header>
+                    <DataTable
+                      headers={[
+                        "Mã môn",
+                        "Học phần",
+                        "Tín chỉ",
+                        "Loại học phần",
+                      ]}
+                      rows={plannedSemester.subjects.map((r) => ({
+                        id: r.subjectId,
+                        cells: [
+                          r.subjectCode,
+                          r.subjectName,
+                          r.credits,
+                          r.subjectType === "REQUIRED" ? "Bắt buộc" : "Tự chọn",
+                        ],
+                      }))}
+                    />
+                  </section>
+                </>
+              ) : (
+                <p className="student-empty">
+                  Chưa có học kỳ trong chương trình đào tạo.
+                </p>
+              )}
+            </>
+          ) : (
+            <DataStatus error={curriculum?.error} />
+          ))}
+      </section>
+    </div>
   );
 }
 
@@ -278,27 +384,50 @@ export function StudentRegistration() {
       .map((r) => r.moduleClassId),
   );
   return (
-    <>
+    <div className="student-registration">
       <h1>Đăng ký học phần</h1>
-      <RegistrationSummary semesterId={semester} revision={revision} />
-      <Card title="Kỳ đăng ký">
-        {overview?.data ? (
-          <fieldset disabled={busy}>
-            <SemesterPicker
-              semesters={registrationTerms}
-              value={semester}
-              onChange={(value) => {
-                setSelection(value);
-                setError("");
-                setMessage("");
-              }}
-            />
-          </fieldset>
-        ) : (
-          <DataStatus error={overview?.error} />
-        )}
+      <Card className="registration-overview">
+        <div className="registration-overview-top">
+          {overview?.data ? (
+            <fieldset disabled={busy}>
+              <SemesterPicker
+                semesters={registrationTerms}
+                value={semester}
+                onChange={(value) => {
+                  setSelection(value);
+                  setError("");
+                  setMessage("");
+                }}
+              />
+            </fieldset>
+          ) : (
+            <DataStatus error={overview?.error} />
+          )}
+          {data && (
+            <dl className="registration-metrics">
+              <div>
+                <dt>Đã đăng ký</dt>
+                <dd>{data.registeredCredits} tín chỉ</dd>
+              </div>
+              <div>
+                <dt>Giới hạn tín chỉ</dt>
+                <dd>
+                  {data.minimumCredits}–{data.maximumCredits}
+                </dd>
+              </div>
+              <div>
+                <dt>Trạng thái</dt>
+                <dd>{data.registrationAllowed ? "Đang mở" : "Đã đóng"}</dd>
+              </div>
+            </dl>
+          )}
+        </div>
         {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <p className="registration-feedback" role="status">
+            {message}
+          </p>
+        )}
         {semester && !data && (
           <>
             {result?.error ===
@@ -326,64 +455,68 @@ export function StudentRegistration() {
           </>
         )}
         {data && (
-          <>
-            <p>
-              Đã đăng ký {data.registeredCredits} tín chỉ · Giới hạn{" "}
-              {data.minimumCredits}–{data.maximumCredits} tín chỉ
-            </p>
-            <p>{data.scope.notice}</p>
-            {!data.registrationAllowed && <p>Kỳ học hiện đóng đăng ký.</p>}
-            {(data.warnings ?? []).map((w) => (
-              <p key={w}>{w}</p>
-            ))}
-            <DataTable
-              headers={[
-                "Mã lớp",
-                "Học phần",
-                "TC",
-                "Giảng viên",
-                "Sĩ số",
-                "Tiên quyết",
-                "Thao tác",
-              ]}
-              rows={(data.moduleClasses ?? []).map(
-                ({
-                  moduleClass: r,
-                  prerequisitesMet,
-                  missingPrerequisites,
-                }) => ({
-                  id: r.id,
-                  cells: [
-                    r.moduleClassCode,
-                    r.subjectName,
-                    r.credits,
-                    r.lecturerName,
-                    `${r.currentSize}/${r.maxCapacity}`,
-                    prerequisitesMet
-                      ? "Đạt"
-                      : missingPrerequisites
-                          .map((s) => s.subjectName)
-                          .join(", "),
-                    <button
-                      className="btn"
-                      disabled={
-                        busy ||
-                        !data.registrationAllowed ||
-                        !prerequisitesMet ||
-                        enrolled.has(r.id) ||
-                        r.currentSize >= r.maxCapacity
-                      }
-                      onClick={() => void change(r.id, false)}
-                    >
-                      Đăng ký
-                    </button>,
-                  ],
-                }),
-              )}
-            />
-          </>
+          <div className="registration-overview-notes">
+            {data.scope.notice && <p>{data.scope.notice}</p>}
+            {!!data.warnings?.length && (
+              <ul>
+                {data.warnings.map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </Card>
+      <RegistrationSummary
+        semesterId={semester}
+        revision={revision}
+        scopeNotice={data?.scope.notice}
+      />
+      {data && (
+        <Card title="Lớp học phần mở đăng ký" className="registration-classes">
+          <DataTable
+            headers={[
+              "Mã lớp",
+              "Học phần",
+              "TC",
+              "Giảng viên",
+              "Sĩ số",
+              "Tiên quyết",
+              "Thao tác",
+            ]}
+            rows={(data.moduleClasses ?? []).map(
+              ({ moduleClass: r, prerequisitesMet, missingPrerequisites }) => ({
+                id: r.id,
+                cells: [
+                  r.moduleClassCode,
+                  r.subjectName,
+                  r.credits,
+                  r.lecturerName,
+                  `${r.currentSize}/${r.maxCapacity}`,
+                  prerequisitesMet ? (
+                    <span className="registration-prerequisite">Đạt</span>
+                  ) : (
+                    missingPrerequisites.map((s) => s.subjectName).join(", ")
+                  ),
+                  <button
+                    className="btn registration-enroll-button"
+                    disabled={
+                      busy ||
+                      !data.registrationAllowed ||
+                      !prerequisitesMet ||
+                      enrolled.has(r.id) ||
+                      r.currentSize >= r.maxCapacity
+                    }
+                    onClick={() => void change(r.id, false)}
+                  >
+                    Đăng ký
+                  </button>,
+                ],
+              }),
+            )}
+          />
+        </Card>
+      )}
       {!!semester && !!result?.error && (
         <Card title="Các lớp đã công bố trong kỳ">
           <p className="student-scope">
@@ -459,6 +592,6 @@ export function StudentRegistration() {
           />
         </Card>
       )}
-    </>
+    </div>
   );
 }

@@ -5,12 +5,66 @@ import {useLiveRequest} from "./client";
 import {useLiveData,DataStatus,DataTable} from "./LiveData";
 import {Card} from "../../components/common";
 import type {StudentSemesterRegistrationResponse,TimetableResponse} from "../../services/api/backendContract";
-export function RegistrationSummary({semesterId,revision}:{semesterId:string;revision:number}){
- const request=useLiveRequest();
- const load=useCallback(()=>request<StudentSemesterRegistrationResponse>("academicRegistration",undefined,undefined,new URLSearchParams({semesterId})),[request,semesterId]);
- const result=useLiveData(semesterId?load:undefined,revision);
- if(!semesterId)return null;
- return <Card title="Học phần đã đăng ký trong kỳ">{result?.data?<><p>Tổng số tín chỉ: <strong>{result.data.registeredCredits}</strong></p><p>{result.data.scopeNotice}</p>{!result.data.historyComplete&&<p role="status">Lịch sử học tập chưa đầy đủ.</p>}<DataTable headers={["Mã học phần","Học phần","Tín chỉ"]} rows={result.data.courses.map(({enrollment:e})=>({id:e.enrollmentId,cells:[e.subjectCode,e.subjectName,e.credits]}))}/></>:<DataStatus error={result?.error}/>}</Card>;
+export function RegistrationSummary({
+  semesterId,
+  revision,
+  scopeNotice,
+}: {
+  semesterId: string;
+  revision: number;
+  scopeNotice?: string;
+}) {
+  const request = useLiveRequest();
+  const load = useCallback(
+    () =>
+      request<StudentSemesterRegistrationResponse>(
+        "academicRegistration",
+        undefined,
+        undefined,
+        new URLSearchParams({ semesterId }),
+      ),
+    [request, semesterId],
+  );
+  const result = useLiveData(semesterId ? load : undefined, revision);
+  if (!semesterId) return null;
+  const data = result?.data;
+  return (
+    <Card
+      title="Học phần đã đăng ký trong kỳ"
+      className="registration-classes"
+      action={
+        data && (
+          <span className="registration-credit-total">
+            {data.registeredCredits} tín chỉ
+          </span>
+        )
+      }
+    >
+      {data ? (
+        <>
+          {data.scopeNotice && data.scopeNotice !== scopeNotice && (
+            <p className="registration-scope">{data.scopeNotice}</p>
+          )}
+          {!data.historyComplete && (
+            <p role="status">Lịch sử học tập chưa đầy đủ.</p>
+          )}
+          <DataTable
+            headers={["Mã học phần", "Học phần", "Tín chỉ"]}
+            rows={data.courses.map(({ enrollment }) => ({
+              id: enrollment.enrollmentId,
+              cells: [
+                enrollment.subjectCode,
+                enrollment.subjectName,
+                enrollment.credits,
+              ],
+            }))}
+          />
+        </>
+      ) : (
+        <DataStatus error={result?.error} />
+      )}
+    </Card>
+  );
 }
 export function SemesterTimetable({semesterId}:{semesterId:number}){
  const request=useLiveRequest();

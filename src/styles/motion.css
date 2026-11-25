@@ -1,0 +1,93 @@
+:root {
+  --motion-fast: 150ms;
+  --motion-enter: 240ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@keyframes portal-fade-in {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes portal-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes portal-loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.portal-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal-page-enter {
+    animation: portal-fade-in var(--motion-enter) var(--motion-ease);
+  }
+
+  .academic-portal
+    :is(
+      .btn,
+      .academic-nav button,
+      button[aria-pressed],
+      button[aria-selected]
+    ),
+  .dialog-backdrop .btn {
+    transition:
+      background-color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease,
+      color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
+  }
+
+  .academic-portal :is(input, select, textarea) {
+    transition:
+      border-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
+  }
+
+  .academic-portal .btn:not(:disabled):active,
+  .dialog-backdrop .btn:not(:disabled):active {
+    box-shadow: inset 0 0 0 100px rgb(28 20 28 / 0.08);
+  }
+
+  .dialog-backdrop,
+  .academic-portal dialog[open]::backdrop {
+    animation: portal-fade-in var(--motion-enter) ease-out;
+  }
+
+  .dialog-backdrop .dialog,
+  .academic-portal dialog[open],
+  .toast,
+  .student-chat-panel:not([hidden]) {
+    animation: portal-rise-in var(--motion-enter) var(--motion-ease);
+  }
+
+  .portal-loading::before {
+    width: 0.8rem;
+    height: 0.8rem;
+    flex: none;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    color: #851a36;
+    content: "";
+    animation: portal-loading-spin 800ms linear infinite;
+  }
+}

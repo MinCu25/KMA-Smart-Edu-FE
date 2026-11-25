@@ -13,6 +13,7 @@ import { studentView } from "../../services/adapters";
 import { Card } from "../../components/common";
 import { useDemoData } from "../../context/DemoDataContext";
 import { useUI } from "../../context/UIContext";
+import "./student-profile.css";
 export default function ProfilePage() {
   const { target, setTarget, studentData, updateStudents } = useDemoData();
 
@@ -22,7 +23,7 @@ export default function ProfilePage() {
   )?.dto;
   if (!currentStudent)
     return (
-      <Card title="Tài khoản cá nhân">
+      <Card title="Hồ sơ cá nhân">
         Không tìm thấy hồ sơ sinh viên của tài khoản đang đăng nhập.
       </Card>
     );
@@ -119,15 +120,29 @@ export function ProfileForm({
     ) : null;
   }
   return (
-    <>
-      <div className="page-title">
+    <div className="student-profile">
+      <h1>Hồ sơ cá nhân</h1>
+      <section
+        className="student-profile-identity"
+        aria-label="Thông tin sinh viên"
+      >
         <div>
-          <h1>Tài khoản cá nhân</h1>
-          <p>Cập nhật thông tin liên hệ và GPA mục tiêu.</p>
+          <p>Mã sinh viên · {currentStudent.studentCode}</p>
+          <h2>{currentStudent.fullName}</h2>
         </div>
-      </div>
-      <div className="profile-layout">
-        <Card title="Thông tin cá nhân">
+        <dl>
+          <div>
+            <dt>Lớp</dt>
+            <dd>{currentStudent.className || "—"}</dd>
+          </div>
+          <div>
+            <dt>Ngành</dt>
+            <dd>{currentStudent.majorName || "—"}</dd>
+          </div>
+        </dl>
+      </section>
+      <div className="student-profile-forms">
+        <Card title="Thông tin liên hệ">
           <form
             noValidate
             onChange={contactForm.onChange}
@@ -138,7 +153,7 @@ export function ProfileForm({
               setPending(true);
               try {
                 await saveContact(
-                  String(f.get("email") ?? "")
+                  String(f.get("email") ?? currentStudent.email ?? "")
                     .trim()
                     .toLowerCase(),
                   normalizePhone(String(f.get("phone") ?? "")),
@@ -151,29 +166,25 @@ export function ProfileForm({
               }
             }}
           >
-            <div className="form-row">
-              <label>
-                MSSV
-                <input disabled value={currentStudent.studentCode} />
-              </label>
-              <label>
-                Họ và tên
-                <input disabled value={currentStudent.fullName} />
-              </label>
-            </div>
-            <div className="form-row">
-              <label>
-                Email
-                <input
-                  {...contactForm.props("email")}
-                  name="email"
-                  type="email"
-                  disabled={live}
-                  defaultValue={currentStudent.email ?? ""}
-                  required
-                />
-                {fieldError(contactForm, "email")}
-              </label>
+            <div className="student-profile-fields">
+              {live ? (
+                <dl className="student-profile-email">
+                  <dt>Email</dt>
+                  <dd>{currentStudent.email || "—"}</dd>
+                </dl>
+              ) : (
+                <label>
+                  Email
+                  <input
+                    {...contactForm.props("email")}
+                    name="email"
+                    type="email"
+                    defaultValue={currentStudent.email ?? ""}
+                    required
+                  />
+                  {fieldError(contactForm, "email")}
+                </label>
+              )}
               <label>
                 Số điện thoại
                 <input
@@ -182,29 +193,19 @@ export function ProfileForm({
                   defaultValue={currentStudent.phone ?? ""}
                   type="tel"
                   autoComplete="tel"
-                  required
+                  required={!live}
                 />
                 {fieldError(contactForm, "phone")}
               </label>
             </div>
-            <div className="form-row">
-              <label>
-                Lớp
-                <input disabled value={currentStudent.className ?? ""} />
-              </label>
-              <label>
-                Ngành
-                <input disabled value={currentStudent.majorName ?? ""} />
-              </label>
-            </div>
-            <div className="form-actions">
+            <div className="student-profile-actions">
               {contactForm.formError && (
                 <p className="field-error" role="alert">
                   {contactForm.formError}
                 </p>
               )}
               <button disabled={pending} className="btn primary">
-                Lưu cập nhật
+                {live ? "Lưu số điện thoại" : "Lưu liên hệ"}
               </button>
             </div>
           </form>
@@ -231,7 +232,7 @@ export function ProfileForm({
             }}
           >
             <label>
-              GPA mục tiêu (thang 4)
+              Điểm mục tiêu (thang 4)
               <input
                 {...targetForm.props("targetGpa")}
                 name="targetGpa"
@@ -240,7 +241,7 @@ export function ProfileForm({
                 max="4"
                 step="0.01"
                 defaultValue={target}
-                required
+                required={!live}
               />
               {fieldError(targetForm, "targetGpa")}
             </label>
@@ -249,12 +250,14 @@ export function ProfileForm({
                 {targetForm.formError}
               </p>
             )}
-            <button disabled={pending} className="btn primary full">
-              Lưu mục tiêu
-            </button>
+            <div className="student-profile-actions">
+              <button disabled={pending} className="btn primary">
+                Lưu mục tiêu
+              </button>
+            </div>
           </form>
         </Card>
       </div>
-    </>
+    </div>
   );
 }

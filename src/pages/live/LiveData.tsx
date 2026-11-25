@@ -35,7 +35,7 @@ export function DataStatus({ error }: { error?: string }) {
   return error ? (
     <p role="alert">{error}</p>
   ) : (
-    <p role="status">Đang tải dữ liệu…</p>
+    <p className="portal-loading" role="status">Đang tải dữ liệu…</p>
   );
 }
 

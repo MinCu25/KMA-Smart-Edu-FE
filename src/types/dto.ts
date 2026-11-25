@@ -43,10 +43,13 @@ export interface ChatResponse {
   scenario: GraduationScenarioResponse | null;
 }
 export interface CitationResponse {
+  referenceCode: string | null;
+  chunkId: number | null;
+  sourceId: number | null;
   sourceTitle: string;
-  sectionTitle: string;
   pageNumber: number | null;
-  snippet: string;
+  snippet: string | null;
+  sourceAvailable: boolean;
 }
 export interface GraduationScenarioResponse {
   targetGpa: number | null;

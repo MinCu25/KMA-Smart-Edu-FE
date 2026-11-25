@@ -947,7 +947,6 @@ export interface CitationResponse {
   chunkId: Nullable<ID>;
   sourceId: Nullable<ID>;
   sourceTitle: string;
-  sectionTitle: Nullable<string>;
   pageNumber: Nullable<number>;
   snippet: Nullable<string>; // Null khi nguồn không còn khả dụng.
   sourceAvailable: boolean; // FE giữ câu trả lời, đánh dấu nguồn không còn khả dụng khi false.

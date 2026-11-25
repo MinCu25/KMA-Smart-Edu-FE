@@ -1,6 +1,7 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useFormErrors, type FieldErrors } from "../../hooks/useFormErrors";
 import { validateEmail, validatePhone } from "../../utils/profileValidation";
+import "./academic-edit.css";
 export type Field = {
   key: string;
   label: string;
@@ -13,6 +14,8 @@ export type Field = {
   value?: string | number;
   readOnly?: boolean;
   hint?: string;
+  section?: string;
+  wide?: boolean;
 };
 export const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export function baseValidation(fields: Field[], f: FormData): FieldErrors {
@@ -84,6 +87,12 @@ export function EditForm({
       : baseValidation(fields, f),
   );
   const [busy, setBusy] = useState(false);
+  const sections = new Map<string | undefined, Field[]>();
+  for (const field of fields) {
+    const group = sections.get(field.section);
+    if (group) group.push(field);
+    else sections.set(field.section, [field]);
+  }
   return (
     <form
       aria-busy={busy}
@@ -107,50 +116,73 @@ export function EditForm({
         }
       }}
     >
-      <div className="academic-fields">
-        {fields.map((x) => (
-          <label key={x.key}>
-            {x.label}
-            {x.required ? " *" : ""}
-            {x.options ? (
-              <select
-                name={x.key}
-                disabled={busy}
-                defaultValue={x.value ?? ""}
-                {...form.props(x.key)}
+      {[...sections].map(([section, group]) => (
+        <fieldset className="academic-edit-section" key={section ?? ""}>
+          {section && <legend>{section}</legend>}
+          <div className="academic-fields">
+            {group.map((x) => (
+              <label
+                key={x.key}
+                className={x.wide ? "academic-field-wide" : undefined}
               >
-                <option value="">Chọn {x.label.toLowerCase()}</option>
-                {x.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={x.key}
-                type={x.type ?? "text"}
-                defaultValue={x.value ?? ""}
-                disabled={busy}
-                readOnly={x.readOnly}
-                min={x.min}
-                max={x.max}
-                step={x.step ?? "1"}
-                {...form.props(x.key)}
-              />
-            )}{" "}
-            {x.hint && <small>{x.hint}</small>}
-            <span className="field-error" id={`${x.key}-error`}>
-              {form.errors[x.key]?.join(" ")}
-            </span>
-          </label>
-        ))}
-      </div>
+                <span>
+                  {x.label}
+                  {x.required && (
+                    <span className="academic-required" aria-hidden="true">
+                      {" "}
+                      *
+                    </span>
+                  )}
+                </span>
+                {x.options ? (
+                  <select
+                    name={x.key}
+                    required={x.required}
+                    disabled={busy}
+                    defaultValue={x.value ?? ""}
+                    {...form.props(x.key)}
+                  >
+                    <option value="">Chọn {x.label.toLowerCase()}</option>
+                    {x.options.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    name={x.key}
+                    required={x.required}
+                    type={x.type ?? "text"}
+                    defaultValue={x.value ?? ""}
+                    disabled={busy}
+                    readOnly={x.readOnly}
+                    min={x.min}
+                    max={x.max}
+                    step={x.step ?? "1"}
+                    {...form.props(x.key)}
+                  />
+                )}{" "}
+                {x.hint && <small>{x.hint}</small>}
+                <span className="field-error" id={`${x.key}-error`}>
+                  {form.errors[x.key]?.join(" ")}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
       {children}
       {form.errors._form?.length ? (
         <div className="form-error-summary" role="alert">
           <strong>{form.errors._form[0]}</strong>
-          {form.errors._form.length > 1 && <ul>{form.errors._form.slice(1).map((text,i)=><li key={i}>{text}</li>)}</ul>}
+          {form.errors._form.length > 1 && (
+            <ul>
+              {form.errors._form.slice(1).map((text, i) => (
+                <li key={i}>{text}</li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : null}
       {form.formError && (

@@ -69,10 +69,12 @@ export function Opening({ back }: { back: () => void }) {
   }
   return (
     <section className="card opening-form">
-      <button className="btn" disabled={busy} onClick={back}>
-        ← Danh sách lớp
-      </button>
-      <h2>Mở lớp học phần theo kỳ</h2>
+      <header className="opening-heading">
+        <h2>Mở lớp học phần theo kỳ</h2>
+        <button className="btn" disabled={busy} onClick={back}>
+          ← Danh sách lớp
+        </button>
+      </header>
       {!capacity && (
         <p>
           {errors.general || "Đang tải kỳ học, học phần và cấu hình sức chứa…"}{" "}
@@ -228,67 +230,73 @@ export function Opening({ back }: { back: () => void }) {
                   <strong>Học phần {i + 1}</strong>
                   <span>{g.capacities.length} lớp dự kiến</span>
                 </div>
-                <label>
-                  Học phần
-                  <select
-                    value={g.subjectId}
-                    onChange={(e) =>
-                      edit(i, { subjectId: e.target.value, confirmed: false })
-                    }
-                  >
-                    <option value="">Chọn học phần</option>
-                    {subjects.map((s) => (
-                      <option value={s.id} key={s.id}>
-                        {s.subjectCode} · {s.subjectName}
-                      </option>
+                <div className="opening-subject-fields">
+                  <label className="opening-subject-select">
+                    Học phần
+                    <select
+                      value={g.subjectId}
+                      onChange={(e) =>
+                        edit(i, { subjectId: e.target.value, confirmed: false })
+                      }
+                    >
+                      <option value="">Chọn học phần</option>
+                      {subjects.map((s) => (
+                        <option value={s.id} key={s.id}>
+                          {s.subjectCode} · {s.subjectName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="opening-capacities">
+                    {g.capacities.map((v, j) => (
+                      <div key={j} className="opening-row">
+                        <label>
+                          Sức chứa lớp {j + 1}
+                          <input
+                            type="number"
+                            min="1"
+                            max={capacity.maximumCapacity}
+                            value={v}
+                            onChange={(e) =>
+                              edit(i, {
+                                capacities: g.capacities.map((n, k) =>
+                                  k === j ? e.target.value : n,
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                        {g.capacities.length > 1 && (
+                          <button
+                            className="btn"
+                            onClick={() =>
+                              edit(i, {
+                                capacities: g.capacities.filter(
+                                  (_, k) => k !== j,
+                                ),
+                              })
+                            }
+                          >
+                            Bỏ lớp {j + 1}
+                          </button>
+                        )}
+                      </div>
                     ))}
-                  </select>
-                </label>
-                {g.capacities.map((v, j) => (
-                  <div key={j} className="opening-row">
-                    <label>
-                      Sức chứa lớp {j + 1}
-                      <input
-                        type="number"
-                        min="1"
-                        max={capacity.maximumCapacity}
-                        value={v}
-                        onChange={(e) =>
-                          edit(i, {
-                            capacities: g.capacities.map((n, k) =>
-                              k === j ? e.target.value : n,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                    {g.capacities.length > 1 && (
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          edit(i, {
-                            capacities: g.capacities.filter((_, k) => k !== j),
-                          })
-                        }
-                      >
-                        Bỏ lớp {j + 1}
-                      </button>
-                    )}
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        edit(i, {
+                          capacities: [
+                            ...g.capacities,
+                            String(capacity.defaultCapacity),
+                          ],
+                        })
+                      }
+                    >
+                      Thêm lớp cho học phần
+                    </button>
                   </div>
-                ))}
-                <button
-                  className="btn"
-                  onClick={() =>
-                    edit(i, {
-                      capacities: [
-                        ...g.capacities,
-                        String(capacity.defaultCapacity),
-                      ],
-                    })
-                  }
-                >
-                  Thêm lớp cho học phần
-                </button>
+                </div>
                 <label className="opening-confirm">
                   <input
                     type="checkbox"

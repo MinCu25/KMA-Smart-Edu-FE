@@ -1,0 +1,100 @@
+.student-profile {
+  --profile-line: #e5dee1;
+  --profile-accent: #851a36;
+  --profile-muted: #566174;
+}
+
+.student-profile .student-profile-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: 18px 36px;
+  margin-bottom: 16px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--profile-line);
+  border-left: 4px solid var(--profile-accent);
+  border-radius: 12px;
+  background: #fcf6f7;
+}
+
+.student-profile-identity h2 {
+  margin: 4px 0 0;
+  color: #52192b;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.student-profile-identity p,
+.student-profile-identity dt,
+.student-profile-email dt {
+  margin: 0;
+  color: var(--profile-muted);
+  font-size: 0.85rem;
+}
+
+.student-profile-identity dl {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.student-profile-identity dl > div {
+  padding-left: 14px;
+  border-left: 1px solid #dfcdd4;
+}
+
+.student-profile-identity dd,
+.student-profile-email dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.student-profile-forms {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.student-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.student-profile-email {
+  margin: 0;
+}
+
+.student-profile .student-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--profile-line);
+}
+
+.student-profile-actions .field-error {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .student-profile .student-profile-identity,
+  .student-profile-forms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 450px) {
+  .student-profile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

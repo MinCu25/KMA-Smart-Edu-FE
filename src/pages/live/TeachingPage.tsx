@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card } from "../../components/common";
 import type {
   ModuleClassRosterResponse,
   ModuleClassSimpleResponse,
+  ModuleClassStatus,
   PageResponse,
   ProcessScoreRosterResponse,
   UpdateProcessScoreRequest,
@@ -18,6 +19,16 @@ import {
   useLiveData,
   useSemesters,
 } from "./LiveData";
+import "./teaching-page.css";
+
+const classStatuses: Record<ModuleClassStatus, string> = {
+  UNSCHEDULED: "Chưa xếp lịch",
+  SCHEDULED: "Đã xếp lịch",
+  OPEN: "Đang mở",
+  CLOSED: "Đã đóng",
+  COMPLETED: "Đã hoàn thành",
+  CANCELLED: "Đã hủy",
+};
 
 const headers = [
   "MSSV",
@@ -27,6 +38,9 @@ const headers = [
   "Điểm quá trình",
   "Ghi chú",
 ];
+const rosterScoreFormat = new Intl.NumberFormat("vi-VN", {
+  maximumFractionDigits: 3,
+});
 
 export function TeachingPage({
   grading,
@@ -66,24 +80,35 @@ export function TeachingPage({
     [request, classId, op],
   );
   const roster = useLiveData(classId ? loadRoster : undefined, revision);
+  const rosterHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (classId != null) rosterHeading.current?.focus();
+  }, [classId]);
   return (
-    <>
-
+    <div className="teaching-workspace">
       <h1>{grading ? "Quản lý điểm quá trình" : "Lớp học phần của tôi"}</h1>
-      <Card title="Lớp được phân công">
-        {terms?.data ? (
-          <SemesterPicker
-            semesters={terms.data}
-            value={semester}
-            onChange={(value) => {
-              setSemester(value);
-              setClassId(undefined);
-              setPage(0);
-            }}
-          />
-        ) : (
-          <DataStatus error={terms?.error} />
-        )}
+      <Card className="teaching-assignments">
+        <div className="teaching-toolbar">
+          <div>
+            <h2>Lớp được phân công</h2>
+            {classes?.data && (
+              <p>{classes.data.totalElements} lớp trong học kỳ</p>
+            )}
+          </div>
+          {terms?.data ? (
+            <SemesterPicker
+              semesters={terms.data}
+              value={semester}
+              onChange={(value) => {
+                setSemester(value);
+                setClassId(undefined);
+                setPage(0);
+              }}
+            />
+          ) : (
+            <DataStatus error={terms?.error} />
+          )}
+        </div>
         {semester &&
           (classes?.data ? (
             <>
@@ -98,12 +123,20 @@ export function TeachingPage({
                 rows={classes.data.content.map((r) => ({
                   id: r.id,
                   cells: [
-                    r.moduleClassCode,
-                    r.subjectName,
-                    `${r.currentSize}/${r.maxCapacity}`,
-                    r.status,
+                    <span className="teaching-class-code">
+                      {r.moduleClassCode}
+                    </span>,
+                    <strong>{r.subjectName}</strong>,
+                    <span className="teaching-capacity">
+                      {r.currentSize} / {r.maxCapacity}
+                    </span>,
+                    <span
+                      className={`teaching-class-status teaching-status-${r.status.toLowerCase()}`}
+                    >
+                      {classStatuses[r.status] ?? r.status}
+                    </span>,
                     <button
-                      className="btn"
+                      className="btn teaching-class-action"
                       disabled={
                         grading &&
                         r.status !== "CLOSED" &&
@@ -116,36 +149,52 @@ export function TeachingPage({
                   ],
                 }))}
               />
-              <button
-                className="btn"
-                disabled={!page}
-                onClick={() => setPage((n) => n - 1)}
-              >
-                Trang trước
-              </button>
-              <button
-                className="btn"
-                disabled={classes.data.last}
-                onClick={() => setPage((n) => n + 1)}
-              >
-                Trang sau
-              </button>
+              {classes.data.totalPages > 1 && (
+                <nav
+                  className="teaching-pagination"
+                  aria-label="Phân trang lớp học phần"
+                >
+                  <button
+                    className="btn"
+                    disabled={!page}
+                    onClick={() => setPage((n) => n - 1)}
+                  >
+                    Trang trước
+                  </button>
+                  <span>
+                    Trang {page + 1} / {classes.data.totalPages}
+                  </span>
+                  <button
+                    className="btn"
+                    disabled={classes.data.last}
+                    onClick={() => setPage((n) => n + 1)}
+                  >
+                    Trang sau
+                  </button>
+                </nav>
+              )}
             </>
           ) : (
             <DataStatus error={classes?.error} />
           ))}
         {!grading && (
-          <button className="btn" onClick={() => onNavigate("grades")}>
-            Quản lý điểm
-          </button>
+          <div className="teaching-footer">
+            <button className="btn" onClick={() => onNavigate("grades")}>
+              Quản lý điểm quá trình →
+            </button>
+          </div>
         )}
       </Card>
       {classId != null && (
         <Card
-          title={
-            roster?.data?.moduleClass.moduleClassCode ?? "Danh sách sinh viên"
-          }
+          className={`teaching-roster${grading ? "" : " teaching-student-roster"}`}
         >
+          <h2 ref={rosterHeading} tabIndex={-1}>
+            {grading ? "Bảng điểm quá trình" : "Danh sách sinh viên"}
+            {roster?.data && (
+              <span>{roster.data.moduleClass.moduleClassCode}</span>
+            )}
+          </h2>
           {roster?.data ? (
             grading ? (
               <ScoreForm
@@ -158,6 +207,11 @@ export function TeachingPage({
                 key={classId}
                 classId={classId}
                 students={roster.data.students}
+                subjectName={
+                  "subjectName" in roster.data.moduleClass
+                    ? roster.data.moduleClass.subjectName
+                    : null
+                }
               />
             )
           ) : (
@@ -165,16 +219,18 @@ export function TeachingPage({
           )}
         </Card>
       )}
-    </>
+    </div>
   );
 }
 
 function RosterTable({
   classId,
   students,
+  subjectName,
 }: {
   classId: number;
   students: ModuleClassRosterResponse["students"];
+  subjectName: string | null;
 }) {
   const download = useLiveSpreadsheet();
   const [busy, setBusy] = useState(false);
@@ -197,30 +253,46 @@ function RosterTable({
       setBusy(false);
     }
   }
+  const hasNotes = students.some((row) => !!row.note?.trim());
   return (
     <>
-      <DataTable
-        headers={headers}
-        rows={students.map((row) => ({
-          id: row.enrollmentId,
-          cells: [
-            row.studentCode,
-            row.fullName,
-            row.componentScore1,
-            row.componentScore2,
-            row.processScore,
-            row.note,
-          ],
-        }))}
-      />
-      <button
-        className="btn"
-        disabled={busy}
-        onClick={() => void exportRoster()}
-      >
-        Xuất danh sách Excel
-      </button>
+      <div className="teaching-roster-tools">
+        <div>
+          {subjectName && <strong>{subjectName}</strong>}
+          <p>{students.length} sinh viên</p>
+        </div>
+        <button
+          className="btn"
+          type="button"
+          disabled={busy}
+          onClick={() => void exportRoster()}
+        >
+          {busy ? "Đang xuất…" : "Xuất Excel"}
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
+      {students.length ? (
+        <DataTable
+          headers={hasNotes ? headers : headers.slice(0, -1)}
+          rows={students.map((row) => ({
+            id: row.enrollmentId,
+            cells: [
+              <span className="teaching-class-code">{row.studentCode}</span>,
+              <strong>{row.fullName}</strong>,
+              ...[
+                row.componentScore1,
+                row.componentScore2,
+                row.processScore,
+              ].map((score) =>
+                score == null ? "—" : rosterScoreFormat.format(score),
+              ),
+              ...(hasNotes ? [row.note?.trim() || "—"] : []),
+            ],
+          }))}
+        />
+      ) : (
+        <p className="empty-state">Lớp này chưa có sinh viên.</p>
+      )}
     </>
   );
 }
@@ -279,79 +351,97 @@ function ScoreForm({
   }
   return (
     <>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <fieldset disabled={busy}>
-          <DataTable
-            headers={headers}
-            rows={roster.students.map((row) => {
-              const draft = drafts[row.enrollmentId];
-              return {
-                id: row.enrollmentId,
-                cells: [
-                  row.studentCode,
-                  row.fullName,
-                  ...(["componentScore1", "componentScore2"] as const).map(
-                    (key, i) => (
-                      <input
-                        aria-label={`TP${i + 1} · ${row.studentCode}`}
-                        type="number"
-                        min="0"
-                        max="10"
-                        step="0.001"
-                        value={draft?.[key] ?? row[key] ?? ""}
-                        onChange={(e) =>
-                          update(row.enrollmentId, key, e.target.value)
-                        }
-                      />
+      {roster.students.length ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <fieldset className="teaching-score-fields" disabled={busy}>
+            <DataTable
+              headers={headers}
+              rows={roster.students.map((row) => {
+                const draft = drafts[row.enrollmentId];
+                return {
+                  id: row.enrollmentId,
+                  cells: [
+                    <span className="teaching-class-code">
+                      {row.studentCode}
+                    </span>,
+                    <strong>{row.fullName}</strong>,
+                    ...(["componentScore1", "componentScore2"] as const).map(
+                      (key, i) => (
+                        <input
+                          aria-label={`TP${i + 1} · ${row.studentCode}`}
+                          type="number"
+                          min="0"
+                          max="10"
+                          step="0.001"
+                          value={draft?.[key] ?? row[key] ?? ""}
+                          onChange={(e) =>
+                            update(row.enrollmentId, key, e.target.value)
+                          }
+                        />
+                      ),
                     ),
-                  ),
-                  row.processScore,
-                  <input
-                    aria-label={`Ghi chú · ${row.studentCode}`}
-                    maxLength={500}
-                    value={draft?.note ?? row.note}
-                    onChange={(e) =>
-                      update(row.enrollmentId, "note", e.target.value)
-                    }
-                  />,
-                ],
-              };
-            })}
-          />
-          <button
-            className="btn primary"
-            disabled={!Object.keys(drafts).length}
-          >
-            Lưu điểm
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!roster.students.length}
-            onClick={() =>
-              exportCsv(`diem-${roster.moduleClass.moduleClassCode}.csv`, [
-                headers,
-                ...roster.students.map((row) => [
-                  row.studentCode,
-                  row.fullName,
-                  row.componentScore1 ?? "",
-                  row.componentScore2 ?? "",
-                  row.processScore ?? "",
-                  row.note,
-                ]),
-              ])
-            }
-          >
-            Xuất CSV điểm đã lưu
-          </button>
-        </fieldset>
-      </form>
+                    row.processScore == null
+                      ? "—"
+                      : rosterScoreFormat.format(row.processScore),
+                    <input
+                      aria-label={`Ghi chú · ${row.studentCode}`}
+                      maxLength={500}
+                      value={draft?.note ?? row.note}
+                      onChange={(e) =>
+                        update(row.enrollmentId, "note", e.target.value)
+                      }
+                    />,
+                  ],
+                };
+              })}
+            />
+            <div className="teaching-score-actions">
+              <span role="status">
+                {Object.keys(drafts).length
+                  ? `${Object.keys(drafts).length} sinh viên có thay đổi chưa lưu`
+                  : `${roster.students.length} sinh viên`}
+              </span>
+              <button
+                className="btn primary"
+                disabled={!Object.keys(drafts).length}
+              >
+                Lưu điểm
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={!roster.students.length}
+                onClick={() =>
+                  exportCsv(`diem-${roster.moduleClass.moduleClassCode}.csv`, [
+                    headers,
+                    ...roster.students.map((row) => [
+                      row.studentCode,
+                      row.fullName,
+                      row.componentScore1 ?? "",
+                      row.componentScore2 ?? "",
+                      row.processScore ?? "",
+                      row.note,
+                    ]),
+                  ])
+                }
+              >
+                Xuất CSV điểm đã lưu
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      ) : (
+        <p className="teaching-score-empty">
+          Lớp này hiện chưa có sinh viên đủ điều kiện nhập điểm quá trình.
+        </p>
+      )}
       <form
+        className="teaching-score-import"
         onSubmit={(e) => {
           e.preventDefault();
           const data = new FormData(e.currentTarget);
@@ -366,9 +456,10 @@ function ScoreForm({
         }}
       >
         <fieldset
-          className="management-toolbar"
+          className="teaching-score-file-tools"
           disabled={busy || !!Object.keys(drafts).length}
         >
+          <legend>Nhập điểm từ Excel</legend>
           <button
             type="button"
             className="btn"
@@ -387,7 +478,7 @@ function ScoreForm({
             Tệp điểm Excel{" "}
             <input name="file" type="file" accept=".xlsx" required />
           </label>
-          <button className="btn">Nhập điểm Excel</button>
+          <button className="btn primary">Nhập điểm Excel</button>
         </fieldset>
       </form>
       {error && <p role="alert">{error}</p>}

@@ -90,6 +90,11 @@ export default function App() {
     ) : (
       <AppRoutes page={activePage} onNavigate={navigate} />
     );
+  const portalContent = (
+    <div key={activePage} className="portal-page-enter">
+      <PageErrorBoundary>{content}</PageErrorBoundary>
+    </div>
+  );
   return (
     <div onSubmitCapture={dismissToast}>
       {atHome ? (
@@ -101,7 +106,7 @@ export default function App() {
           onNavigate={navigate}
           onLogout={confirmLogout}
         >
-          <PageErrorBoundary key={activePage}>{content}</PageErrorBoundary>
+          {portalContent}
         </AdminLayout>
       ) : (
         <StudentLayout
@@ -109,7 +114,7 @@ export default function App() {
           onNavigate={navigate}
           onLogout={confirmLogout}
         >
-          <PageErrorBoundary key={activePage}>{content}</PageErrorBoundary>
+          {portalContent}
         </StudentLayout>
       )}
       <Toast />

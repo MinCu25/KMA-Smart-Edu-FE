@@ -65,7 +65,7 @@ export function LiveKnowledge() {
   return (
     <section className="knowledge-page">
       <h1>Nguồn tri thức AI</h1>
-      <Card title="Thêm tài liệu">
+      <Card title="Thêm tài liệu" className="knowledge-panel">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -86,7 +86,13 @@ export function LiveKnowledge() {
         >
           <fieldset className="knowledge-upload" disabled={busy}>
             <label className="knowledge-title-field">
-              Tiêu đề <input name="title" maxLength={255} required />
+              Tiêu đề{" "}
+              <input
+                name="title"
+                maxLength={255}
+                placeholder="Nhập tiêu đề tài liệu"
+                required
+              />
             </label>
             <label>
               Loại tài liệu{" "}
@@ -112,7 +118,7 @@ export function LiveKnowledge() {
                   required
                 />
               </label>
-              <button className="btn primary">Tải lên</button>
+              <button className="btn primary">Tải tài liệu lên</button>
             </div>
           </fieldset>
         </form>
@@ -124,6 +130,7 @@ export function LiveKnowledge() {
       )}
       <Card
         title="Danh sách tài liệu"
+        className="knowledge-panel knowledge-list"
         action={
           <button className="btn" onClick={() => reload((n) => n + 1)}>
             Làm mới
@@ -134,6 +141,8 @@ export function LiveKnowledge() {
           <label>
             Tìm theo tiêu đề{" "}
             <input
+              type="search"
+              placeholder="Nhập tiêu đề tài liệu…"
               value={keyword}
               onChange={(e) => {
                 setPage(0);

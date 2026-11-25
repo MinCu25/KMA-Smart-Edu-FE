@@ -332,7 +332,8 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
       <section className="card student-workspace">
         <form
           noValidate
-          className="admin-filter"
+          className="admin-filter directory-filters"
+          aria-label="Bộ lọc phòng học"
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -366,7 +367,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
             setPage(0);
           }}
         >
-          <label>
+          <label className="directory-keyword">
             Từ khóa
             <input
               name="keyword"
@@ -406,6 +407,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
               <option value="INACTIVE">Ngừng sử dụng</option>
             </select>
           </label>
+          <div className="directory-filter-actions">
           <button className="btn primary">Tìm kiếm</button>
           <button
             className="btn"
@@ -418,6 +420,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           >
             Xóa bộ lọc
           </button>
+          </div>
         </form>
         <div className="table-scroll">
           <table className="management-table">
@@ -500,7 +503,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
       {sel && (
         <dialog
           ref={dialog}
-          className="dialog record-dialog live-dialog"
+          className={`dialog record-dialog live-dialog${sel.mode === "create" ? " academic-create-dialog" : ""}`}
           aria-label={modes[sel.mode]}
           onCancel={(e) => {
             if (dialog.current?.querySelector('form[aria-busy="true"]'))
@@ -535,9 +538,16 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           ) : (
             <EditForm
               key={sel.mode}
-              fields={editing ? fields : []}
+              fields={sel.mode === "create"
+                ? fields.map((field) => ({
+                    ...field,
+                    section: ["roomCode", "roomName"].includes(field.key)
+                      ? "Thông tin phòng"
+                      : "Vị trí và sức chứa",
+                  }))
+                : editing ? fields : []}
               close={close}
-              submit={editing ? "Lưu thay đổi" : "Xác nhận"}
+              submit={sel.mode === "create" ? "Thêm phòng học" : editing ? "Lưu thay đổi" : "Xác nhận"}
               validate={(f, e) => (editing ? validateRoom(roomInput(f), e) : e)}
               save={async (f) => {
                 try {

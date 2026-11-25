@@ -208,12 +208,9 @@ export default function ChatPage({
                         {m.citations.map((source, index) => (
                           <div key={index}>
                             <b>{source.sourceTitle}</b>
-                            <p>
-                              {source.sectionTitle}
-                              {source.pageNumber != null
-                                ? ` · Trang ${source.pageNumber}`
-                                : ""}
-                            </p>
+                            {source.pageNumber != null && (
+                              <p>Trang {source.pageNumber}</p>
+                            )}
                             <p>{source.snippet}</p>
                           </div>
                         ))}

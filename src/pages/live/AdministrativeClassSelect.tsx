@@ -1,5 +1,31 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLiveRequest } from "./client";
+import { useLiveData } from "./LiveData";
+import type { CohortResponse, MajorResponse } from "../../services/api/backendContract";
+
+export function useAdministrativeClassScopes(enabled: boolean) {
+  const request = useLiveRequest();
+  const [revision, setRevision] = useState(0);
+  const loadMajors = useCallback(() => request<MajorResponse[]>("majorOptions"), [request]);
+  const loadCohorts = useCallback(() => request<CohortResponse[]>("cohortOptions"), [request]);
+  const majors = useLiveData(enabled ? loadMajors : undefined, revision);
+  const cohorts = useLiveData(enabled ? loadCohorts : undefined, revision);
+  return {
+    loading: !majors || !cohorts,
+    error: majors?.error || cohorts?.error,
+    retry: () => setRevision((value) => value + 1),
+    majorOptions: (majors?.data ?? []).map(({ id, majorCode, majorName }) => ({
+      value: id,
+      label: [majorCode, majorName].filter(Boolean).join(" · "),
+    })),
+    cohortOptions: (cohorts?.data ?? []).map(({ id, cohortCode, startYear, endYear }) => ({
+      value: id,
+      label: startYear != null && endYear != null
+        ? `${cohortCode} · ${startYear}–${endYear}`
+        : cohortCode,
+    })),
+  };
+}
 
 interface AdministrativeClass {
   id: number;
@@ -14,12 +40,14 @@ export function AdministrativeClassSelect({
   name,
   initialValue = "",
   required = false,
+  compact = false,
 }: {
   majorId: string;
   cohortId: string;
   name: string;
   initialValue?: string;
   required?: boolean;
+  compact?: boolean;
 }) {
   const request = useLiveRequest();
   const [items, setItems] = useState<AdministrativeClass[]>();
@@ -57,7 +85,7 @@ export function AdministrativeClassSelect({
     };
   }, [request, majorId, cohortId, ready, retry]);
   const hint = !ready
-    ? "Nhập ID ngành và ID khóa để chọn lớp."
+    ? compact ? "Chọn ngành và khóa trước" : "Chọn ngành và khóa để tải danh sách lớp."
     : error
       ? "Không tải được danh sách lớp."
       : !items
@@ -86,7 +114,7 @@ export function AdministrativeClassSelect({
           </option>
         ))}
       </select>
-      {hint && <small>{hint}</small>}
+      {hint && !compact && <small>{hint}</small>}
       {error && (
         <span className="field-error" role="alert">
           {error}{" "}

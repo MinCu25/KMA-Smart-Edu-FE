@@ -9,7 +9,7 @@ import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import type { PageResponse } from "../../services/api/backendContract";
 import { Opening } from "./Opening";
 import "./directory-filters.css";
-import { AdministrativeClassSelect } from "./AdministrativeClassSelect";
+import { AdministrativeClassSelect, useAdministrativeClassScopes } from "./AdministrativeClassSelect";
 
 const headings: Record<string, [string, string]> = {
   admin: ["Quản lý sinh viên", ""],
@@ -62,6 +62,7 @@ export function ListPage({ page }: { page: string }) {
     [tab, setTab] = useState(0),
     [opening, setOpening] = useState(false);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
+  const scopes = useAdministrativeClassScopes(page === "admin");
   const [lookups, setLookups] = useState<Record<string, Row[]>>({}),
     [exporting, setExporting] = useState(false);
   const { notifyError } = useUI();
@@ -232,8 +233,16 @@ export function ListPage({ page }: { page: string }) {
                 : "card"
           }
         >
+          {page === "admin" && scopes.error && (
+            <p role="alert">
+              {scopes.error}{" "}
+              <button type="button" className="btn" onClick={scopes.retry}>Tải lại ngành và khóa</button>
+            </p>
+          )}
           <form
-            className={`admin-filter ${["admin", "teachers", "subjects"].includes(page) ? "directory-filters" : ""}`}
+            className="admin-filter directory-filters"
+            data-compact={page === "terms"}
+            aria-label="Bộ lọc danh sách"
             key={query}
             onChange={(e) => {
               if (page !== "admin") return;
@@ -253,6 +262,9 @@ export function ListPage({ page }: { page: string }) {
             }}
           >
             {s.filters.split(" ").map((k) => {
+              const scopeOptions = page === "admin"
+                ? k === "majorId" ? scopes.majorOptions : k === "cohortId" ? scopes.cohortOptions : undefined
+                : undefined;
               const options =
                 k === "status"
                   ? s.status
@@ -270,13 +282,27 @@ export function ListPage({ page }: { page: string }) {
                 >
                   {k === "keyword" && page === "admin"
                     ? "Từ khóa (MSSV hoặc họ tên)"
-                    : names[k]}
-                  {page === "admin" && k === "classId" ? (
+                    : scopeOptions
+                    ? k === "majorId" ? "Ngành" : "Khóa"
+                    : page === "admin" && k === "classId"
+                      ? "Lớp hành chính"
+                      : lookups[k]
+                        ? ({ semesterId: "Kỳ học", subjectId: "Học phần", lecturerId: "Giảng viên" } as Record<string, string>)[k] ?? names[k]
+                        : names[k]}
+                  {scopeOptions ? (
+                    <select name={k} defaultValue={applied.get(k) ?? ""}>
+                      <option value="">{scopes.loading && !scopes.error ? "Đang tải…" : "Tất cả"}</option>
+                      {scopeOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  ) : page === "admin" && k === "classId" ? (
                     <AdministrativeClassSelect
                       key={`${classScope.majorId}:${classScope.cohortId}`}
                       majorId={classScope.majorId}
                       cohortId={classScope.cohortId}
                       name="classId"
+                      compact
                       initialValue={
                         classScope.majorId === applied.get("majorId") &&
                         classScope.cohortId === applied.get("cohortId")
@@ -318,7 +344,11 @@ export function ListPage({ page }: { page: string }) {
                             ? "Nhập MSSV hoặc họ tên…"
                             : page === "teachers"
                               ? "Nhập mã hoặc tên giảng viên…"
-                              : "Nhập mã hoặc tên học phần…"
+                              : page === "terms"
+                                ? "Nhập mã hoặc tên kỳ học…"
+                                : page === "classes"
+                                  ? "Nhập mã lớp hoặc tên học phần…"
+                                  : "Nhập mã hoặc tên học phần…"
                           : undefined
                       }
                     />
@@ -475,7 +505,7 @@ export function ListPage({ page }: { page: string }) {
       )}
       {modal && (
         <dialog
-          className="dialog record-dialog live-dialog"
+          className={`dialog record-dialog live-dialog${action && action.op === s.create?.op ? " academic-create-dialog" : ""}`}
           ref={dialog}
           aria-label={action?.title ?? "Chi tiết"}
           onCancel={(e) => {

@@ -1,6 +1,21 @@
 .knowledge-page {
+  --knowledge-accent: #851a36;
+  --knowledge-line: #e5dce1;
   display: grid;
   gap: 1rem;
+  width: min(100%, 77rem);
+  margin-inline: auto;
+}
+
+.academic-portal .knowledge-page .knowledge-panel {
+  min-width: 0;
+  padding: clamp(14px, 2.4vw, 24px);
+  border-color: var(--knowledge-line);
+  border-radius: 12px;
+}
+
+.knowledge-panel .card-heading h2 {
+  color: #591b2e;
 }
 
 .knowledge-page > h1 {
@@ -41,6 +56,8 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  border-radius: 6px;
+  font-weight: 400;
 }
 
 .knowledge-page :is(input, select, button):focus-visible {
@@ -52,15 +69,39 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 0.75rem;
-  padding-top: 0.875rem;
-  border-top: 1px solid #e2e6ed;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 8px;
+  background: #faf5f7;
 }
 
 .knowledge-upload-footer label {
   width: min(100%, 26rem);
+}
+
+.knowledge-upload-footer input[type="file"] {
+  padding: 0.35rem;
+  background: #fff;
+}
+
+.knowledge-upload-footer input[type="file"]::file-selector-button {
+  margin-inline-end: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid #ead4dd;
+  border-radius: 4px;
+  background: #faf0f4;
+  color: var(--knowledge-accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.knowledge-upload-footer
+  input[type="file"]:not(:disabled)::file-selector-button:hover {
+  background: #f4e1e9;
 }
 
 .knowledge-upload-footer label span,
@@ -73,12 +114,25 @@
 }
 
 .knowledge-filters {
-  grid-template-columns: minmax(0, 24rem) minmax(0, 12rem);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--knowledge-line);
+  border-radius: 8px;
+  background: #faf7f8;
+}
+
+.knowledge-list .table-scroll {
+  border: 1px solid var(--knowledge-line);
+  border-radius: 8px;
 }
 
 .knowledge-page .management-table {
-  min-width: 44rem;
+  min-width: 49rem;
+}
+
+.academic-portal .knowledge-page .management-table :is(th, td) {
+  padding: 0.7rem 0.85rem;
 }
 
 .knowledge-page td {
@@ -110,6 +164,10 @@
 }
 
 .knowledge-actions .btn {
+  min-height: 2rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 5px;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 

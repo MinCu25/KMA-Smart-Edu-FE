@@ -1,0 +1,130 @@
+.student-registration {
+  --registration-accent: #851a36;
+  --registration-muted: #526074;
+  --registration-line: #e2e5ea;
+}
+
+.registration-overview-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 16px 28px;
+}
+
+.registration-overview fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.registration-overview select {
+  width: 100%;
+}
+
+.registration-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 12px 0;
+  border-radius: 8px;
+  background: #f9f1f3;
+}
+
+.registration-metrics div {
+  padding: 0 12px;
+}
+
+.registration-metrics div + div {
+  border-left: 1px solid #ead7de;
+}
+
+.registration-metrics dt,
+.registration-overview-notes,
+.registration-scope {
+  color: var(--registration-muted);
+  font-size: 0.85rem;
+}
+
+.registration-metrics dd {
+  margin: 3px 0 0;
+  color: var(--registration-accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.registration-overview-notes,
+.registration-feedback {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--registration-line);
+}
+
+.registration-overview-notes p,
+.registration-overview-notes ul {
+  margin: 0;
+}
+
+.registration-overview-notes ul {
+  padding-left: 1.1rem;
+  color: #795326;
+}
+
+.registration-overview-notes p + ul {
+  margin-top: 5px;
+}
+
+.registration-credit-total,
+.registration-prerequisite {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #f8edf0;
+  color: var(--registration-accent);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.registration-prerequisite {
+  background: #edf5f0;
+  color: #275d43;
+}
+
+.registration-classes .table-scroll {
+  border: 1px solid var(--registration-line);
+  border-radius: 8px;
+}
+
+.registration-classes table {
+  min-width: 30rem;
+}
+
+.registration-classes table:has(.registration-enroll-button) {
+  min-width: 48rem;
+}
+
+.registration-classes tbody tr:hover {
+  background: #faf8f9;
+}
+
+.student-registration .registration-enroll-button:not(:disabled) {
+  border-color: var(--registration-accent);
+  color: var(--registration-accent);
+  white-space: nowrap;
+}
+
+.student-registration .registration-enroll-button:not(:disabled):hover {
+  background: var(--registration-accent);
+  color: #fff;
+}
+
+@media (max-width: 740px) {
+  .registration-overview-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .registration-metrics div {
+    padding-inline: 8px;
+  }
+}

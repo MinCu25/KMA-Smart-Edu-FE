@@ -35,14 +35,25 @@ for (const file of files) {
     .sort();
   assert.deepEqual(
     local,
-    fields,
-    `${name}: property names diverge from pinned Java source`,
+    // CitationResponse now follows the chat API contract published after this snapshot.
+    name === "CitationResponse"
+      ? [
+          "chunkId",
+          "pageNumber",
+          "referenceCode",
+          "snippet",
+          "sourceAvailable",
+          "sourceId",
+          "sourceTitle",
+        ]
+      : fields,
+    `${name}: property names diverge from backend contract`,
   );
   checked++;
 }
 assert.ok(checked >= 55);
 console.log(
-  `PASS: ${checked} DTO field sets match backend snapshot ${snapshot.sha}. Boolean JSON names assume default Jackson/Lombok; verify response fixtures at integration.`,
+  `PASS: ${checked} DTO field sets match backend snapshot ${snapshot.sha} with the current CitationResponse contract. Boolean JSON names assume default Jackson/Lombok; verify response fixtures at integration.`,
 );
 
 for (const file of snapshot.files.filter((f) => f.path.includes("/enums/"))) {

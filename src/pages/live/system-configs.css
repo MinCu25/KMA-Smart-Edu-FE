@@ -1,6 +1,8 @@
 .system-config-page {
-  width: min(100%, 68rem);
-  margin: 0 auto 2rem;
+  --config-accent: #851a36;
+  --config-line: #e4dce0;
+  width: min(100%, 76rem);
+  margin: 0 0 2rem;
 }
 
 .system-config-page > h1 {
@@ -21,34 +23,66 @@
   border: 0;
 }
 
+.system-config-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.system-config-navigation {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--config-line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.system-config-navigation button {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #47556a;
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.system-config-navigation button:hover,
+.system-config-navigation button[aria-pressed="true"] {
+  background: #f9edf1;
+  color: var(--config-accent);
+}
+
+.system-config-navigation button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--config-accent);
+}
+
 .system-config-group {
   min-width: 0;
-  border: 1px solid #dbe0e8;
-  border-radius: 0.5rem;
+  border: 1px solid var(--config-line);
+  border-radius: 10px;
   background: #fff;
 }
 
 .system-config-group h2 {
   margin: 0;
-  padding: 0.75rem 1rem;
-  background: #f7f8fa;
-  border-radius: 0.5rem 0.5rem 0 0;
-  color: #263449;
-  font-size: 1rem;
+  padding: 1rem;
+  background: #faf1f4;
+  border-radius: 9px 9px 0 0;
+  color: #591b2e;
+  font-size: 1.1rem;
 }
 
 .system-config-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(6.5rem, auto);
-  align-items: start;
+  grid-template-columns: minmax(10rem, 0.8fr) minmax(0, 1.4fr) auto;
+  align-items: center;
   gap: 0.75rem 1rem;
   padding: 0.75rem 1rem;
   border-top: 1px solid #e6eaf0;
-}
-
-.system-config-row label,
-.system-config-source {
-  padding-top: 0.55rem;
 }
 
 .system-config-row label {
@@ -74,6 +108,7 @@
   resize: vertical;
   font-family: Consolas, monospace;
   line-height: 1.45;
+  background: #f9fafc;
 }
 
 .system-config-page :is(input, select, textarea, button):focus-visible {
@@ -82,12 +117,22 @@
 }
 
 .system-config-source {
+  justify-self: end;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #f1f3f6;
   color: #526175;
-  font-size: 0.8rem;
-  text-align: right;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.system-config-source[data-configured="true"] {
+  background: #edf5f0;
+  color: #275d43;
 }
 
 .system-config-source[data-changed="true"] {
+  background: #faeaf0;
   color: #86142b;
   font-weight: 600;
 }
@@ -98,6 +143,10 @@
   align-items: center;
   justify-content: flex-end;
   gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--config-line);
+  border-radius: 10px;
+  background: #fff;
 }
 
 .system-config-actions span {
@@ -115,7 +164,18 @@
   color: #86142b;
 }
 
-@media (max-width: 650px) {
+@media (max-width: 850px) {
+  .system-config-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .system-config-navigation {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 620px) {
   .system-config-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

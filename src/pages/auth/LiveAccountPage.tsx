@@ -50,7 +50,7 @@ function StudentProfile() {
   }
   if (!profile)
     return (
-      <Card title="Tài khoản cá nhân">
+      <Card title="Hồ sơ cá nhân">
         <p role="status">{error || "Đang tải hồ sơ…"}</p>
         {error && (
           <button className="btn" onClick={() => reload((n) => n + 1)}>

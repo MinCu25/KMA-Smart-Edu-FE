@@ -13,6 +13,16 @@ export default function StudentLayout({ page, children, onNavigate, onLogout }: 
   const label = lecturer ? "Giảng viên" : "Sinh viên";
   const menu = lecturer ? lecturerNavigation : [...studentNavigation, { id: "profile" as const, label: "Hồ sơ cá nhân" }, { id: "student-password" as const, label: "Đổi mật khẩu" }];
   const firstLogin = !!session?.requirePasswordChange;
+  const advisorPage = ["chat", "chat-history", "chat-graduation"].includes(page);
+  if (backendEnabled && !lecturer && !firstLogin && advisorPage) {
+    return (
+      <div className="academic-portal student-portal student-advisor-layout">
+        <main id="student-content" data-page={page} tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+    );
+  }
   return <div className="academic-portal student-portal">
     <a className="academic-skip" href="#student-content">Bỏ qua điều hướng</a>
     <div className="academic-utility"><div className="academic-container"><span>KMA SMART EDU / CỔNG THÔNG TIN {lecturer ? "GIẢNG VIÊN" : "SINH VIÊN"}</span><span>{lecturer ? "Không gian giảng dạy" : "Không gian học tập"}</span></div></div>

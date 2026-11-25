@@ -17,7 +17,36 @@ import { semesterFormName } from "../../utils/semesterValidation";
 import { names, labels, type Action, type Row } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { DataStatus, useLiveData } from "./LiveData";
-import { AdministrativeClassSelect } from "./AdministrativeClassSelect";
+import { AdministrativeClassSelect, useAdministrativeClassScopes } from "./AdministrativeClassSelect";
+const createSections: Partial<Record<Action["op"], Record<string, string>>> = {
+  studentCreate: {
+    fullName: "Thông tin cá nhân", dateOfBirth: "Thông tin cá nhân",
+    gender: "Thông tin cá nhân", citizenId: "Thông tin cá nhân",
+    email: "Liên hệ", phone: "Liên hệ",
+    majorId: "Thông tin đào tạo", cohortId: "Thông tin đào tạo",
+    trainingType: "Thông tin đào tạo", entranceScore: "Thông tin đào tạo",
+    reason: "Thông tin đào tạo",
+  },
+  lecturerCreate: {
+    fullName: "Thông tin cá nhân", dateOfBirth: "Thông tin cá nhân",
+    email: "Thông tin cá nhân", phone: "Thông tin cá nhân", citizenId: "Thông tin cá nhân",
+    facultyId: "Thông tin công tác", recruitmentYear: "Thông tin công tác", reason: "Thông tin công tác",
+  },
+  semesterCreate: {
+    semesterName: "Thông tin kỳ học", registrationStart: "Thời gian đăng ký",
+    registrationEnd: "Thời gian đăng ký", startDate: "Thời gian học", endDate: "Thời gian học",
+  },
+  subjectCreate: {
+    subjectCode: "Thông tin học phần", subjectName: "Thông tin học phần",
+    credits: "Khối lượng học tập", totalTeachingPeriods: "Khối lượng học tập", description: "Khối lượng học tập",
+  },
+};
+const createSubmit: Partial<Record<Action["op"], string>> = {
+  studentCreate: "Thêm sinh viên",
+  lecturerCreate: "Thêm giảng viên",
+  semesterCreate: "Tạo kỳ học",
+  subjectCreate: "Thêm học phần",
+};
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : "Yêu cầu thất bại.";
 export function errorMap(e: unknown) {
@@ -107,6 +136,7 @@ export function ActionForm({
   const studentClassForm = ["studentCreate", "studentUpdate"].includes(
     action.op,
   );
+  const scopes = useAdministrativeClassScopes(studentClassForm);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
   const [selected, setSelected] = useState<number[]>(
       (
@@ -162,7 +192,9 @@ export function ActionForm({
       const key = f.replace("!", "");
       return {
         key,
-        label: key === "facultyId" ? "Khoa" : names[key],
+        section: createSections[action.op]?.[key],
+        wide: !!createSections[action.op] && ["reason", "description", "semesterName"].includes(key),
+        label: ({ facultyId: "Khoa", majorId: "Ngành", cohortId: "Khóa" } as Record<string, string>)[key] ?? names[key],
         type: fieldType(key),
         required: f.endsWith("!"),
         max:
@@ -179,7 +211,11 @@ export function ActionForm({
                 value: String(item.id),
                 label: item.facultyName,
               }))
-            : key === "trainingType"
+            : key === "majorId" && studentClassForm
+              ? scopes.majorOptions
+              : key === "cohortId" && studentClassForm
+                ? scopes.cohortOptions
+                : key === "trainingType"
               ? (trainingTypes?.data?.map(item => ({value: item.trainingType, label: item.label})) ?? ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
                   value: v,
                   label: labels[v],
@@ -300,12 +336,13 @@ export function ActionForm({
             String(row.studentCode || row.subjectCode || row.moduleClassCode)
           : ""}
       </h2>
-      {fields.some((f) =>
-        ["majorId", "administrativeClassId"].includes(f.key),
-      ) && (
-        <p>
-          Nhập ID ngành, khóa hoặc khoa do phòng đào tạo cung cấp. Lớp hành
-          chính được tải theo ngành và khóa.
+      {studentClassForm && scopes.loading && !scopes.error && (
+        <p role="status">Đang tải danh sách ngành và khóa…</p>
+      )}
+      {studentClassForm && scopes.error && (
+        <p role="alert">
+          {scopes.error}{" "}
+          <button type="button" className="btn" onClick={scopes.retry}>Tải lại ngành và khóa</button>
         </p>
       )}
       {action.op === "lecturerCreate" && (
@@ -374,11 +411,11 @@ export function ActionForm({
           }
           close={cancel}
           submit={
-            isPrereq
+            createSubmit[action.op] ?? (isPrereq
               ? "Lưu môn tiên quyết"
               : action.fields.length
                 ? "Lưu thay đổi"
-                : "Xác nhận"
+                : "Xác nhận")
           }
           validate={(f, errors) => {
             for (const [key, text] of Object.entries(parse(f).err))
@@ -388,7 +425,7 @@ export function ActionForm({
               !f.get("administrativeClassId")
             )
               errors._form = [
-                "Chọn lớp hành chính hợp lệ sau khi nhập ID ngành và ID khóa.",
+                "Chọn ngành, khóa và lớp hành chính hợp lệ.",
               ];
             return errors;
           }}
@@ -429,12 +466,18 @@ export function ActionForm({
                   </p>
                   <div className="academic-fields">
                     <label>
-                      ID ngành
-                      <input type="number" min="1" name="lookupMajorId" />
+                      Ngành
+                      <select name="lookupMajorId">
+                        <option value="">Chọn ngành</option>
+                        {scopes.majorOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                      </select>
                     </label>
                     <label>
-                      ID khóa
-                      <input type="number" min="1" name="lookupCohortId" />
+                      Khóa
+                      <select name="lookupCohortId">
+                        <option value="">Chọn khóa</option>
+                        {scopes.cohortOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                      </select>
                     </label>
                   </div>
                 </>
