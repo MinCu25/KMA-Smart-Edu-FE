@@ -1,23 +1,38 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { MessageCircle, Minus, X } from "lucide-react";
+import { Minus, X } from "lucide-react";
 import { LiveChat } from "../../pages/live/LiveChat";
 import { PageErrorBoundary } from "./PageErrorBoundary";
-import advisorMascot from "../../assets/advisor-mascot.webp";
+import advisorMascot from "../../assets/advisor-mascot-3d.webp";
 import "./student-chat-widget.css";
 
-const greetingKey = "kma-advisor-greeted";
-let greetedInMemory = false;
+const greetingKey = "kma-advisor-greeting-dismissed";
+const greetingInterval = 3500;
+const greetings = [
+  {
+    title: "Chào bạn!",
+    text: "Mình có thể giúp bạn tra cứu quy chế và thủ tục học vụ.",
+  },
+  {
+    title: "Đăng ký học phần",
+    text: "Bạn có thể hỏi mình về học phần tiên quyết và cách đăng ký.",
+  },
+  {
+    title: "Xét tốt nghiệp",
+    text: "Mình có thể giúp bạn tìm hiểu các điều kiện xét tốt nghiệp.",
+  },
+];
+let dismissedInMemory = false;
 
-function hasSeenGreeting() {
+function hasDismissedGreeting() {
   try {
-    return greetedInMemory || sessionStorage.getItem(greetingKey) === "1";
+    return dismissedInMemory || sessionStorage.getItem(greetingKey) === "1";
   } catch {
-    return greetedInMemory;
+    return dismissedInMemory;
   }
 }
 
-function rememberGreeting() {
-  greetedInMemory = true;
+function rememberDismissal() {
+  dismissedInMemory = true;
   try {
     sessionStorage.setItem(greetingKey, "1");
   } catch {
@@ -28,32 +43,28 @@ function rememberGreeting() {
 export function StudentChatWidget() {
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState(false);
-  const [greeting, setGreeting] = useState(false);
+  const [greetingsDismissed, setGreetingsDismissed] =
+    useState(hasDismissedGreeting);
+  const [greetingIndex, setGreetingIndex] = useState(-1);
   const [page, setPage] = useState<"chat" | "chat-history">("chat");
   const launcher = useRef<HTMLButtonElement>(null);
   const collapseButton = useRef<HTMLButtonElement>(null);
   const greetingBubble = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const showMascot = greeting || started || hasSeenGreeting();
+  const greeting = greetingsDismissed ? undefined : greetings[greetingIndex];
 
   useEffect(() => {
-    if (started || hasSeenGreeting()) return;
-    const timer = window.setTimeout(() => {
-      rememberGreeting();
-      setGreeting(true);
-    }, 3000);
-    return () => window.clearTimeout(timer);
-  }, [started]);
-
-  useEffect(() => {
-    if (!greeting) return;
-    const timer = window.setTimeout(() => {
-      if (!greetingBubble.current?.matches(":hover, :focus-within")) {
-        setGreeting(false);
+    if (greetingsDismissed) return;
+    const timer = window.setInterval(() => {
+      if (
+        !document.hidden &&
+        !greetingBubble.current?.matches(":hover, :focus-within")
+      ) {
+        setGreetingIndex((index) => (index + 1) % greetings.length);
       }
-    }, 10000);
-    return () => window.clearTimeout(timer);
-  }, [greeting]);
+    }, greetingInterval);
+    return () => window.clearInterval(timer);
+  }, [greetingsDismissed]);
 
   useEffect(() => {
     if (open) collapseButton.current?.focus({ preventScroll: true });
@@ -65,26 +76,30 @@ export function StudentChatWidget() {
   }
 
   function toggleChat() {
-    rememberGreeting();
-    setGreeting(false);
+    dismissGreetings();
     setStarted(true);
     setOpen((value) => !value);
+  }
+
+  function dismissGreetings() {
+    rememberDismissal();
+    setGreetingsDismissed(true);
   }
 
   return (
     <div className="student-chat-widget">
       {greeting && (
         <div className="student-chat-greeting" ref={greetingBubble}>
-          <div role="status">
-            <strong>Chào bạn!</strong>
-            <p>Mình có thể giúp bạn tra cứu quy chế và thủ tục học vụ.</p>
+          <div key={greetingIndex} className="student-chat-greeting-copy">
+            <strong>{greeting.title}</strong>
+            <p>{greeting.text}</p>
           </div>
           <button
             className="student-chat-greeting-close"
             type="button"
-            aria-label="Ẩn lời chào"
+            aria-label="Ẩn lời gợi ý"
             onClick={() => {
-              setGreeting(false);
+              dismissGreetings();
               launcher.current?.focus();
             }}
           >
@@ -141,21 +156,20 @@ export function StudentChatWidget() {
         ref={launcher}
         type="button"
         className="student-chat-launcher"
-        data-greeting={greeting}
+        data-greeting={Boolean(greeting)}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggleChat}
       >
         <span className="student-chat-launcher-icon">
           <img
+            key={greeting ? greetingIndex : "idle"}
             className="student-chat-mascot"
             src={advisorMascot}
-            hidden={!showMascot}
             alt=""
-            width={40}
-            height={40}
+            width={48}
+            height={48}
           />
-          {!showMascot && <MessageCircle size={22} aria-hidden="true" />}
         </span>
         <span>Trợ lý AI</span>
       </button>

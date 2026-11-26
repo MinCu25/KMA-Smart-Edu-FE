@@ -73,13 +73,16 @@ export function initializeHome(root, assetBase) {
   });
   function focusLogin() {
     if (dialog.open) dialog.close();
-    $("account").scrollIntoView({
+    const target =
+      $("account") ?? root.querySelector(".home-account-panel .login-submit");
+    if (!target) return;
+    target.scrollIntoView({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
       block: "center",
     });
-    $("account").focus({ preventScroll: true });
+    target.focus({ preventScroll: true });
   }
   root
     .querySelectorAll("[data-login]")

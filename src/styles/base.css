@@ -4,6 +4,7 @@
   background: #f4f5fa;
   font-size: 14px;
   font-synthesis: none;
+  scrollbar-gutter: stable;
   --blue: #2454d9;
   --line: #e6e7eb;
   --muted: #737c8a;

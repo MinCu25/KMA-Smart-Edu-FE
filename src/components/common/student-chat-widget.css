@@ -23,8 +23,8 @@
 .student-chat-launcher-icon {
   display: grid;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   place-items: center;
 }
 .student-chat-mascot {
@@ -32,13 +32,10 @@
   object-fit: contain;
   transform-origin: 50% 85%;
 }
-.student-chat-mascot[hidden] {
-  display: none;
-}
 .student-chat-launcher[data-greeting="true"]
   :is(.student-chat-launcher-icon, .student-chat-mascot) {
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
 }
 .student-chat-greeting {
   position: relative;
@@ -56,7 +53,7 @@
 }
 .student-chat-greeting::after {
   position: absolute;
-  right: 22px;
+  right: 109px;
   bottom: -6px;
   width: 10px;
   height: 10px;
@@ -65,6 +62,10 @@
   background: inherit;
   transform: rotate(45deg);
   content: "";
+}
+.student-chat-greeting-copy {
+  flex: 1;
+  min-width: 0;
 }
 .student-chat-greeting strong {
   color: #76172f;
@@ -94,24 +95,18 @@
 }
 
 @keyframes student-mascot-wave {
-  0% {
-    opacity: 0;
-    transform: translateY(7px) scale(0.75);
+  35% {
+    transform: perspective(240px) translateY(-5px) rotateY(-18deg)
+      rotateZ(-8deg);
   }
-  32% {
-    opacity: 1;
-    transform: translateY(-4px) rotate(-14deg) scale(1.16);
-  }
-  60% {
-    transform: rotate(11deg) scale(1.1);
-  }
-  80% {
-    transform: rotate(-6deg) scale(1.04);
+  68% {
+    transform: perspective(240px) translateY(-2px) rotateY(10deg) rotateZ(5deg);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .student-chat-greeting {
+  .student-chat-greeting,
+  .student-chat-greeting-copy {
     animation: portal-rise-in var(--motion-enter) var(--motion-ease);
   }
   .student-chat-launcher[data-greeting="true"] .student-chat-mascot {

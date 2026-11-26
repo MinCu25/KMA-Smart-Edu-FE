@@ -28,27 +28,9 @@
 .kma-home small {
   margin-top: 0;
 }
-.kma-home #login-form {
-  padding-top: 4px;
-}
 .kma-home button:disabled {
   cursor: wait;
   opacity: 0.65;
-}
-.kma-home .home-field-error {
-  color: var(--crimson);
-  font-size: 13px;
-  margin: -8px 0 12px;
-}
-.kma-home .password-field + .home-field-error {
-  margin-top: 6px;
-}
-.kma-home .home-password-help {
-  background: var(--paper);
-  border-left: 3px solid var(--gold);
-  padding: 12px;
-  margin-bottom: 16px;
-  font-size: 14px;
 }
 .kma-home [id] {
   scroll-margin-top: 76px;
@@ -110,32 +92,6 @@
   color: #737782;
   line-height: 1.5;
 }
-.kma-home .home-session-status {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #2f754d;
-  margin: 10px 0 18px;
-}
-.kma-home .home-account-description {
-  font-size: 13px;
-  line-height: 1.8;
-  color: #667080;
-  margin: 16px 0 22px;
-}
-.kma-home .home-account-logout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  font-size: 12px;
-  color: #687080;
-  width: 100%;
-  margin-top: 18px;
-  padding: 8px;
-}
 .kma-home .home-account-compact {
   max-width: 260px;
 }
@@ -167,84 +123,221 @@
     max-width: 100%;
   }
 }
-.kma-home .access-panel.is-authenticated {
+.kma-home .access-panel {
+  --access-padding: clamp(16px, 2vw, 24px);
+  grid-area: access;
+  align-self: start;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e7d9dc;
+  border-radius: 16px;
   background: #fff;
-  border-top: 3px solid #941b2e;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
+  box-shadow: 0 12px 28px -21px #6b283d45;
 }
-.kma-home .access-panel.is-authenticated > h2 {
-  font-family: var(--sans);
-  font-size: 14px;
-  color: #536071;
-  font-weight: 600;
-  padding-bottom: 18px;
-  border-bottom: 1px solid #eceef1;
+.kma-home .home-access-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: var(--access-padding);
+  border-bottom: 1px solid #efdee1;
+  background: #fbf1f2;
 }
-.kma-home .access-panel.is-authenticated #portal-login-root {
-  display: flex;
-  flex: 1;
+.kma-home .home-access-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #eed4d9;
+  border-radius: 11px;
+  background: #f6e4e7;
+  color: var(--brand);
 }
-.kma-home .home-account-panel {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  padding-top: 20px;
+.kma-home .home-access-header h2 {
+  color: #48202d;
+  font: 700 clamp(18px, 1.85vw, 22px) / 1.25 var(--serif);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
-.kma-home .home-account-panel .home-session-status {
-  order: 1;
-  justify-content: center;
-  margin: 14px 0 0;
-  font-size: 11px;
-}
-.kma-home .home-account-panel .home-account-identity {
-  flex-direction: column;
-  text-align: center;
-  padding: 0;
-  gap: 14px;
-}
-.kma-home .home-account-panel .home-account-identity:hover {
-  background: transparent;
-}
-.kma-home .home-account-panel .home-account-avatar {
-  width: 66px;
-  height: 66px;
-  flex-basis: 66px;
-  border-radius: 18px;
-  background: #f9edf0;
-  border-color: #efd7dd;
-  font-size: 22px;
-}
-.kma-home .home-account-panel .home-account-identity strong {
-  font-size: 15px;
-  line-height: 1.6;
-}
-.kma-home .home-account-panel .home-account-identity small {
-  display: inline-block;
-  background: #f5f6f8;
-  border-radius: 4px;
-  padding: 4px 10px;
-  margin-top: 7px;
-  color: #677181;
-  font-size: 11px;
-}
-.kma-home .home-account-panel .home-account-description {
-  order: 2;
-  text-align: center;
+.kma-home .home-access-header p {
+  margin-top: 4px;
+  color: #665663;
   font-size: 12px;
-  line-height: 1.85;
-  margin: 18px 0 22px;
+  line-height: 1.5;
 }
-.kma-home .home-account-panel .login-submit {
-  order: 3;
-  margin-top: auto;
+.kma-home .home-access-body {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  padding: var(--access-padding);
+}
+.kma-home .home-login-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.kma-home .home-login-field label {
+  color: #372a34;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kma-home .home-password-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.kma-home .home-help-toggle {
+  min-height: 24px;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+.kma-home .home-help-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kma-home .home-login-field input {
+  height: 46px;
+  padding-inline: 12px;
+  border-color: #ded1d5;
+  border-radius: 8px;
+  background: #fdfbfc;
+  font-size: 16px;
+}
+.kma-home .home-login-field input:hover {
+  border-color: #ae919c;
+}
+.kma-home .home-login-field input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px #941b2e19;
+}
+.kma-home .home-login-field input:autofill {
+  box-shadow: inset 0 0 0 100px #fdf6f7;
+}
+.kma-home .home-login-field input:autofill:focus {
+  box-shadow:
+    inset 0 0 0 100px #fdf6f7,
+    0 0 0 3px #941b2e19;
+}
+.kma-home .home-login-field input[aria-invalid="true"] {
+  border-color: #b13a52;
+}
+.kma-home .home-login-field .password-field {
+  position: relative;
+}
+.kma-home .password-field input {
+  padding-right: 48px;
+}
+.kma-home .password-field input::-ms-reveal {
+  display: none;
+}
+.kma-home .password-field > button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  display: grid;
+  width: 42px;
+  place-items: center;
+  border-radius: 6px;
+  color: #685961;
+}
+.kma-home .password-field > button:hover:enabled {
+  background: #f8eaee;
+  color: var(--brand);
+}
+.kma-home .home-field-error,
+.kma-home .home-login-error {
+  color: #a5233d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.kma-home :is(.home-password-help, .home-login-error) {
+  padding: 9px 12px;
+  border: 1px solid #efdee1;
+  border-radius: 8px;
+  background: #fbf2f4;
+}
+.kma-home .home-password-help {
+  color: #5e4d58;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.kma-home .access-panel .login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+}
+.kma-home .login-submit svg {
+  flex: none;
+}
+.kma-home .home-account-header {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.kma-home .home-account-header .home-session-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #296146;
+  font-weight: 600;
+}
+.kma-home .home-account-profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.kma-home .home-account-profile .home-account-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: #fff9fa;
+  font-size: 16px;
+}
+.kma-home .home-account-profile h2:focus {
+  outline: none;
+}
+.kma-home .home-account-description {
+  color: #62545c;
+  font-size: 13px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.kma-home .home-account-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 7px;
+  margin-top: -5px;
   min-height: 44px;
-  border-radius: 5px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  color: #665663;
   font-size: 13px;
 }
-.kma-home .home-account-panel .home-account-logout {
-  order: 4;
-  margin-top: 12px;
-  padding: 9px;
+.kma-home .home-account-logout:hover {
+  background: #fbf0f2;
+  color: var(--brand);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kma-home .home-account-panel,
+  .kma-home .home-password-help:not([hidden]) {
+    animation: portal-rise-in var(--motion-enter) var(--motion-ease);
+  }
+  .kma-home .login-submit svg {
+    transition: translate var(--motion-fast) var(--motion-ease);
+  }
+  .kma-home .login-submit:hover:enabled svg {
+    translate: 3px;
+  }
 }

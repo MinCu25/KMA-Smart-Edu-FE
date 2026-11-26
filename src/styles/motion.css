@@ -101,12 +101,17 @@
       button[aria-pressed],
       button[aria-selected]
     ),
+  .password-page :is(input, button),
   .dialog-backdrop .btn {
     transition:
       background-color var(--motion-fast) ease,
       border-color var(--motion-fast) ease,
       color var(--motion-fast) ease,
       box-shadow var(--motion-fast) ease;
+  }
+
+  .academic-nav button::after {
+    transition: transform var(--motion-fast) var(--motion-ease);
   }
 
   .academic-portal :is(input, select, textarea) {

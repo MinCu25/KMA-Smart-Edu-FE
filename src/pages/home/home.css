@@ -364,9 +364,11 @@
 .kma-home .opening-grid {
   display: grid;
   grid-template-columns: minmax(0, 2.3fr) minmax(340px, 1fr);
+  grid-template-areas: "banner access";
   gap: 32px;
 }
 .kma-home .event-banner {
+  grid-area: banner;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -653,21 +655,6 @@
   transform: translateX(4px);
 }
 
-.kma-home .access-panel {
-  align-self: stretch;
-  border: 1px solid var(--line);
-  border-top: 4px solid var(--brand);
-  padding: 26px 28px 22px;
-  background: #fff;
-  box-shadow: 0 6px 24px #941b2e0d;
-}
-.kma-home .access-panel h2 {
-  font-family: var(--serif);
-  font-size: 21px;
-  font-weight: 700;
-  color: var(--brand);
-  margin-bottom: 18px;
-}
 .kma-home .role-tabs {
   display: flex;
   gap: 28px;
@@ -701,58 +688,6 @@
 .kma-home .role-tabs button[aria-selected="true"]:after {
   transform: scaleX(1);
 }
-.kma-home #login-form > label {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-  color: #38435c;
-  margin-bottom: 6px;
-}
-.kma-home #account {
-  margin-bottom: 16px;
-}
-.kma-home .password-field {
-  position: relative;
-}
-.kma-home .password-field input {
-  padding-right: 50px;
-}
-.kma-home .password-field > button {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 48px;
-  display: grid;
-  place-items: center;
-  color: #6b7488;
-}
-.kma-home .password-field > button:hover {
-  color: var(--brand);
-}
-.kma-home .form-assist {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  margin: 14px 0 18px;
-}
-.kma-home .form-assist > span {
-  color: var(--muted);
-}
-.kma-home .form-assist button {
-  color: var(--brand);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-color: #941b2e55;
-}
-.kma-home .form-assist button:hover {
-  color: var(--crimson);
-  text-decoration-color: currentColor;
-}
 .kma-home .primary {
   background: var(--brand);
   color: #fff;
@@ -767,30 +702,6 @@
 }
 .kma-home .primary:active {
   transform: translateY(1px);
-}
-.kma-home .login-submit {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 50px;
-  font-size: 16px;
-}
-.kma-home .login-submit .icon {
-  transition: transform var(--t);
-}
-.kma-home .login-submit:hover .icon {
-  transform: translateX(4px);
-}
-.kma-home .login-note {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--muted);
-  margin-top: 12px;
-}
-.kma-home .login-note.changed {
-  color: var(--crimson);
-  font-weight: 500;
 }
 
 /* Tiêu đề khối */
@@ -1583,10 +1494,11 @@
 @media (max-width: 900px) {
   .kma-home .opening-grid {
     grid-template-columns: 1fr;
+    grid-template-areas: "access" "banner";
   }
 
   .kma-home .content-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .kma-home .sidebar {
     display: grid;
@@ -1725,10 +1637,6 @@
   .kma-home .next {
     right: 8px;
   }
-  .kma-home .access-panel {
-    padding: 22px 20px 18px;
-  }
-
   .kma-home .section-heading h2 {
     font-size: 21px;
   }

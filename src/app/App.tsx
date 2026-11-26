@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
 import { AppDialog } from "../components/common/AppDialog";
+import { PasswordForm } from "../components/common/PasswordForm";
 import { Toast } from "../components/common/Toast";
 import StudentLayout from "../layouts/StudentLayout";
 import AdminLayout from "../layouts/AdminLayout";
@@ -46,7 +47,7 @@ export default function App() {
     dismissToast();
     window.location.hash = next;
     setPage(next);
-    window.scrollTo({ top: 0 });
+    if (atHome || next !== activePage) window.scrollTo({ top: 0 });
   }
   function confirmLogout() {
     setDialog({
@@ -99,6 +100,12 @@ export default function App() {
     <div onSubmitCapture={dismissToast}>
       {atHome ? (
         <HomePage onNavigate={navigate} />
+      ) : session?.requirePasswordChange ? (
+        <main className="password-first-shell portal-page-enter">
+          <PageErrorBoundary>
+            <PasswordForm onLogout={confirmLogout} />
+          </PageErrorBoundary>
+        </main>
       ) : pageRoles[activePage] !== "student" ? (
         <AdminLayout
           page={activePage}

@@ -419,7 +419,7 @@ export function Admission() {
                 </label>
               </div>
               {showCohortForm && (
-                <section id="admission-cohort-form" className="admission-entry-panel admission-cohort-panel">
+                <section id="admission-cohort-form" className="admission-entry-panel admission-cohort-panel portal-result-enter">
                   <h3>Tạo khóa tuyển sinh</h3>
                   <form onSubmit={(event) => {
                     event.preventDefault();
@@ -566,7 +566,7 @@ export function Admission() {
               {editable &&
                 !review &&
                 (showUpload || !plan.applicants.length) && (
-                  <div className="admission-estimate">
+                  <div className="admission-estimate portal-result-enter">
                     <h3>
                       {plan.applicants.length
                         ? "Cập nhật danh sách Excel"

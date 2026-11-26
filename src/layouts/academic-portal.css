@@ -54,9 +54,19 @@
 .academic-account button:hover { color:#941b2e; text-decoration:underline; }
 .academic-nav { background:#941b2e; border-top:2px solid #b58b3a; }
 .academic-nav>div { display:flex; justify-content:space-between; overflow-x:auto; }
-.academic-nav button { flex-shrink:0; min-height:55px; padding:0 17px; border:0; border-radius:0; background:none; color:white; font-size:14px; font-weight:500; white-space:nowrap; }
+.academic-nav button { position:relative; flex-shrink:0; min-height:55px; padding:0 17px; border:0; border-radius:0; background:none; color:white; font-size:14px; font-weight:600; white-space:nowrap; }
 .academic-nav button:hover { background:#ffffff15; }
-.academic-nav button[aria-current=page] { background:#fff7f7; color:#941b2e; font-weight:700; box-shadow:inset 0 -3px #941b2e; }
+.academic-nav button[aria-current=page] { background:#fff7f7; color:#941b2e; }
+.academic-nav button::after {
+  position:absolute;
+  inset:auto 0 0;
+  height:3px;
+  background:#941b2e;
+  transform:scaleX(0);
+  pointer-events:none;
+  content:"";
+}
+.academic-nav button[aria-current=page]::after { transform:scaleX(1); }
 .academic-portal main.academic-container { padding:0 0 32px; max-width:none; min-height:0; flex:1; }
 .academic-breadcrumb { display:flex; gap:12px; align-items:center; min-height:54px; color:#657080; font-size:12px; }
 .academic-portal .page-title { margin:1px 0 26px; }
