@@ -1,5 +1,6 @@
 import { ArrowRight, Eye, EyeOff, KeyRound, LogOut } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { brandLogo, brandName } from "../../config/branding";
 import { roleNames } from "../../config/navigation";
 import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
@@ -76,12 +77,9 @@ export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
       {firstLogin && (
         <header className="password-brandbar">
           <div className="password-brand">
-            <img
-              src={`${import.meta.env.BASE_URL}home/assets/logo.png`}
-              alt=""
-            />
+            <img src={brandLogo} alt="" />
             <div>
-              <strong>Học viện Kỹ thuật Mật mã</strong>
+              <strong>{brandName}</strong>
               <span>Cổng thông tin đào tạo</span>
             </div>
           </div>

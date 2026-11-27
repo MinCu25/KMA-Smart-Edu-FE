@@ -20,7 +20,7 @@ const empty = (defaultCapacity: number): Group => ({
 });
 export function Opening({ back }: { back: () => void }) {
   const request = useLiveRequest(),
-    { notify } = useUI();
+    { notify, notifyError } = useUI();
   const [terms, setTerms] = useState<SemesterResponse[]>([]),
     [subjects, setSubjects] = useState<SubjectResponse[]>([]),
     [term, setTerm] = useState(""),
@@ -58,12 +58,16 @@ export function Opening({ back }: { back: () => void }) {
         }
       })
       .catch((e) => {
-        if (active) setErrors({ general: message(e) });
+        if (active) {
+          const error = message(e);
+          setErrors({ general: error });
+          notifyError(error);
+        }
       });
     return () => {
       active = false;
     };
-  }, [request, retry]);
+  }, [request, retry, notifyError]);
   function edit(i: number, patch: Partial<Group>) {
     setGroups(groups.map((g, j) => (i === j ? { ...g, ...patch } : g)));
   }
@@ -163,6 +167,7 @@ export function Opening({ back }: { back: () => void }) {
                     );
                   } catch (e) {
                     setErrors({ suggest: message(e) });
+                    notifyError(message(e));
                   } finally {
                     setBusy(false);
                   }
@@ -366,7 +371,8 @@ export function Opening({ back }: { back: () => void }) {
                     }),
                   };
                   setErrors(err);
-                  if (Object.keys(err).length) return;
+                  const firstError = Object.values(err)[0];
+                  if (firstError) return notifyError(firstError);
                   setBusy(true);
                   try {
                     setCreated(
@@ -379,6 +385,7 @@ export function Opening({ back }: { back: () => void }) {
                     notify("Đã mở các lớp học phần.");
                   } catch (e) {
                     setErrors({ ...errorMap(e), general: message(e) });
+                    notifyError(message(e));
                   } finally {
                     setBusy(false);
                   }

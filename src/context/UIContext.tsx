@@ -1,6 +1,7 @@
 import { useAuth } from "./AuthContext";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -8,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  notificationDuration,
   type Notification,
   type NotificationTone,
 } from "../utils/notifications";
@@ -18,53 +18,57 @@ function useUIState() {
   const { session } = useAuth();
   const [scheduleTarget, setScheduleTarget] = useState<number | null>(null);
   const [dialog, setDialogState] = useState<Dialog | null>(null);
-  const [toast, setToast] = useState<Notification | null>(null);
+  const [toasts, setToasts] = useState<(Notification & { id: number })[]>([]);
+  const nextToastId = useRef(0);
   useEffect(() => {
     setDialogState(null);
     setScheduleTarget(null);
   }, [session]);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
+  const dismissToast = useCallback(() => setToasts([]), []);
+  const removeToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((item) => item.id !== id));
+  }, []);
+  const notify = useCallback(
+    (message: string, tone: NotificationTone = "success", title?: string) => {
+      if (!message.trim()) return;
+      const id = ++nextToastId.current;
+      setToasts((current) =>
+        [
+          ...current.filter(
+            (item) => item.message !== message || item.tone !== tone,
+          ),
+          { id, message, tone, title },
+        ].slice(-3),
+      );
+    },
+    [],
   );
-  function dismissToast() {
-    clearTimeout(toastTimer.current);
-    setToast(null);
-  }
-  function notify(
-    message: string,
-    tone: NotificationTone = "success",
-    title?: string,
-  ) {
-    clearTimeout(toastTimer.current);
-    setToast({ message, tone, title });
-    const duration = notificationDuration(tone);
-    if (duration !== null)
-      toastTimer.current = setTimeout(() => setToast(null), duration);
-  }
   function setDialog(value: Dialog | null) {
     if (value) dismissToast();
     setDialogState(value);
   }
-  function notifyError(message: string) {
-    notify(message, "error");
-  }
+  const notifyError = useCallback(
+    (message: string) => notify(message, "error"),
+    [notify],
+  );
   useEffect(() => {
     const receive = (event: Event) => {
-      const { message, tone } = (event as CustomEvent<Notification>).detail;
-      notify(message, tone);
+      const { message, tone, title } = (event as CustomEvent<Notification>)
+        .detail;
+      notify(message, tone, title);
     };
     window.addEventListener("kma:notification", receive);
     return () => {
       window.removeEventListener("kma:notification", receive);
-      clearTimeout(toastTimer.current);
     };
-  }, []);
+  }, [notify]);
   return {
     scheduleTarget,
     setScheduleTarget,
     dialog,
     setDialog,
-    toast,
+    toasts,
+    removeToast,
     dismissToast,
     notify,
     notifyError,

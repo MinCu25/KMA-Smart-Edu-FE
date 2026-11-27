@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { ApiError } from "../../services/api/httpClient";
 import { Megaphone, RotateCcw, Info, CheckCircle2 } from "lucide-react";
 import { useUI } from "../../context/UIContext";
@@ -70,6 +71,7 @@ export function TimetablePlanning({
   const [pinned, setPinned] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useErrorToast(error);
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [changed, setChanged] = useState(false);

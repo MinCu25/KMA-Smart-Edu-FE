@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
 import { useUI } from "../../context/UIContext";
@@ -243,6 +244,9 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
   const [sel, select] = useState<Selection>(),
     [room, setRoom] = useState<Room>(),
     [detailError, setDetailError] = useState("");
+  useErrorToast(error);
+  useErrorToast(detailError);
+  useErrorToast(filterError);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let active = true;

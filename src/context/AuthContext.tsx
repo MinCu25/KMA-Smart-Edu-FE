@@ -21,13 +21,14 @@ import {
   useEffect,
   useCallback,
   useMemo,
-  useRef,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createEduApi } from "../services/api/eduApi";
 import { ApiError, apiRequest, backendEnabled } from "../services/api/httpClient";
 import { API_URLS, type RefreshTokenResponse } from "../services/api/apiContract";
 import type { LoginResponse } from "../types/dto";
+import { connectAdvisorSession, createSessionStore, getOpenerSession } from "./sessionStore";
 
 function needsNewAccessToken(error: unknown) {
   return error instanceof ApiError && error.status === 401 && error.code !== 4003;
@@ -41,24 +42,19 @@ function useAuthState() {
       accounts: userResponses,
     }).accounts,
   );
-  const [session, renderSession] = useState<LoginResponse | null>(null);
+  const [store] = useState(() => getOpenerSession() ?? createSessionStore());
+  const { getSession, setSession } = store;
+  const subscribe = useCallback((listener: () => void) => store.subscribe(listener, window), [store]);
+  const session = useSyncExternalStore(subscribe, getSession, getSession);
   const sessionUser = session?.user;
-  const currentSession = useRef<LoginResponse | null>(null);
-  const pendingRefresh = useRef<{
-    session: LoginResponse;
-    promise: Promise<LoginResponse>;
-  } | null>(null);
-  const setSession = useCallback((next: LoginResponse | null) => {
-    currentSession.current = next;
-    renderSession(next);
-  }, []);
+  useEffect(() => connectAdvisorSession(store), [store]);
 
   const refreshSession = useCallback(async (previous: LoginResponse) => {
-    const current = currentSession.current;
+    const current = getSession();
     if (!current || current.user !== previous.user)
       throw new ApiError("Phiên đăng nhập đã hết hạn.", 401);
-    if (pendingRefresh.current?.session === current)
-      return pendingRefresh.current.promise;
+    if (store.pendingRefresh?.session === current)
+      return store.pendingRefresh.promise;
     if (current !== previous) return current;
 
     const promise = (async () => {
@@ -69,31 +65,31 @@ function useAuthState() {
         });
         if (!tokens?.accessToken || !tokens.refreshToken || !Number.isFinite(tokens.expiresIn))
           throw new ApiError("Backend không trả về phiên đăng nhập hợp lệ.", 502);
-        if (currentSession.current !== previous)
+        if (getSession() !== previous)
           throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
         const next = { ...previous, ...tokens, user: previous.user };
         setSession(next);
         return next;
       } catch (error) {
         // A lost response may already have rotated the token.
-        if (currentSession.current === previous) setSession(null);
+        if (getSession() === previous) setSession(null);
         throw error;
       } finally {
-        if (pendingRefresh.current?.session === previous) pendingRefresh.current = null;
+        if (store.pendingRefresh?.session === previous) store.pendingRefresh = null;
       }
     })();
-    pendingRefresh.current = { session: previous, promise };
+    store.pendingRefresh = { session: previous, promise };
     return promise;
-  }, [setSession]);
+  }, [getSession, setSession, store]);
 
   const withSession = useCallback(async <T,>(
     request: (active: LoginResponse) => Promise<T>,
   ): Promise<T> => {
-    let active = currentSession.current;
+    let active = getSession();
     if (!active || active.user !== sessionUser)
       throw new ApiError("Phiên đăng nhập đã hết hạn.", 401);
-    if (pendingRefresh.current?.session === active) active = await pendingRefresh.current.promise;
-    if (currentSession.current !== active)
+    if (store.pendingRefresh?.session === active) active = await store.pendingRefresh.promise;
+    if (getSession() !== active)
       throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
     try {
       return await request(active);
@@ -101,28 +97,27 @@ function useAuthState() {
       if (!backendEnabled || !needsNewAccessToken(error)) throw error;
       const renewed = await refreshSession(active);
       try {
-        if (currentSession.current !== renewed)
+        if (getSession() !== renewed)
           throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
         return await request(renewed);
       } catch (retryError) {
-        if (needsNewAccessToken(retryError) && currentSession.current === renewed)
+        if (needsNewAccessToken(retryError) && getSession() === renewed)
           setSession(null);
         throw retryError;
       }
     }
-  }, [refreshSession, sessionUser, setSession]);
+  }, [getSession, refreshSession, sessionUser, setSession, store]);
 
   const withAccessToken = useCallback(<T,>(request: (token: string) => Promise<T>) =>
     withSession(active => request(active.accessToken)), [withSession]);
   const logged = session !== null;
-  const [role, setRole] = useState<Role>("student");
+  const role: Role = sessionUser ? accountRole(sessionUser.role) : "student";
   async function login(username: string, password: string) {
     try {
       const data = backendEnabled
         ? await api.auth.login({ username, password })
         : await authenticateAccount(users, username, password);
       const role = accountRole(data.user.role);
-      setRole(role);
       setSession(data);
       return { ok: true, page: data.requirePasswordChange ? passwordPage[role] : roleHome[role] } as const;
     } catch (error) {
@@ -131,15 +126,15 @@ function useAuthState() {
     }
   }
   const clearSession = useCallback(() => {
-    if (session && currentSession.current?.user === session.user) setSession(null);
-  }, [session, setSession]);
+    if (session && getSession()?.user === session.user) setSession(null);
+  }, [getSession, session, setSession]);
   const api = useMemo(
     () =>
       createEduApi({
-        getAccessToken: () => currentSession.current?.accessToken,
+        getAccessToken: () => getSession()?.accessToken,
         withAccessToken,
       }),
-    [withAccessToken],
+    [getSession, withAccessToken],
   );
   async function logout() {
     if (backendEnabled && session)
@@ -155,7 +150,7 @@ function useAuthState() {
     if (!session) return;
     const timer = setTimeout(() => {
       if (backendEnabled) {
-        if (currentSession.current === session) void refreshSession(session).catch(() => {});
+        if (getSession() === session) void refreshSession(session).catch(() => {});
       } else {
         clearSession();
       }
@@ -195,7 +190,7 @@ function useAuthState() {
       clearTimeout(timer);
       window.removeEventListener("storage", invalidate);
     };
-  }, [session, clearSession, refreshSession]);
+  }, [session, clearSession, getSession, refreshSession]);
   useEffect(() => {
     if (
       !backendEnabled &&

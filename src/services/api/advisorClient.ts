@@ -1,0 +1,135 @@
+import { API_URLS } from "./apiContract";
+import { ApiError, apiEventStream, apiRequest } from "./httpClient";
+
+type WithAccessToken = <T>(request: (token: string) => Promise<T>) => Promise<T>;
+type BridgeRequest = {
+  operation: string;
+  args?: Record<string, unknown>;
+};
+
+function stringId(value: unknown, pattern: RegExp) {
+  if (typeof value !== "string" || !pattern.test(value))
+    throw new Error("Mã yêu cầu không hợp lệ.");
+  return value;
+}
+
+const sessionPattern = /^\d{1,20}$/;
+const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const aiBase = "/api/v1/ai";
+
+export async function advisorRequest(
+  message: BridgeRequest,
+  withAccessToken: WithAccessToken,
+  signal: AbortSignal,
+) {
+  const args = message.args ?? {};
+  let path: string;
+  let init: RequestInit = { signal };
+  switch (message.operation) {
+    case "sessions": {
+      const query = new URLSearchParams({ page: String(args.page ?? 0) });
+      if (typeof args.keyword === "string" && args.keyword.trim()) query.set("keyword", args.keyword.trim());
+      path = API_URLS.ai.sessions + "?" + query;
+      break;
+    }
+    case "session":
+      path = API_URLS.ai.session(stringId(args.sessionId, sessionPattern));
+      break;
+    case "status":
+    case "cancel":
+      path = aiBase + "/chat-requests/" + stringId(args.requestId, uuidPattern);
+      if (message.operation === "cancel") {
+        path += "/cancel";
+        init.method = "POST";
+      }
+      break;
+    case "snapshot":
+      path = aiBase + "/what-if/snapshot";
+      break;
+    case "preview":
+    case "analyze": {
+      path = aiBase + "/what-if/" + message.operation;
+      init = { signal, method: "POST", body: JSON.stringify(args) };
+      break;
+    }
+    default:
+      throw new Error("Thao tác trợ lý chưa được hỗ trợ.");
+  }
+  return withAccessToken((token) => apiRequest(path, init, token));
+}
+
+export async function advisorStream(
+  args: Record<string, unknown>,
+  withAccessToken: WithAccessToken,
+  signal: AbortSignal,
+) {
+  const { message } = args;
+  if (typeof message !== "string" || !message.trim() || message.length > 2000)
+    throw new Error("Câu hỏi phải có từ 1 đến 2.000 ký tự.");
+  const body = JSON.stringify({
+    message,
+    sessionId: args.sessionId == null ? undefined : stringId(args.sessionId, sessionPattern),
+    clientRequestId: stringId(args.clientRequestId, uuidPattern),
+  });
+  return withAccessToken((token) =>
+    apiEventStream(aiBase + "/chat/stream", { method: "POST", body, signal }, token),
+  );
+}
+
+type AdvisorFrame = {
+  event: string;
+  data: { requestId: string; sequence: number; sessionId: string | null; data: Record<string, unknown> };
+};
+
+export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): AsyncGenerator<AdvisorFrame> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let event = "";
+  let data: string[] = [];
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      let offset = 0;
+      for (const match of buffer.matchAll(/([^\r\n]*)(\r\n|\n|\r(?!\n))/g)) {
+        const [, line, end] = match;
+        const next = match.index + match[0].length;
+        if (end === "\r" && next === buffer.length && !done) break;
+        offset = next;
+        if (line === "") {
+          if (event && data.length) {
+            const envelope = JSON.parse(data.join("\n")) as AdvisorFrame["data"];
+            if (typeof envelope?.requestId !== "string" || !Number.isSafeInteger(envelope.sequence)
+              || envelope.sequence < 1 || !envelope.data || typeof envelope.data !== "object")
+              throw new Error("Backend trả sự kiện SSE không hợp lệ.");
+            yield { event, data: envelope };
+          }
+          event = "";
+          data = [];
+        } else if (line.startsWith("event:")) {
+          event = line.slice(6).replace(/^ /, "");
+        } else if (line.startsWith("data:")) {
+          data.push(line.slice(5).replace(/^ /, ""));
+        }
+      }
+      buffer = buffer.slice(offset);
+      if (done) return;
+    }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+export function advisorBridgeError(error: unknown) {
+  if (error instanceof ApiError) {
+    return {
+      message: error.message,
+      code: error.code,
+      requestId: error.errors.find(({ field }) => field === "requestId")?.message,
+      retryAfter: error.retryAfter,
+    };
+  }
+  return { message: "Không thể hoàn thành yêu cầu trợ lý." };
+}

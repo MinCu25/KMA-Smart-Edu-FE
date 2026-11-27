@@ -16,15 +16,11 @@
   color: #15213a;
 }
 .brand-icon {
-  display: grid;
-  place-items: center;
-  background: var(--blue);
-  color: #fff;
+  flex-shrink: 0;
+  object-fit: contain;
   width: 32px;
   height: 32px;
   border-radius: 7px;
-  font-size: 17px;
-  font-weight: 700;
 }
 .student-header nav {
   display: flex;
@@ -176,7 +172,6 @@
   width: 28px;
   height: 28px;
   border-radius: 5px;
-  font-size: 15px;
 }
 footer {
   display: flex;

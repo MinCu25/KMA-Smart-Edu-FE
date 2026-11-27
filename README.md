@@ -1,4 +1,4 @@
-# KMA Smart Edu · Chạy frontend với API của nhóm
+# EduHub · Chạy frontend với API của nhóm
 
 ## Kết nối backend trong workspace này
 
@@ -34,7 +34,7 @@ Chế độ API nối các thao tác có trong 44 endpoint của tài liệu BE.
 
 ## Tài liệu của bản giao diện trước khi ghép API
 
-# KMA Smart Edu — React + TypeScript
+# EduHub — React + TypeScript
 
 Frontend cho sinh viên, giảng viên, Admin học vụ và Admin hệ thống.
 Đã đối chiếu DTO nhánh `develop` của https://github.com/CanhhTran-01/edu-hub

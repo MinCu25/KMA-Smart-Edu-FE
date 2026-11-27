@@ -1,4 +1,5 @@
 import { useAcademic } from "../../context/AcademicContext";
+import { announce } from "../../utils/notifications";
 import { useTeaching } from "../../hooks/useTeaching";
 import {
   updateProcessScore,
@@ -57,6 +58,7 @@ export default function GradesPage() {
     JSON.stringify(values) !== JSON.stringify(grades[selected] ?? {});
   function setError(message: string) {
     setErrorState(message);
+    if (message) announce(message, "error");
   }
   function update(id: string, key: keyof Grade, value: string) {
     setDrafts((old) => ({
@@ -82,7 +84,7 @@ export default function GradesPage() {
         ),
       )
     )
-      return;
+      return announce("Điểm phải là số từ 0 đến 10.", "error");
     const moduleClassId = academicData.classes.find(
       (c) => c.moduleClassCode === selected,
     )?.id;

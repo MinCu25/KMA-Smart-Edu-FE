@@ -1,15 +1,26 @@
-import { scheduleEntries } from "./classSchedules";
-import type { Course } from "../types/course";
+import { brandName } from "../config/branding";
 import { exportCsv } from "./exportCsv";
-export function exportScheduleCsv(selected: Course[], weekStart?: string) {
-  exportCsv("KMA-thoi-khoa-bieu.csv", [
-    ["Mã lớp", "Học phần", "Thứ", "Tiết", "Phòng"],
-    ...scheduleEntries(selected, weekStart).map((c) => [
+
+export function exportScheduleCsv(
+  entries: {
+    date: string;
+    id: string;
+    name: string;
+    day: number;
+    start: number;
+    end: number;
+    room: string;
+  }[],
+) {
+  exportCsv(`${brandName}-thoi-khoa-bieu.csv`, [
+    ["Mã lớp", "Học phần", "Thứ", "Tiết", "Phòng", "Ngày"],
+    ...entries.map((c) => [
       c.id,
       c.name,
       c.day,
       `${c.start}-${c.end}`,
       c.room,
+      c.date,
     ]),
   ]);
 }

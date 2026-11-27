@@ -8,6 +8,7 @@ import {
 import { useManagement } from "../../context/ManagementContext";
 import { useDemoData } from "../../context/DemoDataContext";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
+import { brandName } from "../../config/branding";
 import type { Navigate, Role, Page } from "../../types/navigation";
 export default function ManagementDashboard({
   role,
@@ -120,7 +121,7 @@ export default function ManagementDashboard({
       />
       <section className="management-hero">
         <div>
-          <span>KMA SMART EDU</span>
+          <span>{brandName}</span>
           <h2>
             {lecturer
               ? "Mỗi giờ học, một bước tiến."

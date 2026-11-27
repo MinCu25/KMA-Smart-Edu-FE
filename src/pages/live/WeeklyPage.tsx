@@ -1,18 +1,17 @@
-import { SemesterTimetable } from "./SemesterSummaries";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-} from "lucide-react";
-import "./weekly-page.css";
+import { Download } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Card } from "../../components/common";
+import {
+  formatScheduleDate,
+  ScheduleCalendar,
+  useScheduleCalendar,
+} from "../../components/common/ScheduleCalendar";
 import type {
   SemesterResponse,
   WeeklyTimetableResponse,
 } from "../../services/api/backendContract";
 import { exportCsv } from "../../utils/exportCsv";
+import { addDays, monday } from "../../utils/timetable";
 import { useLiveRequest } from "./client";
 import {
   DataStatus,
@@ -20,21 +19,17 @@ import {
   useLiveData,
   useSemesters,
 } from "./LiveData";
+import { SemesterTimetable } from "./SemesterSummaries";
 
-const displayDate = (date: string) => date.split("-").reverse().join("/");
+const operations = {
+  student: "studentWeekly",
+  lecturer: "lecturerWeekly",
+  semester: "semesterWeekly",
+} as const;
 
-function monday(date: string) {
-  const day = new Date(date + "T00:00:00Z");
-  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-  return day.toISOString().slice(0, 10);
-}
+type TimetableKind = keyof typeof operations;
 
-export function WeeklyPage({
-  kind,
-}: {
-  kind: "student" | "lecturer" | "semester";
-}) {
-  const request = useLiveRequest();
+export function WeeklyPage({ kind }: { kind: TimetableKind }) {
   const terms = useSemesters();
   const [selected, setSelected] = useState<string>();
   const semester =
@@ -45,217 +40,131 @@ export function WeeklyPage({
         "",
     );
   const term = terms?.data?.find((s) => String(s.id) === semester);
+
   return (
-    <Card
-      className="weekly-schedule"
-      title={
-        kind === "lecturer"
-          ? "Lịch giảng dạy theo tuần"
-          : "Thời khóa biểu theo tuần"
-      }
-    >
-      {terms?.data ? (
-        <SemesterPicker
-          semesters={terms.data}
-          value={semester}
-          onChange={setSelected}
-        />
+    <Card title={kind === "lecturer" ? "Lịch giảng dạy" : "Thời khóa biểu"}>
+      {terms?.data?.length ? (
+        <div className="schedule-term">
+          <SemesterPicker
+            semesters={terms.data}
+            value={semester}
+            onChange={setSelected}
+          />
+          {term && (
+            <div className="schedule-term-dates">
+              <span>
+                {formatScheduleDate(term.startDate)} –{" "}
+                {formatScheduleDate(term.endDate)}
+              </span>
+              {term.status === "ONGOING" && (
+                <span className="schedule-term-current">Đang diễn ra</span>
+              )}
+            </div>
+          )}
+        </div>
+      ) : terms?.data ? (
+        <p className="schedule-status">Chưa có kỳ học.</p>
       ) : (
         <DataStatus error={terms?.error} />
       )}
-      {term && kind === "semester" && <SemesterTimetable key={term.id} semesterId={term.id} />}
-      {term && (
-        <Week key={semester} term={term} kind={kind} request={request} />
+      {term && kind === "semester" && (
+        <SemesterTimetable key={term.id} semesterId={term.id} />
       )}
+      {term && <LiveCalendar key={term.id} term={term} kind={kind} />}
     </Card>
   );
 }
 
-function Week({
+function LiveCalendar({
   term,
   kind,
-  request,
 }: {
   term: SemesterResponse;
-  kind: "student" | "lecturer" | "semester";
-  request: ReturnType<typeof useLiveRequest>;
+  kind: TimetableKind;
 }) {
-  const today = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const first = monday(term.startDate);
-  const last = monday(term.endDate);
-  const [week, setWeek] = useState(
-    monday(
-      today >= term.startDate && today <= term.endDate ? today : term.startDate,
-    ),
-  );
-  const op = {
-    student: "studentWeekly",
-    lecturer: "lecturerWeekly",
-    semester: "semesterWeekly",
-  }[kind] as "studentWeekly" | "lecturerWeekly" | "semesterWeekly";
+  const request = useLiveRequest();
+  const calendar = useScheduleCalendar(term);
+  const { start, end, view } = calendar;
+  const firstWeek = monday(start < term.startDate ? term.startDate : start);
+  const lastWeek = monday(end > term.endDate ? term.endDate : end);
+  const operation = operations[kind];
   const result = useLiveData(
-    useCallback(
-      () =>
-        request<WeeklyTimetableResponse>(
-          op,
-          term.id,
-          undefined,
-          new URLSearchParams({ weekStartDate: week }),
-        ),
-      [request, op, term.id, week],
-    ),
+    useCallback(() => {
+      const weeks: Promise<WeeklyTimetableResponse>[] = [];
+      for (let week = firstWeek; week <= lastWeek; week = addDays(week, 7)) {
+        weeks.push(
+          request<WeeklyTimetableResponse>(
+            operation,
+            term.id,
+            undefined,
+            new URLSearchParams({ weekStartDate: week }),
+          ),
+        );
+      }
+      return Promise.all(weeks);
+    }, [request, operation, term.id, firstWeek, lastWeek]),
   );
-  function move(delta: number) {
-    const date = new Date(week + "T00:00:00Z");
-    date.setUTCDate(date.getUTCDate() + delta);
-    setWeek(date.toISOString().slice(0, 10));
+
+  const sessions =
+    result?.data
+      ?.flatMap((week) => week.sessions)
+      .filter((session) => session.date >= start && session.date <= end) ?? [];
+  const unscheduled = result?.data?.[0]?.unscheduledClasses ?? [];
+
+  function downloadCalendar() {
+    const filePeriod = view === "month" ? start.slice(0, 7) : start;
+    const fileView = { month: "thang", week: "tuan", day: "ngay" }[view];
+    exportCsv(`lich-${fileView}-${filePeriod}.csv`, [
+      ["Ngày", "Tiết", "Mã lớp", "Học phần", "Giảng viên", "Phòng"],
+      ...sessions.map((session) => [
+        session.date,
+        `${session.lessonOrderStart}–${session.lessonOrderEnd}`,
+        session.moduleClassCode,
+        session.subjectName ?? "",
+        session.lecturerName ?? "",
+        session.roomCode,
+      ]),
+    ]);
   }
-  const data = result?.data;
-  const headers = ["Ngày", "Tiết", "Mã lớp", "Học phần", "Giảng viên", "Phòng"];
-  const rows =
-    data?.sessions.map((r) => ({
-      id: r.scheduleId,
-      cells: [
-        r.date,
-        `${r.lessonOrderStart}–${r.lessonOrderEnd}`,
-        r.moduleClassCode,
-        r.subjectName ?? "",
-        r.lecturerName ?? "",
-        r.roomCode,
-      ],
-    })) ?? [];
+
   return (
     <>
-      <div className="weekly-controls">
-        <div className="weekly-navigation">
+      <ScheduleCalendar
+        calendar={calendar}
+        events={sessions.map((session) => ({
+          key: session.scheduleId,
+          date: session.date,
+          subjectKey: session.subjectId,
+          subject:
+            session.subjectName ||
+            session.subjectCode ||
+            session.moduleClassCode,
+          classCode: session.moduleClassCode,
+          start: session.lessonOrderStart,
+          end: session.lessonOrderEnd,
+          startTime: session.startTime,
+          endTime: session.endTime,
+          room: session.roomCode,
+          lecturer: session.lecturerName,
+        }))}
+        status={result?.data ? undefined : <DataStatus error={result?.error} />}
+        action={
           <button
             className="btn"
-            disabled={week <= first}
-            onClick={() => move(-7)}
+            type="button"
+            disabled={!sessions.length}
+            onClick={downloadCalendar}
           >
-            <ChevronLeft size={16} /> Tuần trước
+            <Download size={16} /> Xuất CSV
           </button>
-          <span className="weekly-range" aria-live="polite">
-            {data
-              ? `${displayDate(data.weekStartDate)} – ${displayDate(data.weekEndDate)}`
-              : displayDate(week)}
-          </span>
-          <button
-            className="btn"
-            disabled={week >= last}
-            onClick={() => move(7)}
-          >
-            Tuần sau <ChevronRight size={16} />
-          </button>
-        </div>
-        <button
-          className="btn weekly-export"
-          disabled={!rows.length}
-          onClick={() =>
-            exportCsv(`lich-tuan-${week}.csv`, [
-              headers,
-              ...rows.map((r) => r.cells),
-            ])
-          }
-        >
-          <Download size={16} /> Xuất CSV
-        </button>
-      </div>
-      {data ? (
-        <>
-          <DayAgenda key={week} data={data} />
-          {!rows.length && (
-            <div className="weekly-empty" role="status">
-              <CalendarDays size={26} aria-hidden="true" />
-              <strong>Tuần này chưa có buổi học</strong>
-              {first !== last && (
-                <span>Chọn tuần khác để xem lịch trong kỳ.</span>
-              )}
-            </div>
-          )}
-          {!!data.unscheduledClasses.length && (
-            <p>
-              Chưa xếp lịch:{" "}
-              {data.unscheduledClasses.map((r) => r.moduleClassCode).join(", ")}
-            </p>
-          )}
-        </>
-      ) : (
-        <DataStatus error={result?.error} />
+        }
+      />
+      {!!unscheduled.length && (
+        <p>
+          Chưa xếp lịch:{" "}
+          {unscheduled.map((item) => item.moduleClassCode).join(", ")}
+        </p>
       )}
     </>
-  );
-}
-
-function DayAgenda({ data }: { data: WeeklyTimetableResponse }) {
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(data.weekStartDate + "T00:00:00Z");
-    date.setUTCDate(date.getUTCDate() + index);
-    return date.toISOString().slice(0, 10);
-  });
-  const [day, setDay] = useState(
-    () => days.find((d) => data.sessions.some((s) => s.date === d)) ?? days[0],
-  );
-  const sessions = data.sessions
-    .filter((s) => s.date === day)
-    .sort(
-      (a, b) =>
-        a.lessonOrderStart - b.lessonOrderStart ||
-        a.lessonOrderEnd - b.lessonOrderEnd ||
-        a.moduleClassCode.localeCompare(b.moduleClassCode),
-    );
-  const groups = new Map<string, typeof sessions>();
-  for (const session of sessions) {
-    const period = `${session.lessonOrderStart}–${session.lessonOrderEnd}`;
-    const group = groups.get(period);
-    if (group) group.push(session);
-    else groups.set(period, [session]);
-  }
-  return (
-    <section aria-label="Lịch học theo ngày">
-      <div className="agenda-days" role="group" aria-label="Chọn ngày">
-        {days.map((d, i) => (
-          <button
-            key={d}
-            type="button"
-            aria-pressed={day === d}
-            onClick={() => setDay(d)}
-          >
-            <strong>{i === 6 ? "Chủ nhật" : "Thứ " + (i + 2)}</strong>
-            <span>{displayDate(d).slice(0, 5)}</span>
-          </button>
-        ))}
-      </div>
-      {!sessions.length && (
-        <p className="weekly-empty">Ngày này chưa có buổi học.</p>
-      )}
-      {Array.from(groups, ([period, classes]) => (
-        <section key={period} className="agenda-period">
-          <h3>
-            Tiết {period}
-            <small>{classes.length} lớp</small>
-          </h3>
-          <div className="agenda-classes">
-            {classes.map((s) => (
-              <article key={s.scheduleId}>
-                <strong>
-                  {s.subjectName || s.subjectCode || s.moduleClassCode}
-                </strong>
-                <small>{s.moduleClassCode}</small>
-                <div>
-                  <span>{s.lecturerName || "Chưa phân công"}</span>
-                  <b>Phòng {s.roomCode}</b>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
-    </section>
   );
 }

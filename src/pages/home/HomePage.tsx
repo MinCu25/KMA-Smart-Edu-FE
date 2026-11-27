@@ -48,7 +48,7 @@ const PortalShell = memo(function PortalShell({
 }) {
   return (
     <div
-      className="kma-home"
+      className="eduhub-home"
       ref={shellRef}
       dangerouslySetInnerHTML={{ __html: markup }}
     />
@@ -57,12 +57,11 @@ const PortalShell = memo(function PortalShell({
 
 function HomeLogin({ onNavigate }: PageProps) {
   const { login } = useAuth();
-  const { notify } = useUI();
+  const { notify, notifyError } = useUI();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
   const [errors, setErrors] = useState({ username: "", password: "" });
   const [help, setHelp] = useState(false);
   const submitting = useRef(false);
@@ -77,7 +76,7 @@ function HomeLogin({ onNavigate }: PageProps) {
         </span>
         <div>
           <h2 id="access-heading">Đăng nhập hệ thống</h2>
-          <p>Dùng tài khoản do Học viện cấp.</p>
+          <p>Dùng tài khoản do nhà trường cấp.</p>
         </div>
       </div>
       <form
@@ -93,8 +92,8 @@ function HomeLogin({ onNavigate }: PageProps) {
             password: password ? "" : "Vui lòng nhập mật khẩu.",
           };
           setErrors(nextErrors);
-          setError("");
           if (nextErrors.username || nextErrors.password) {
+            notifyError(nextErrors.username || nextErrors.password);
             (nextErrors.username ? usernameRef : passwordRef).current?.focus();
             return;
           }
@@ -108,9 +107,9 @@ function HomeLogin({ onNavigate }: PageProps) {
               setPassword("");
               if (result.page.endsWith("-password")) onNavigate(result.page);
               notify("Đăng nhập thành công.");
-            } else setError(result.message);
+            } else notifyError(result.message);
           } catch (cause) {
-            setError(
+            notifyError(
               cause instanceof Error ? cause.message : "Đăng nhập thất bại.",
             );
           } finally {
@@ -137,7 +136,6 @@ function HomeLogin({ onNavigate }: PageProps) {
             onChange={(event) => {
               setUsername(event.target.value);
               setErrors((current) => ({ ...current, username: "" }));
-              setError("");
             }}
           />
           {errors.username && (
@@ -177,7 +175,6 @@ function HomeLogin({ onNavigate }: PageProps) {
               onChange={(event) => {
                 setPassword(event.target.value);
                 setErrors((current) => ({ ...current, password: "" }));
-                setError("");
               }}
             />
             <button
@@ -208,16 +205,7 @@ function HomeLogin({ onNavigate }: PageProps) {
           Liên hệ quản trị viên và cung cấp mã tài khoản cùng email đã đăng ký
           để được gửi mật khẩu tạm qua email.
         </p>
-        {error && (
-          <p className="home-login-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          className="primary login-submit"
-          disabled={pending}
-        >
+        <button type="submit" className="primary login-submit" disabled={pending}>
           {pending ? "Đang đăng nhập…" : "Đăng nhập"}
           <ArrowRight size={18} aria-hidden="true" />
         </button>
@@ -289,11 +277,7 @@ function HomeAccount({
       </div>
       <div className="home-access-body">
         <p className="home-account-description">{description}</p>
-        <button
-          type="button"
-          className="primary login-submit"
-          onClick={enter}
-        >
+        <button type="button" className="primary login-submit" onClick={enter}>
           {label}
           <ArrowRight size={18} aria-hidden="true" />
         </button>
@@ -333,15 +317,9 @@ export default function HomePage({ onNavigate }: PageProps) {
   useEffect(() => {
     const root = shell.current;
     if (!root) return;
-    const previousTitle = document.title;
-    document.title = "Cổng thông tin đào tạo | Học viện Kỹ thuật Mật mã";
     setLoginRoot(root.querySelector<HTMLElement>("#portal-login-root"));
     setAccountRoot(root.querySelector<HTMLElement>("#portal-account-root"));
-    const cleanup = initializeHome(root, assetBase);
-    return () => {
-      cleanup();
-      document.title = previousTitle;
-    };
+    return initializeHome(root, assetBase);
   }, []);
   return (
     <>

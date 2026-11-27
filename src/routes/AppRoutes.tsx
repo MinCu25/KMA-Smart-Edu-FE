@@ -15,7 +15,7 @@ import type { Page, PageProps, Role } from "../types/navigation";
 import AcademicPage from "../pages/student/AcademicPage";
 import CourseRegistrationPage from "../pages/student/CourseRegistrationPage";
 import SchedulePage from "../pages/student/SchedulePage";
-import ChatPage from "../pages/student/ChatPage";
+import AdvisorPage from "../pages/student/AdvisorPage";
 import ProfilePage from "../pages/shared/ProfilePage";
 import StudentsPage from "../pages/academic-admin/StudentsPage";
 
@@ -103,7 +103,7 @@ export function AppRoutes({ page, onNavigate }: PageProps & { page: Page }) {
     case "chat":
     case "chat-graduation":
     case "chat-history":
-      return <ChatPage page={page} onNavigate={onNavigate} />;
+      return <AdvisorPage onNavigate={onNavigate} />;
     case "profile":
       return <ProfilePage />;
     case "admin":

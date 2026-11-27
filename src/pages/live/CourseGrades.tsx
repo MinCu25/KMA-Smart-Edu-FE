@@ -1,3 +1,4 @@
+import { announce } from "../../utils/notifications";
 import { useCallback, useState } from "react";
 import {
   API_URLS,
@@ -27,7 +28,6 @@ export function CourseGrades() {
   const [classId, setClassId] = useState("");
   const [page, setPage] = useState(0);
   const [revision, reload] = useState(0);
-  const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -64,13 +64,13 @@ export function CourseGrades() {
   function selectClass(nextId: string) {
     setClassId(nextId);
     setPage(0);
-    setError("");
+
     setMessage("");
   }
 
   async function run(action: () => Promise<unknown>, success?: string) {
     setBusy(true);
-    setError("");
+
     setMessage("");
     try {
       await action();
@@ -79,8 +79,9 @@ export function CourseGrades() {
         reload((value) => value + 1);
       }
     } catch (failure) {
-      setError(
+      announce(
         failure instanceof Error ? failure.message : "Thao tác chưa hoàn tất.",
+        "error",
       );
     } finally {
       setBusy(false);
@@ -132,11 +133,6 @@ export function CourseGrades() {
         <p className="course-grade-state">Kỳ này chưa có lớp học phần.</p>
       )}
 
-      {error && (
-        <p className="course-grade-error" role="alert">
-          {error}
-        </p>
-      )}
       {message && (
         <p className="course-grade-message" role="status">
           {message}

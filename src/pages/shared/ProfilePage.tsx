@@ -69,6 +69,7 @@ export default function ProfilePage() {
 export function ProfileForm({
   currentStudent,
   target,
+  semesterTarget,
   live = false,
   duplicate,
   saveContact,
@@ -79,32 +80,35 @@ export function ProfileForm({
     "fullName" | "studentCode" | "email" | "phone" | "className" | "majorName"
   >;
   target: string;
+  semesterTarget?: string;
   live?: boolean;
   duplicate?: (email: string) => boolean;
   saveContact: (email: string, phone: string) => void | Promise<void>;
-  saveTarget: (value: string) => void | Promise<void>;
+  saveTarget: (value: string, semesterValue?: string) => void | Promise<void>;
 }) {
   const { notify } = useUI();
   const [pending, setPending] = useState(false);
-  const contactForm = useFormErrors((f) => ({
-    email: live
-      ? []
-      : [
-          validateEmail(String(f.get("email") ?? "")),
-          duplicate?.(
-            String(f.get("email") ?? "")
-              .trim()
-              .toLowerCase(),
-          )
-            ? "Email đã được sử dụng."
-            : "",
-        ].filter(Boolean),
-    phone:
-      live && !f.get("phone")
-        ? []
-        : [validatePhone(String(f.get("phone") ?? ""))].filter(Boolean),
-  }));
+  const contactForm = useFormErrors((f) => {
+    const email = String(f.get("email") ?? "").trim().toLowerCase();
+    const phone = String(f.get("phone") ?? "");
+    return {
+      email:
+        live && (!email || email === currentStudent.email)
+          ? []
+          : [
+              validateEmail(email),
+              duplicate?.(email) ? "Email đã được sử dụng." : "",
+            ].filter(Boolean),
+      phone:
+        live && (!phone.trim() || phone === currentStudent.phone)
+          ? []
+          : [validatePhone(phone)].filter(Boolean),
+    };
+  });
   const targetForm = useFormErrors((f) => ({
+    semesterTargetGpa: f.get("semesterTargetGpa")
+      ? [validateTarget(String(f.get("semesterTargetGpa")))].filter(Boolean)
+      : [],
     targetGpa:
       live && !f.get("targetGpa")
         ? []
@@ -153,7 +157,7 @@ export function ProfileForm({
               setPending(true);
               try {
                 await saveContact(
-                  String(f.get("email") ?? currentStudent.email ?? "")
+                  String(f.get("email") ?? "")
                     .trim()
                     .toLowerCase(),
                   normalizePhone(String(f.get("phone") ?? "")),
@@ -167,24 +171,19 @@ export function ProfileForm({
             }}
           >
             <div className="student-profile-fields">
-              {live ? (
-                <dl className="student-profile-email">
-                  <dt>Email</dt>
-                  <dd>{currentStudent.email || "—"}</dd>
-                </dl>
-              ) : (
-                <label>
-                  Email
-                  <input
-                    {...contactForm.props("email")}
-                    name="email"
-                    type="email"
-                    defaultValue={currentStudent.email ?? ""}
-                    required
-                  />
-                  {fieldError(contactForm, "email")}
-                </label>
-              )}
+              <label>
+                Email
+                <input
+                  key={currentStudent.email}
+                  {...contactForm.props("email")}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  defaultValue={currentStudent.email ?? ""}
+                  required={!live}
+                />
+                {fieldError(contactForm, "email")}
+              </label>
               <label>
                 Số điện thoại
                 <input
@@ -205,7 +204,7 @@ export function ProfileForm({
                 </p>
               )}
               <button disabled={pending} className="btn primary">
-                {live ? "Lưu số điện thoại" : "Lưu liên hệ"}
+                Lưu liên hệ
               </button>
             </div>
           </form>
@@ -217,12 +216,12 @@ export function ProfileForm({
             onSubmit={async (e) => {
               e.preventDefault();
               if (pending || !targetForm.check(e.currentTarget)) return;
-              const value = String(
-                new FormData(e.currentTarget).get("targetGpa") ?? "",
-              );
+              const data = new FormData(e.currentTarget);
+              const value = String(data.get("targetGpa") ?? "");
+              const semesterValue = data.get("semesterTargetGpa");
               setPending(true);
               try {
-                await saveTarget(value);
+                await saveTarget(value, typeof semesterValue === "string" ? semesterValue : undefined);
                 notify("Đã cập nhật GPA mục tiêu.");
               } catch (e) {
                 targetForm.applyError(e);
@@ -232,7 +231,7 @@ export function ProfileForm({
             }}
           >
             <label>
-              Điểm mục tiêu (thang 4)
+              {live ? "GPA mục tiêu tốt nghiệp (thang 4)" : "Điểm mục tiêu (thang 4)"}
               <input
                 {...targetForm.props("targetGpa")}
                 name="targetGpa"
@@ -245,6 +244,21 @@ export function ProfileForm({
               />
               {fieldError(targetForm, "targetGpa")}
             </label>
+            {semesterTarget !== undefined && (
+              <label>
+                GPA mục tiêu học kỳ (thang 4)
+                <input
+                  {...targetForm.props("semesterTargetGpa")}
+                  name="semesterTargetGpa"
+                  type="number"
+                  min="0"
+                  max="4"
+                  step="0.01"
+                  defaultValue={semesterTarget}
+                />
+                {fieldError(targetForm, "semesterTargetGpa")}
+              </label>
+            )}
             {targetForm.formError && (
               <p className="field-error" role="alert">
                 {targetForm.formError}

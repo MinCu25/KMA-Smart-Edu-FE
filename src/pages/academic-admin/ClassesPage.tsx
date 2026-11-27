@@ -37,7 +37,7 @@ const labels: Record<string, string> = {
 function Opening({ termId, close }: { termId: number; close: () => void }) {
   const a = useAcademic(),
     { log } = useManagement(),
-    { notify } = useUI();
+    { notify, notifyError } = useUI();
   const [subject, setSubject] = useState(""),
     [count, setCount] = useState(1),
     [draft, setDraft] = useState<
@@ -101,7 +101,8 @@ function Opening({ termId, close }: { termId: number; close: () => void }) {
           errors.list =
             "Đã có học phần mở trong kỳ. Vui lòng xác nhận mở thêm lớp song song.";
         setError(errors);
-        if (Object.keys(errors).length) return;
+        const firstError = Object.values(errors)[0];
+        if (firstError) return notifyError(firstError);
         setBusy(true);
         let nextId = Math.max(0, ...a.data.classes.map((c) => c.id));
         const created: ModuleClassResponse[] = [],
@@ -309,13 +310,15 @@ function Opening({ termId, close }: { termId: number; close: () => void }) {
         className="btn"
         onClick={() => {
           if (!subject || !Number.isInteger(count) || count < 1 || count > 50) {
-            setError({
+            const errors = {
               subject: !subject ? "Vui lòng chọn học phần." : "",
               count:
                 !Number.isInteger(count) || count < 1 || count > 50
                   ? "Số lớp phải là số nguyên từ 1 đến 50."
                   : "",
-            });
+            };
+            setError(errors);
+            notifyError(errors.subject || errors.count);
             return;
           }
           setDraft((old) => [

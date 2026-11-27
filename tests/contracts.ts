@@ -147,7 +147,7 @@ import {
   normalizePhone,
   validateTarget,
 } from "../src/utils/profileValidation";
-for (const email of ["ten@example.com", "a.b+tag@sv.kma.edu.vn"])
+for (const email of ["ten@example.com", "a.b+tag@sv.eduhub.example"])
   assert.equal(validateEmail(email), "");
 for (const email of [
   "",
@@ -409,11 +409,44 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppProviders } from "../src/app/AppProviders";
 import { AppRoutes } from "../src/routes/AppRoutes";
 import { academicAdminNavigation } from "../src/config/navigation";
+import AdminLayout from "../src/layouts/AdminLayout";
+import StudentLayout from "../src/layouts/StudentLayout";
+import LoginPage from "../src/pages/auth/LoginPage";
 import {
   baseValidation,
   personFields,
 } from "../src/components/academic-admin/AcademicUI";
 assert.ok(!academicAdminNavigation.some((x) => x.id === "academic-dashboard"));
+const navigate = () => {};
+for (const screen of [
+  React.createElement(AdminLayout, {
+    page: "course-grades",
+    role: "academic-admin",
+    onNavigate: navigate,
+    onLogout: navigate,
+    children: null,
+  }),
+  React.createElement(AdminLayout, {
+    page: "accounts",
+    role: "system-admin",
+    onNavigate: navigate,
+    onLogout: navigate,
+    children: null,
+  }),
+  React.createElement(StudentLayout, {
+    page: "academic",
+    onNavigate: navigate,
+    onLogout: navigate,
+    children: null,
+  }),
+  React.createElement(LoginPage, { onNavigate: navigate }),
+]) {
+  const html = renderToStaticMarkup(React.createElement(AppProviders, null, screen));
+  assert.match(html, /src="\/home\/assets\/eduhub-logo\.png"/);
+  assert.match(html, /EduHub/);
+  assert.doesNotMatch(html, /KMA|Học viện Kỹ thuật Mật mã|Academy of Cryptography Techniques/i);
+}
+
 for (const page of [
   "admin",
   "admissions",
@@ -441,7 +474,11 @@ for (const page of [
       React.createElement(AppRoutes, { page, onNavigate: () => {} }),
     ),
   );
-  assert.ok(html.includes("<h1>"), `Page ${page} renders heading`);
+  if (page.startsWith("chat")) {
+    assert.match(html, /<iframe[^>]+src="\/eduhub-ai-advisor-v7\.6\.html"/);
+  } else {
+    assert.ok(html.includes("<h1>"), `Page ${page} renders heading`);
+  }
   if (page === "teachers") {
     assert.ok(!html.includes("<th>Thao tác</th>"));
     assert.ok(!html.includes("<th>Chi tiết</th>"));
@@ -770,7 +807,7 @@ assert.equal(refreshed.find((u) => u.username === "GV001")?.firstLogin, false);
 assert.ok(lecturerEmailError("", "NEW", lecturerResponses, linkedTeachers));
 assert.ok(
   lecturerEmailError(
-    " HUY.LQ@KMA.EDU.VN ",
+    " HUY.LQ@EDUHUB.EXAMPLE ",
     "NEW",
     lecturerResponses,
     linkedTeachers,
@@ -778,7 +815,7 @@ assert.ok(
 );
 assert.equal(
   lecturerEmailError(
-    "huy.lq@kma.edu.vn",
+    "huy.lq@eduhub.example",
     "GV001",
     lecturerResponses,
     linkedTeachers,
@@ -1046,3 +1083,60 @@ assert.equal(roomFitsClass(oldRoom, oldRoom.capacity+1), false);
 assert.equal(roomFitsClass(oldRoom, 10, "LAB"), false);
 assert.equal(roomFitsClass({...oldRoom, deleted:true}, 10), false);
 assert.equal(roomFitsClass({...oldRoom, status:"INACTIVE"}, 10), false);
+
+import { advisorRequest, advisorStream, readAdvisorFrames } from "../src/services/api/advisorClient";
+
+const streamedRequestId = "a10a0741-04c5-467b-9bbc-d6c54f59b963";
+const streamedSessionId = "9223372036854775807";
+const streamedQuestion = "Tính điểm thi tối thiểu.";
+const streamedEnvelope = {
+  requestId: streamedRequestId,
+  sequence: 1,
+  sessionId: streamedSessionId,
+  data: { delta: "Điểm thi" },
+};
+const streamBytes = new TextEncoder().encode(
+  `event:text.delta\r\nid:1\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
+);
+async function withAdvisorToken<T>(call: (token: string) => Promise<T>) {
+  return call("student-token");
+}
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "http://test.invalid/api/v1/ai/chat/stream");
+  assert.equal(init?.method, "POST");
+  assert.equal(new Headers(init.headers).get("Authorization"), "Bearer student-token");
+  assert.deepEqual(JSON.parse(String(init.body)), {
+    clientRequestId: streamedRequestId, sessionId: streamedSessionId, message: streamedQuestion,
+  });
+  return new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of streamBytes) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  }), { headers: { "Content-Type": "text/event-stream" } });
+};
+const advisorSignal = new AbortController().signal;
+const advisorBody = await advisorStream(
+  { message: streamedQuestion, sessionId: streamedSessionId, clientRequestId: streamedRequestId },
+  withAdvisorToken, advisorSignal,
+);
+const advisorFrames = [];
+for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
+assert.deepEqual(advisorFrames, [{ event: "text.delta", data: streamedEnvelope }]);
+const whatIfArgs = { snapshotRef: "a".repeat(64), assumptions: [{ enrollmentId: 42, grade4: 0 }] };
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "http://test.invalid/api/v1/ai/what-if/preview");
+  assert.equal(init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(init.body)), whatIfArgs);
+  return new Response(JSON.stringify({ success: true, data: { semesterGpa: 0 } }));
+};
+assert.deepEqual(await advisorRequest(
+  { operation: "preview", args: whatIfArgs }, withAdvisorToken, advisorSignal,
+), { semesterGpa: 0 });
+await assert.rejects(advisorRequest(
+  { operation: "session", args: { sessionId: "../admin" } }, withAdvisorToken, advisorSignal,
+));
+await assert.rejects(advisorRequest(
+  { operation: "deleteSession", args: { sessionId: streamedSessionId } }, withAdvisorToken, advisorSignal,
+), /Thao tác trợ lý chưa được hỗ trợ/);
+console.log("PASS: authenticated Advisor SSE, byte framing, string session IDs and What-If preview request");

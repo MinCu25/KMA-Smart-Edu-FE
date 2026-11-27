@@ -1,3 +1,4 @@
+import { announce } from "../../utils/notifications";
 import { useCallback, useState } from "react";
 import type {
   SystemConfigResponse,
@@ -66,7 +67,6 @@ function ConfigForm({
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const groups = new Map<string, SystemConfigResponse[]>();
   for (const row of rows) {
     const group = groups.get(row.group) ?? [];
@@ -91,7 +91,7 @@ function ConfigForm({
   async function save() {
     if (!configurations.length || busy) return;
     setBusy(true);
-    setError("");
+
     try {
       const body: UpdateSystemConfigsRequest = { configurations };
       await request<SystemConfigResponse[]>(
@@ -101,7 +101,7 @@ function ConfigForm({
       );
       onSaved();
     } catch (e) {
-      setError((e as Error).message);
+      announce((e as Error).message, "error");
     } finally {
       setBusy(false);
     }
@@ -195,11 +195,6 @@ function ConfigForm({
           </div>
         )}
         <div className="system-config-actions">
-          {error && (
-            <p className="system-config-error" role="alert">
-              {error}
-            </p>
-          )}
           <span aria-live="polite">
             {configurations.length
               ? `${configurations.length} thay đổi chưa lưu`

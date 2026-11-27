@@ -150,11 +150,18 @@
 }
 
 .personal-academic-view-switch,
+.personal-academic-result-actions,
 .personal-academic-semester-filter {
   flex-direction: row;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.personal-academic-result-actions {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  min-width: 0;
 }
 
 .personal-academic-view-switch {
@@ -322,6 +329,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .personal-academic-semester-filter {
+    width: 100%;
+  }
+  .personal-academic-result-actions {
     width: 100%;
   }
   .personal-academic-semester-filter select {

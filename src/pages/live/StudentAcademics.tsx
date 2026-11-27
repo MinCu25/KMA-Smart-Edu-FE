@@ -1,7 +1,13 @@
+import { announce } from "../../utils/notifications";
 import { RegistrationSummary } from "./SemesterSummaries";
+import { TranscriptStatistics } from "./TranscriptStatistics";
 import { useCallback, useState } from "react";
 import { useTabIndicator } from "../../hooks/useTabIndicator";
 import { Card } from "../../components/common";
+import {
+  score10Band,
+  TranscriptScore,
+} from "../../components/common/TranscriptScore";
 import type {
   ModuleClassResponse,
   StudentAcademicOverviewResponse,
@@ -145,20 +151,28 @@ export function StudentAcademics() {
             <span className="portal-tab-indicator" aria-hidden="true" />
           </div>
           {view === "results" && (
-            <label className="personal-academic-semester-filter">
-              Kỳ học{" "}
-              <select
-                value={semester}
-                onChange={(e) => setSemester(e.target.value)}
-              >
-                <option value="">Tất cả kỳ học</option>
-                {overview?.data?.semesters.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.semesterName}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="personal-academic-result-actions">
+              <TranscriptStatistics
+                transcript={transcript?.data}
+                studentName={summary?.student.fullName}
+                semesterId={semester}
+                cumulativeGpa={summary?.cumulativeGpa}
+              />
+              <label className="personal-academic-semester-filter">
+                Kỳ học{" "}
+                <select
+                  value={semester}
+                  onChange={(e) => setSemester(e.target.value)}
+                >
+                  <option value="">Tất cả kỳ học</option>
+                  {summary?.semesters.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.semesterName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           )}
         </div>
         {view === "results" &&
@@ -196,21 +210,46 @@ export function StudentAcademics() {
                       "Thang 4",
                       "Điểm chữ",
                     ]}
-                    rows={term.courses.map(({ enrollment: r }) => ({
-                      id: r.enrollmentId,
-                      cells: [
-                        r.subjectCode,
-                        r.subjectName,
-                        r.credits,
-                        r.componentScore1,
-                        r.componentScore2,
-                        r.processScore,
-                        r.finalExamScore,
-                        r.courseScore10,
-                        r.courseScore4,
-                        r.courseScoreLetter,
-                      ],
-                    }))}
+                    rows={term.courses.map(({ enrollment: r }) => {
+                      const courseBand =
+                        r.courseScoreLetter ?? score10Band(r.courseScore10);
+                      return {
+                        id: r.enrollmentId,
+                        cells: [
+                          r.subjectCode,
+                          r.subjectName,
+                          r.credits,
+                          <TranscriptScore
+                            value={r.componentScore1}
+                            band={score10Band(r.componentScore1)}
+                          />,
+                          <TranscriptScore
+                            value={r.componentScore2}
+                            band={score10Band(r.componentScore2)}
+                          />,
+                          <TranscriptScore
+                            value={r.processScore}
+                            band={score10Band(r.processScore)}
+                          />,
+                          <TranscriptScore
+                            value={r.finalExamScore}
+                            band={score10Band(r.finalExamScore)}
+                          />,
+                          <TranscriptScore
+                            value={r.courseScore10}
+                            band={courseBand}
+                          />,
+                          <TranscriptScore
+                            value={r.courseScore4}
+                            band={courseBand}
+                          />,
+                          <TranscriptScore
+                            value={r.courseScoreLetter}
+                            band={courseBand}
+                          />,
+                        ],
+                      };
+                    })}
                   />
                 </section>
               ))}
@@ -298,7 +337,6 @@ export function StudentRegistration() {
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
   const overview = useLiveData(
     useCallback(
       () => request<StudentAcademicOverviewResponse>("academicOverview"),
@@ -363,7 +401,7 @@ export function StudentRegistration() {
   const data = result?.data;
   async function change(id: number, drop: boolean) {
     setBusy(true);
-    setError("");
+
     setMessage("");
     try {
       const response = await (drop
@@ -380,7 +418,7 @@ export function StudentRegistration() {
         ].join(" "),
       );
     } catch (e) {
-      setError((e as Error).message);
+      announce((e as Error).message, "error");
     } finally {
       reload((n) => n + 1);
       setBusy(false);
@@ -403,7 +441,7 @@ export function StudentRegistration() {
                 value={semester}
                 onChange={(value) => {
                   setSelection(value);
-                  setError("");
+
                   setMessage("");
                 }}
               />
@@ -430,7 +468,6 @@ export function StudentRegistration() {
             </dl>
           )}
         </div>
-        {error && <p role="alert">{error}</p>}
         {message && (
           <p className="registration-feedback" role="status">
             {message}

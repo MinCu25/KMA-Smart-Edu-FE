@@ -1,7 +1,8 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { useLiveData } from "./LiveData";
 import type { CohortResponse, MajorResponse, CreateCohortRequest } from "../../services/api/backendContract";
 import { AdmissionDelivery } from "./AdmissionDelivery";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Download,
   RefreshCw,
@@ -40,6 +41,61 @@ const states: Record<string, string> = {
   SENT: "Đã gửi",
   PROCESSING: "Đang gửi",
 };
+
+function AdmissionCapacityGuide({
+  capacity,
+}: {
+  capacity?: Record<keyof Capacity, string | number>;
+}) {
+  return (
+    <section
+      className="admission-capacity-guide"
+      aria-labelledby="admission-capacity-heading"
+    >
+      <h3 id="admission-capacity-heading">Sĩ số phân lớp</h3>
+      <dl>
+        <div>
+          <dt>Sĩ số tối thiểu</dt>
+          <dd>
+            {capacity && (
+              <strong>
+                {capacity.minimum} <span>sinh viên/lớp</span>
+              </strong>
+            )}
+            Ngưỡng để tổ chức lớp theo phương án thông thường. Lớp dưới
+            ngưỡng này cần được chấp nhận và ghi rõ lý do.
+          </dd>
+        </div>
+        <div>
+          <dt>Sĩ số tối đa</dt>
+          <dd>
+            {capacity && (
+              <strong>
+                {capacity.maximum} <span>sinh viên/lớp</span>
+              </strong>
+            )}
+            Giới hạn sĩ số mỗi lớp theo phương án thông thường. Hệ thống ưu
+            tiên chia lớp trong khoảng tối thiểu đến tối đa.
+          </dd>
+        </div>
+        <div>
+          <dt>Suất dự bị</dt>
+          <dd>
+            {capacity && (
+              <strong>
+                {capacity.reserve} <span>suất/lớp</span>
+              </strong>
+            )}
+            Số chỗ có thể bổ sung vào mỗi lớp khi vượt sĩ số tối đa. Việc sử
+            dụng cần được xác nhận. Tổng sĩ số mỗi lớp không được vượt sĩ số
+            tối đa cộng số suất dự bị.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export function Admission() {
   const request = useLiveRequest();
   const download = useLiveSpreadsheet();
@@ -52,6 +108,8 @@ export function Admission() {
   const [majorId, setMajor] = useState("");
   const [cohortId, setCohort] = useState("");
   const [showCohortForm, setShowCohortForm] = useState(false);
+  const cohortForm = useRef<HTMLElement>(null);
+  const cohortFormToggle = useRef<HTMLButtonElement>(null);
   const [createdCohort, setCreatedCohort] = useState<CohortResponse>();
   const [catalogRevision, refreshCatalog] = useState(0);
   const majors = useLiveData(useCallback(() => request<MajorResponse[]>("majorOptions"), [request]));
@@ -73,8 +131,39 @@ export function Admission() {
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useErrorToast(error);
+  useErrorToast(notificationError);
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
+  useEffect(() => {
+    if (!showCohortForm || busy) return;
+
+    function dismissOutside(event: Event) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (
+        cohortForm.current?.contains(target) ||
+        cohortFormToggle.current?.contains(target)
+      ) return;
+      setShowCohortForm(false);
+    }
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setShowCohortForm(false);
+      cohortFormToggle.current?.focus();
+    }
+
+    document.addEventListener("click", dismissOutside, true);
+    document.addEventListener("change", dismissOutside, true);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("click", dismissOutside, true);
+      document.removeEventListener("change", dismissOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [showCohortForm, busy]);
+
   useEffect(() => {
     let active = true;
     request<Capacity>("admissionConfiguration")
@@ -94,6 +183,7 @@ export function Admission() {
     };
   }, [request]);
   function update(p: AdmissionPlan) {
+    setShowCohortForm(false);
     setShowUpload(false);
     setFile(undefined);
     setPlan(p);
@@ -373,6 +463,7 @@ export function Admission() {
                     <select
                       disabled={busy || !visibleCohorts.length}
                       value={cohortId}
+                      aria-describedby="admission-cohort-note"
                       onChange={(e) => {
                         setCohort(e.target.value);
                         setFile(undefined);
@@ -389,6 +480,7 @@ export function Admission() {
                     </select>
                   </label>
                   <button
+                    ref={cohortFormToggle}
                     type="button"
                     className="btn"
                     disabled={busy}
@@ -396,8 +488,11 @@ export function Admission() {
                     aria-controls={showCohortForm ? "admission-cohort-form" : undefined}
                     onClick={() => setShowCohortForm((visible) => !visible)}
                   >
-                    {showCohortForm ? "Đóng" : "Tạo khóa mới"}
+                    {showCohortForm ? "Đóng" : "Tạo niên khóa mới"}
                   </button>
+                  <p className="admission-cohort-note" id="admission-cohort-note">
+                    Mỗi năm tuyển sinh chỉ tạo một niên khóa, dùng chung cho các ngành.
+                  </p>
                 </div>
                 <label>
                   Ngành đào tạo
@@ -419,8 +514,12 @@ export function Admission() {
                 </label>
               </div>
               {showCohortForm && (
-                <section id="admission-cohort-form" className="admission-entry-panel admission-cohort-panel portal-result-enter">
-                  <h3>Tạo khóa tuyển sinh</h3>
+                <section
+                  ref={cohortForm}
+                  id="admission-cohort-form"
+                  className="admission-entry-panel admission-cohort-panel portal-result-enter"
+                >
+                  <h3>Tạo niên khóa mới</h3>
                   <form onSubmit={(event) => {
                     event.preventDefault();
                     const data = new FormData(event.currentTarget);
@@ -440,9 +539,22 @@ export function Admission() {
                     });
                   }}>
                     <div className="admission-cohort-form-fields">
-                      <label>Năm bắt đầu<input name="startYear" type="number" min="1" max="9998" step="1" required /></label>
+                      <label>
+                        Năm bắt đầu
+                        <input
+                          name="startYear"
+                          type="number"
+                          min="1"
+                          max="9998"
+                          step="1"
+                          defaultValue={new Date().getFullYear()}
+                          aria-describedby="admission-cohort-note"
+                          autoFocus
+                          required
+                        />
+                      </label>
                       <label>Năm kết thúc<input name="endYear" type="number" min="2" max="9999" step="1" required /></label>
-                      <button className="btn primary" disabled={busy}>Tạo khóa</button>
+                      <button className="btn primary" disabled={busy}>Tạo niên khóa</button>
                     </div>
                   </form>
                 </section>
@@ -453,6 +565,7 @@ export function Admission() {
                 if (found.plan) update(found.plan);
                 else setError("Chưa có phương án cho ngành và khóa này. Hãy nhập Excel.");
               })}>Tìm phương án theo ngành và khóa</button>
+              <AdmissionCapacityGuide capacity={capacity} />
               {hasScope ? <section
                 className="admission-entry-panel"
                 aria-label="Nhập danh sách Excel"
@@ -540,6 +653,7 @@ export function Admission() {
                 </div>
                 <span>Phiên bản {plan.revision}</span>
               </div>
+              <AdmissionCapacityGuide capacity={plan.capacity} />
               <AdmissionDelivery planId={plan.id} />
               {plan.warnings.map((w, i) => (
                 <p className="admission-warning" key={i}>

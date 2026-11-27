@@ -1,4 +1,4 @@
-/** Adapted from KMA_trang_chu_final.zip. DOM behavior is isolated to the public portal. */
+/** DOM behavior for the public portal. */
 export function initializeHome(root, assetBase) {
   const asset = (file) => assetBase + file;
   const controller = new AbortController();
@@ -48,9 +48,7 @@ export function initializeHome(root, assetBase) {
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/đ/g, "d");
   const sampleNote =
-    '<p class="sample-note">Nội dung minh họa để duyệt giao diện. Thông báo, kế hoạch và quy trình tại đây chưa phải nội dung chính thức của Học viện.</p>';
-  const noticeNote =
-    '<p class="sample-note">Tiêu đề và ngày đăng lấy từ cổng đào tạo hiện tại. Phần nội dung chi tiết trong hộp này chưa kết nối dữ liệu thật.</p>';
+    '<p class="sample-note">Nội dung minh họa. Vui lòng kiểm tra thông tin chính thức với đơn vị phụ trách đào tạo.</p>';
   const dialog = $("detail-dialog");
   function showDialog(category, title, html) {
     $("dialog-category").textContent = category;
@@ -138,7 +136,7 @@ export function initializeHome(root, assetBase) {
       category: "Học vụ",
       semester: "2",
       title:
-        "Thông báo v/v thực hiện xét học bổng khuyến khích học tập cho sinh viên đại học chính quy hệ dân sự học kỳ 2 năm học 2025–2026",
+        "Thông báo xét học bổng khuyến khích học tập học kỳ 2 năm học 2025–2026",
       important: true,
       fresh: true,
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
@@ -149,7 +147,7 @@ export function initializeHome(root, assetBase) {
       category: "Học vụ",
       semester: "1",
       title:
-        "Quy định về học bổng cho sinh viên đại học chính quy hệ đào tạo phục vụ lĩnh vực kinh tế – xã hội tại Học viện Kỹ thuật Mật mã",
+        "Quy định về học bổng cho sinh viên đại học chính quy",
       fresh: true,
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
     },
@@ -176,10 +174,10 @@ export function initializeHome(root, assetBase) {
       category: "Lịch thi",
       semester: "1",
       title:
-        "Kế hoạch tổ chức thi KTHP Học kỳ 1 năm học 2026–2027. Đợt 1 (Hệ KTXH)",
+        "Kế hoạch thi kết thúc học phần học kỳ 1 năm học 2026–2027, đợt 1",
       views: 1313,
       unit: "Phòng KT&ĐBCLĐT",
-      body: "Phòng KT&ĐBCLĐT thông báo về Kế hoạch tổ chức thi KTHP Học kỳ 1 năm học 2026–2027 các hệ đào tạo phục vụ kinh tế xã hội (đợt 1).",
+      body: "Sinh viên tra cứu lịch thi, phòng thi và hướng dẫn dự thi theo từng học phần.",
     },
     {
       id: 6,
@@ -187,10 +185,10 @@ export function initializeHome(root, assetBase) {
       category: "Lịch thi",
       semester: "2",
       title:
-        "Thông báo về kỳ thi kết thúc học phần Học kỳ 2 năm học 2025–2026 các hệ đào tạo phục vụ kinh tế xã hội (lần 2)",
+        "Thông báo thi kết thúc học phần học kỳ 2 năm học 2025–2026, đợt 2",
       views: 667,
       unit: "Phòng KT&ĐBCLĐT",
-      body: "Căn cứ vào Kế hoạch số 877/KH-HVM ngày 19/9/2026 của Học viện Kỹ thuật Mật mã về việc tổ chức thi kết thúc học phần Học kỳ 2 năm học 2025–2026 (lần 2), Học viện thông báo nộp lệ phí thi lần 2.",
+      body: "Sinh viên kiểm tra điều kiện dự thi, lịch thi và hướng dẫn nộp lệ phí nếu có.",
     },
     {
       id: 7,
@@ -208,7 +206,7 @@ export function initializeHome(root, assetBase) {
       title: "Thông báo về kỳ thi sát hạch Tiếng Anh đầu ra 2026 – Đợt 3",
       views: 676,
       unit: "Phòng KT&ĐBCLĐT",
-      body: "Căn cứ vào Kế hoạch số 641/KH-HVM ngày 10/7/2026 của Học viện về việc tổ chức thi sát hạch chuẩn đầu ra ngoại ngữ Đợt 3 năm 2026, Học viện thông báo hình thức đăng ký thi và nộp lệ phí.",
+      body: "Sinh viên kiểm tra điều kiện đăng ký, hình thức thi và hướng dẫn nộp lệ phí nếu có.",
     },
     {
       id: 9,
@@ -263,7 +261,7 @@ export function initializeHome(root, assetBase) {
       category: "Học vụ",
       semester: "1",
       title:
-        "Thông báo v/v hoãn mở lớp học phần thuộc các ngành An toàn thông tin, Công nghệ thông tin và Kỹ thuật điện tử viễn thông, Học kỳ 1 năm học 2026–2027",
+        "Thông báo hoãn mở một số lớp học phần học kỳ 1 năm học 2026–2027",
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
     },
     {
@@ -308,7 +306,7 @@ export function initializeHome(root, assetBase) {
       category: "Học vụ",
       semester: "2",
       title:
-        "Thông báo tổ chức các lớp học lại, học cải thiện điểm theo lớp riêng – học kỳ 2, năm học 2025–2026 cho sinh viên các lớp đại học chính quy (hệ đào tạo Phục vụ phát triển kinh tế xã hội)",
+        "Thông báo tổ chức lớp học lại và học cải thiện điểm học kỳ 2 năm học 2025–2026",
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
     },
     {
@@ -316,7 +314,7 @@ export function initializeHome(root, assetBase) {
       date: "10/02/2025",
       category: "Học vụ",
       semester: "",
-      title: "Danh mục học phần thay thế (cơ sở đào tạo Hồ Chí Minh)",
+      title: "Danh mục học phần thay thế cho các lớp đại học chính quy",
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
     },
     {
@@ -324,7 +322,7 @@ export function initializeHome(root, assetBase) {
       date: "24/01/2025",
       category: "Học vụ",
       semester: "",
-      title: "Danh mục học phần thay thế (cơ sở đào tạo Hà Nội)",
+      title: "Hướng dẫn đăng ký học phần thay thế",
       body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
     },
   ];
@@ -406,7 +404,7 @@ export function initializeHome(root, assetBase) {
     showDialog(
       "THÔNG BÁO ĐÀO TẠO · " + item.category.toUpperCase(),
       item.title,
-      `<p class="article-date">${escapeHTML(item.unit || "Phòng Đào tạo")} · Ngày đăng: ${item.date}${item.views ? ` · ${item.views} lượt xem` : ""}</p><p>${escapeHTML(item.body)}</p>${noticeNote}`,
+      `<p class="article-date">${escapeHTML(item.unit || "Phòng Đào tạo")} · Ngày đăng: ${item.date}${item.views ? ` · ${item.views} lượt xem` : ""}</p><p>${escapeHTML(item.body)}</p>${sampleNote}`,
     );
   });
   listen(document, "keydown", (event) => {
@@ -487,7 +485,7 @@ export function initializeHome(root, assetBase) {
       showDialog(
         "HỖ TRỢ TÀI KHOẢN",
         "Hướng dẫn lấy lại mật khẩu",
-        "<p>Chuẩn bị mã sinh viên hoặc mã cán bộ và email được cấp. Khi có hệ thống tài khoản chính thức, yêu cầu đặt lại mật khẩu sẽ được xác thực qua kênh do Học viện quy định.</p><p>Bản giao diện hiện chưa cung cấp chức năng đặt lại mật khẩu. Không có dữ liệu tài khoản nào được gửi hoặc lưu lại.</p>",
+        "<p>Liên hệ quản trị viên của nhà trường để được hỗ trợ. Chuẩn bị mã tài khoản và địa chỉ email đã đăng ký.</p>",
       );
     else
       showDialog(
@@ -501,13 +499,11 @@ export function initializeHome(root, assetBase) {
     .forEach((button) =>
       listen(button, "click", () => showHelp(button.dataset.help)),
     );
-  listen($("academy-detail"), "click", () =>
+  listen($("portal-detail"), "click", () =>
     showDialog(
-      "THÔNG TIN HỌC VIỆN",
-      "Học viện Kỹ thuật Mật mã",
-      '<p>Cổng thông tin đào tạo tập trung các thông báo học vụ, kế hoạch học tập và hướng dẫn thực hiện thủ tục cho người học.</p><img src="' +
-        asset("kma-campus.png") +
-        '" alt="Không gian giới thiệu Học viện Kỹ thuật Mật mã">',
+      "CỔNG THÔNG TIN ĐÀO TẠO",
+      "Giới thiệu EduHub",
+      "<p>EduHub tập trung thông báo học vụ, kế hoạch học tập và hướng dẫn thực hiện thủ tục. Đăng nhập để mở khu vực học vụ hoặc quản trị theo quyền được cấp.</p>",
     ),
   );
 
@@ -529,49 +525,25 @@ export function initializeHome(root, assetBase) {
   // Muốn đổi ảnh hoặc chú thích thì sửa mảng slides bên dưới.
   const slides = [
     {
-      src: asset("slides/khai-giang.webp"),
-      cat: "Hoạt động Học viện",
-      title: "Lễ khai giảng năm học 2026–2027",
-      alt: "Banner Lễ khai giảng năm học 2026–2027, ngày 15/10/2026, tại Hội trường Học viện Kỹ thuật Mật mã",
-      text: "Lễ khai giảng năm học 2026–2027 diễn ra ngày 15/10/2026 tại Hội trường Học viện Kỹ thuật Mật mã.",
+      src: asset("slides/eduhub-hoc-phan.webp"),
+      cat: "Học vụ",
+      title: "Đăng ký học phần",
+      alt: "Đăng ký học phần · Theo dõi kế hoạch mở lớp",
+      text: "Đăng nhập bằng tài khoản sinh viên, mở mục Đăng ký học phần và kiểm tra các lớp đang mở trong kỳ.",
     },
     {
-      src: asset("slides/chung-ket-vi-mach.webp"),
-      cat: "Cuộc thi",
-      title: "Chung kết Cuộc thi thiết kế vi mạch bảo mật và an toàn thông tin",
-      alt: "Banner Chung kết Cuộc thi thiết kế vi mạch bảo mật và an toàn thông tin, Hà Nội, tháng 11/2026",
-      text: "Chung kết Cuộc thi thiết kế vi mạch bảo mật và an toàn thông tin do Học viện Kỹ thuật Mật mã tổ chức cùng các đơn vị phối hợp, diễn ra tại Hà Nội vào tháng 11/2026.",
+      src: asset("slides/eduhub-lich-hoc.webp"),
+      cat: "Lịch học",
+      title: "Xem thời khóa biểu",
+      alt: "Thời khóa biểu · Xem lịch học và phòng học",
+      text: "Mở mục Thời khóa biểu sau khi đăng nhập để tra cứu lịch học, giờ học và phòng học theo tuần.",
     },
     {
-      src: asset("slides/vcris-2026.webp"),
-      pos: "50% 60%",
-      cat: "Hội thảo khoa học",
-      title: "Hội thảo quốc tế VCRIS 2026",
-      alt: "Các đại biểu chụp ảnh lưu niệm trước màn hình Hội thảo quốc tế lần thứ 3 về Mật mã và An toàn thông tin VCRIS 2026",
-      text: "Hội thảo quốc tế lần thứ 3 về Mật mã và An toàn thông tin (VCRIS 2026), diễn ra tại Hà Nội ngày 29–30/10/2026.",
-    },
-    {
-      src: asset("slides/trao-giai-an-ninh-mang.webp"),
-      cat: "Cuộc thi",
-      title: "Lễ trao giải Cuộc thi Sinh viên An ninh mạng 2026",
-      alt: "Lễ trao cúp và vinh danh các đội đoạt giải Nhì Bảng A tại Cuộc thi Sinh viên An ninh mạng 2026",
-      text: "Lễ trao cúp và vinh danh các đội đoạt giải Nhì Bảng A tại Cuộc thi Sinh viên An ninh mạng 2026.",
-    },
-    {
-      src: asset("slides/be-giang-1.webp"),
-      pos: "50% 45%",
-      cat: "Hoạt động Học viện",
-      title: "Lễ bế giảng và trao bằng tốt nghiệp năm 2026",
-      alt: "Phát biểu tại Lễ bế giảng và trao bằng tốt nghiệp năm 2026 của Học viện Kỹ thuật Mật mã",
-      text: "Lễ bế giảng và trao bằng tốt nghiệp năm 2026 diễn ra ngày 29/9/2026 tại Hà Nội.",
-    },
-    {
-      src: asset("slides/be-giang-2.webp"),
-      pos: "50% 38%",
-      cat: "Hoạt động Học viện",
-      title: "Toàn cảnh Lễ bế giảng và trao bằng tốt nghiệp năm 2026",
-      alt: "Toàn cảnh hội trường trong Lễ bế giảng và trao bằng tốt nghiệp năm 2026",
-      text: "Toàn cảnh Lễ bế giảng và trao bằng tốt nghiệp năm 2026, ngày 29/9/2026 tại Hà Nội.",
+      src: asset("slides/eduhub-ket-qua.webp"),
+      cat: "Kết quả học tập",
+      title: "Tra cứu điểm và tín chỉ",
+      alt: "Kết quả học tập · Tra cứu điểm và tín chỉ",
+      text: "Mở mục Học vụ cá nhân để xem kết quả học tập và theo dõi số tín chỉ đã tích lũy.",
     },
   ];
   (function initHeroCarousel() {
@@ -592,7 +564,7 @@ export function initializeHome(root, assetBase) {
     frame.innerHTML = slides
       .map(
         (s, i) =>
-          `<figure class="slide ${i > 1 ? "is-photo" : "is-banner"}" role="group" aria-roledescription="slide" aria-label="${i + 1} / ${n}" aria-hidden="${i !== 0}"><img src="${s.src}" alt="${escapeHTML(s.alt)}" style="object-position:${s.pos || "50% 50%"}" decoding="async" loading="eager" fetchpriority="${i ? "low" : "high"}" draggable="false"></figure>`,
+          `<figure class="slide is-banner" role="group" aria-roledescription="slide" aria-label="${i + 1} / ${n}" aria-hidden="${i !== 0}"><img src="${s.src}" alt="${escapeHTML(s.alt)}" decoding="async" loading="eager" fetchpriority="${i ? "low" : "high"}" draggable="false"></figure>`,
       )
       .join("");
     dots.innerHTML = slides

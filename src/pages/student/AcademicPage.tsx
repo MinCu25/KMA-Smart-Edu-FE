@@ -2,6 +2,10 @@ import { enrollmentStates } from "../../utils/enrollmentStates";
 import { savedComponents } from "../../services/academic/studentAcademic";
 import { useAuth } from "../../context/AuthContext";
 import { Badge, Notice, Card } from "../../components/common";
+import {
+  score10Band,
+  TranscriptScore,
+} from "../../components/common/TranscriptScore";
 import { useState } from "react";
 import type { PageProps } from "../../types/navigation";
 import { useDemoData } from "../../context/DemoDataContext";
@@ -149,8 +153,18 @@ export default function AcademicPage({ onNavigate }: PageProps) {
                       <tr key={c.id}>
                         <td>{c.name}</td>
                         <td>{c.credits}</td>
-                        <td>{g.tp1}</td>
-                        <td>{g.tp2}</td>
+                        <td>
+                          <TranscriptScore
+                            value={g.tp1}
+                            band={score10Band(Number(g.tp1))}
+                          />
+                        </td>
+                        <td>
+                          <TranscriptScore
+                            value={g.tp2}
+                            band={score10Band(Number(g.tp2))}
+                          />
+                        </td>
                         <td>—</td>
                         <td>—</td>
                         <td>—</td>
@@ -160,33 +174,57 @@ export default function AcademicPage({ onNavigate }: PageProps) {
                       </tr>
                     );
                   })
-                : past?.courses.map((g) => (
-                    <tr key={g.id}>
-                      <td>{g.subjectName}</td>
-                      <td>{g.credits}</td>
-                      <td>{g.processScore?.toFixed(1) ?? "—"}</td>
-                      <td>{g.courseScore10?.toFixed(1) ?? "—"}</td>
-                      <td>{g.courseScore4?.toFixed(1) ?? "—"}</td>
-                      <td>{g.courseScoreLetter ?? "—"}</td>
-                      <td>
-                        <Badge
-                          tone={
-                            g.status === "COMPLETED"
-                              ? "green"
+                : past?.courses.map((g) => {
+                    const courseBand =
+                      g.courseScoreLetter ?? score10Band(g.courseScore10);
+                    return (
+                      <tr key={g.id}>
+                        <td>{g.subjectName}</td>
+                        <td>{g.credits}</td>
+                        <td>
+                          <TranscriptScore
+                            value={g.processScore?.toFixed(1) ?? null}
+                            band={score10Band(g.processScore)}
+                          />
+                        </td>
+                        <td>
+                          <TranscriptScore
+                            value={g.courseScore10?.toFixed(1) ?? null}
+                            band={courseBand}
+                          />
+                        </td>
+                        <td>
+                          <TranscriptScore
+                            value={g.courseScore4?.toFixed(1) ?? null}
+                            band={courseBand}
+                          />
+                        </td>
+                        <td>
+                          <TranscriptScore
+                            value={g.courseScoreLetter}
+                            band={courseBand}
+                          />
+                        </td>
+                        <td>
+                          <Badge
+                            tone={
+                              g.status === "COMPLETED"
+                                ? "green"
+                                : g.status === "FAILED"
+                                  ? "red"
+                                  : "blue"
+                            }
+                          >
+                            {g.status === "COMPLETED"
+                              ? "Đạt"
                               : g.status === "FAILED"
-                                ? "red"
-                                : "blue"
-                          }
-                        >
-                          {g.status === "COMPLETED"
-                            ? "Đạt"
-                            : g.status === "FAILED"
-                              ? "Chưa đạt"
-                              : "Chưa có kết quả"}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
+                                ? "Chưa đạt"
+                                : "Chưa có kết quả"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    );
+                  })}
             </tbody>
           </table>
         </div>

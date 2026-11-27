@@ -218,18 +218,9 @@
   font-size: 0.875rem;
 }
 
-.course-grade-error,
 .course-grade-message {
   padding: 0.75rem 1rem;
   border-radius: 0.375rem;
-}
-
-.course-grade-error {
-  background: #fff1f3;
-  color: #86142b;
-}
-
-.course-grade-message {
   background: #eff5f0;
   color: #244f32;
 }

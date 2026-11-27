@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -71,6 +72,7 @@ export function LiveChat({
   const [session, setSession] = useState<string>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  useErrorToast(error);
   const [pending, setPending] = useState("");
   const [revision, reload] = useState(0);
   const [pageNumber, setPageNumber] = useState(0);

@@ -1,3 +1,4 @@
+import { announce } from "../../utils/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Card } from "../../components/common";
 import type {
@@ -234,10 +235,9 @@ function RosterTable({
 }) {
   const download = useLiveSpreadsheet();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   async function exportRoster() {
     setBusy(true);
-    setError("");
+
     try {
       await download(
         API_URLS.moduleClassRosters.exportStudents(classId),
@@ -248,7 +248,7 @@ function RosterTable({
         },
       );
     } catch (e) {
-      setError((e as Error).message);
+      announce((e as Error).message, "error");
     } finally {
       setBusy(false);
     }
@@ -270,7 +270,6 @@ function RosterTable({
           {busy ? "Đang xuất…" : "Xuất Excel"}
         </button>
       </div>
-      {error && <p role="alert">{error}</p>}
       {students.length ? (
         <DataTable
           headers={hasNotes ? headers : headers.slice(0, -1)}
@@ -316,17 +315,16 @@ function ScoreForm({
   const download = useLiveSpreadsheet();
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   function update(id: number, key: keyof Draft, value: string) {
     setDrafts((old) => ({ ...old, [id]: { ...old[id], [key]: value } }));
   }
   async function run(action: () => Promise<void>) {
     setBusy(true);
-    setError("");
+
     try {
       await action();
     } catch (e) {
-      setError((e as Error).message);
+      announce((e as Error).message, "error");
     } finally {
       setBusy(false);
     }
@@ -481,7 +479,6 @@ function ScoreForm({
           <button className="btn primary">Nhập điểm Excel</button>
         </fieldset>
       </form>
-      {error && <p role="alert">{error}</p>}
     </>
   );
 }

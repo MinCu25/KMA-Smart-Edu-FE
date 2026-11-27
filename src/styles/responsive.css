@@ -441,8 +441,4 @@
   .dialog h2 {
     font-size: 16px;
   }
-  .toast {
-    font-size: 12px;
-    width: max-content;
-  }
 }

@@ -131,8 +131,7 @@
   }
 
   .dialog-backdrop .dialog,
-  .academic-portal dialog[open],
-  .toast {
+  .academic-portal dialog[open] {
     animation: portal-rise-in var(--motion-enter) var(--motion-ease);
   }
 

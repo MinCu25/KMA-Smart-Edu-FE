@@ -11,6 +11,7 @@ import type {
 } from "../../services/api/backendContract";
 import { useCallback, useEffect, useState } from "react";
 import { useUI } from "../../context/UIContext";
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { ApiError } from "../../services/api/httpClient";
 import { semesterWireName } from "../../services/api/eduApi";
 import { semesterFormName } from "../../utils/semesterValidation";
@@ -147,6 +148,7 @@ export function ActionForm({
     ),
     [options, setOptions] = useState<SubjectResponse[]>(),
     [loadError, setLoadError] = useState("");
+  useErrorToast(loadError);
   useEffect(() => {
     if (!isPrereq && !lecturerSubjects) return;
     let active = true;

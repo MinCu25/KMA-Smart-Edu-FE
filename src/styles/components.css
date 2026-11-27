@@ -213,64 +213,6 @@
   margin: 0;
   font-size: 12px;
 }
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  background: #15254a;
-  color: #fff;
-  border-radius: 8px;
-  font-size: 13px;
-  padding: 16px 20px;
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 150;
-  box-shadow: 0 5px 20px #101b3d20;
-  max-width: 90vw;
-  line-height: 1.5;
-}
-.toast button {
-  border: 0;
-  padding: 0;
-  background: none;
-  color: white;
-  display: flex;
-}
-
-.toast-success {
-  background: #ecfdf3;
-  color: #166534;
-  border: 1px solid #86d7a6;
-}
-.toast-error {
-  background: #fff1f2;
-  color: #9f1239;
-  border: 1px solid #fda4af;
-}
-.toast-info {
-  background: #eff6ff;
-  color: #1e40af;
-  border: 1px solid #93c5fd;
-}
-.toast-warning {
-  background: #fffbeb;
-  color: #92400e;
-  border: 1px solid #fcd34d;
-}
-.toast > svg {
-  flex-shrink: 0;
-}
-.toast strong {
-  display: block;
-  margin-bottom: 2px;
-}
-.toast button {
-  color: inherit;
-  padding: 5px;
-  flex-shrink: 0;
-}
 .registration-table .condition-detail {
   display: block;
   white-space: normal;

@@ -4,7 +4,6 @@ export const studentNavigation: NavigationItem[] = [
   { id: "academic", label: "Học vụ cá nhân" },
   { id: "register", label: "Đăng ký học phần" },
   { id: "schedule", label: "Thời khóa biểu" },
-  { id: "chat", label: "Trợ lý AI" },
 ];
 export const academicAdminNavigation: NavigationItem[] = [
   { id: "course-grades", label: "Điểm thi học phần" },

@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { CourseGrades } from "../live/CourseGrades";
 import {
   StudentAcademics,
@@ -5,7 +6,7 @@ import {
 } from "../live/StudentAcademics";
 import { TeachingPage } from "../live/TeachingPage";
 import { WeeklyPage } from "../live/WeeklyPage";
-import { LiveChat } from "../live/LiveChat";
+import AdvisorPage from "../student/AdvisorPage";
 import { LiveKnowledge } from "../live/LiveKnowledge";
 import { LiveSystemConfigs } from "../live/LiveSystemConfigs";
 import { LiveRoomsPage } from "../academic-admin/RoomsPage";
@@ -23,12 +24,14 @@ import type {
 } from "../../services/api/backendContract";
 import type { Page, PageProps } from "../../types/navigation";
 import { Card } from "../../components/common/Card";
+import { normalizePhone } from "../../utils/profileValidation";
 import "../live/live.css";
 function StudentProfile() {
   const request = useLiveRequest(),
     [profile, setProfile] = useState<StudentResponse>(),
     [error, setError] = useState(""),
     [revision, reload] = useState(0);
+  useErrorToast(error);
   useEffect(() => {
     let active = true;
     setError("");
@@ -63,10 +66,23 @@ function StudentProfile() {
     <ProfileForm
       currentStudent={profile}
       target={String(profile.targetGpa ?? "")}
+      semesterTarget={profile.semesterTargetGpa === undefined ? undefined : String(profile.semesterTargetGpa ?? "")}
       live
-      saveContact={(_, phone) => save({ phone: phone || null })}
-      saveTarget={(value) =>
-        save({ targetGpa: value === "" ? null : Number(value) })
+      saveContact={(email, phone) =>
+        save({
+          ...(email !== (profile.email ?? "") && { email: email || null }),
+          ...(phone !== normalizePhone(profile.phone ?? "") && {
+            phone: phone || null,
+          }),
+        })
+      }
+      saveTarget={(value, semesterValue) =>
+        save({
+          targetGpa: value === "" ? null : Number(value),
+          ...(semesterValue !== undefined && {
+            semesterTargetGpa: semesterValue === "" ? null : Number(semesterValue),
+          }),
+        })
       }
     />
   );
@@ -89,7 +105,7 @@ export function LiveAccountPage({
   if (page === "teaching-schedule") return <WeeklyPage kind="lecturer" />;
   if (page === "academic-timetable") return <WeeklyPage kind="semester" />;
   if (page === "chat" || page === "chat-history" || page === "chat-graduation")
-    return <LiveChat page={page} onNavigate={onNavigate} />;
+    return <AdvisorPage onNavigate={onNavigate} />;
   if (page === "knowledge") return <LiveKnowledge />;
   if (page === "settings") return <LiveSystemConfigs />;
   if (page === "rooms") return <LiveRoomsPage />;

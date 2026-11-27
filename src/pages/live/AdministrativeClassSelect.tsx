@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { useCallback, useEffect, useState } from "react";
 import { useLiveRequest } from "./client";
 import { useLiveData } from "./LiveData";
@@ -52,6 +53,7 @@ export function AdministrativeClassSelect({
   const request = useLiveRequest();
   const [items, setItems] = useState<AdministrativeClass[]>();
   const [error, setError] = useState("");
+  useErrorToast(error);
   const [retry, setRetry] = useState(0);
   const [value, setValue] = useState(initialValue);
   const ready = [majorId, cohortId].every(

@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { ClassPlanningTab } from "./TimetablePlanning";
 import { exportCsv } from "../../utils/exportCsv";
 import { useUI } from "../../context/UIContext";
@@ -63,6 +64,8 @@ export function ListPage({ page }: { page: string }) {
     [detailError, setDetailError] = useState(""),
     [tab, setTab] = useState(0),
     [opening, setOpening] = useState(false);
+  useErrorToast(error);
+  useErrorToast(detailError);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
   const classTabs = useTabIndicator(tab);
   const scopes = useAdministrativeClassScopes(page === "admin");
@@ -153,7 +156,7 @@ export function ListPage({ page }: { page: string }) {
       : page === "teachers"
         ? "fullName"
         : page === "terms"
-          ? "semesterName"
+          ? "semesterCode"
           : page === "classes"
             ? "moduleClassCode"
             : "";
@@ -448,9 +451,6 @@ export function ListPage({ page }: { page: string }) {
                           </span>
                         ) : (
                           cell(k, r)
-                        )}
-                        {page === "terms" && k === "semesterName" && (
-                          <small>{String(r.semesterCode)}</small>
                         )}
                       </td>
                     ))}

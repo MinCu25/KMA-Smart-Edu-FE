@@ -202,6 +202,7 @@ export interface StudentResponse {
   trainingType: Nullable<TrainingType>;
   entranceScore: Nullable<number>;
   targetGpa: Nullable<number>;
+  semesterTargetGpa?: Nullable<number>;
   activityStatus: ActivityStatus;
   academicWarningStatus: Nullable<string>; // Chỉ đọc dữ liệu đã lưu; cơ chế đánh giá đang hoãn.
   academicWarningReason: Nullable<string>;
@@ -244,6 +245,7 @@ export interface UpdateStudentRequest {
 export interface UpdateMyStudentProfileRequest {
   // Tương ứng UpdateMyProfileRequest Java, chỉ dùng cho PATCH /students/me.
   targetGpa?: Nullable<number>; // 0..4, tối đa 2 chữ số thập phân; null xóa; bỏ field giữ nguyên.
+  semesterTargetGpa?: Nullable<number>; // Mục tiêu GPA kỳ mặc định của sinh viên.
   phone?: Nullable<string>; // <= 255; null xóa; bỏ field giữ nguyên.
   email?: Nullable<string>; // Email <=255 sau chuẩn hóa; lowercase, trống/null xóa tại User, bỏ field giữ nguyên.
   // Bất kỳ key khác đều bị BE từ chối, kể cả key có giá trị null.
@@ -857,6 +859,7 @@ export interface StudentAcademicProfileResponse {
   admissionYear: Nullable<number>;
   activityStatus: ActivityStatus;
   targetGpa: Nullable<number>;
+  semesterTargetGpa?: Nullable<number>;
   academicWarningStatus: Nullable<string>; // Null không có nghĩa đã được đánh giá bình thường.
   academicWarningReason: Nullable<string>;
 }

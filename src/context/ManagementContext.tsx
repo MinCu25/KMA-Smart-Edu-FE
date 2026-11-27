@@ -1,4 +1,5 @@
 import { semesterResponse } from "../data/mock/dtoFixtures";
+import { brandName } from "../config/branding";
 import type { SemesterResponse } from "../types/dto";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePersistentState } from "../hooks/usePersistentState";
@@ -54,8 +55,8 @@ function useStateModel() {
     Record<string, boolean>
   >("kma-permissions-v1", {});
   const [settings, setSettings] = usePersistentState("kma-settings-v1", {
-    name: "KMA Smart Edu",
-    email: "daotao@kma.edu.vn",
+    name: brandName,
+    email: "daotao@eduhub.example",
     maxCredits: "24",
   });
   function log(actor: string, action: string, detail: string) {

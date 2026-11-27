@@ -27,14 +27,14 @@ export default function App() {
       : raw;
     return Object.hasOwn(pageRoles, value) ? (value as Page) : "register";
   };
+  const { logged, logout, role, session } = useAuth();
   const [page, setPage] = useState<Page>(readPage);
-  const [showHome, setShowHome] = useState(true);
+  const [showHome, setShowHome] = useState(!logged);
   useEffect(() => {
     const change = () => setPage(readPage());
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  const { logged, logout, role, session } = useAuth();
   const { setDialog, notify, notifyError, dismissToast } = useUI();
   function navigate(next: Page) {
     setShowHome(false);
@@ -97,7 +97,15 @@ export default function App() {
     </div>
   );
   return (
-    <div onSubmitCapture={dismissToast}>
+    <div
+      onSubmitCapture={dismissToast}
+      onInvalidCapture={(event) => {
+        const field = event.target;
+        if ("validationMessage" in field && typeof field.validationMessage === "string") {
+          notifyError(field.validationMessage);
+        }
+      }}
+    >
       {atHome ? (
         <HomePage onNavigate={navigate} />
       ) : session?.requirePasswordChange ? (

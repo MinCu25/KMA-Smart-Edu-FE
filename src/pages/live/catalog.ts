@@ -216,7 +216,7 @@ export const catalog: Record<string, Screen> = {
     title: "Kỳ học & đăng ký",
     list: "semestersSearch",
     detail: "semesterGet",
-    columns: "semesterName studyRange registrationRange status",
+    columns: "semesterCode studyRange registrationRange status",
     filters: "keyword status",
     status: "UPCOMING ONGOING ENDED",
     create: act("semesterCreate", "Tạo kỳ học", term),

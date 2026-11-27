@@ -363,6 +363,64 @@
   line-height: 1.65;
   margin: 6px 0 16px;
 }
+.admission-capacity-guide {
+  margin: 20px 0;
+  padding: 14px 18px 16px;
+  border: 1px solid #ead7db;
+  border-top: 3px solid #941b2e;
+  border-radius: 8px;
+  background: #fbf1f2;
+}
+.admission-plan-content .admission-capacity-guide h3 {
+  margin: 0 0 12px;
+  color: #941b2e;
+}
+.admission-capacity-guide dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.admission-capacity-guide dl > div + div {
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid #ead7db;
+}
+.admission-capacity-guide dt {
+  font-size: 13px;
+  font-weight: 650;
+  color: #6b2532;
+}
+.admission-capacity-guide dd {
+  margin: 4px 0 0;
+  color: #554650;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.admission-capacity-guide dd strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  margin-bottom: 6px;
+  color: #941b2e;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.admission-capacity-guide dd strong span {
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (max-width: 760px) {
+  .admission-capacity-guide dl {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .admission-capacity-guide dl > div + div {
+    padding: 12px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid #ead7db;
+  }
+}
 .admission-plan-content .academic-fields {
   gap: 16px;
   margin: 18px 0 24px;
@@ -377,8 +435,15 @@
   flex: 1 1 11rem;
   min-width: 0;
 }
+.admission-cohort-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: #6b2532;
+  font-size: 12px;
+}
 .admission-plan-content .admission-scope-fields {
-  grid-template-columns: minmax(0, 20rem) minmax(0, 24rem);
+  grid-template-columns: minmax(0, 25rem) minmax(0, 24rem);
+  align-items: start;
 }
 .admission-entry-panel.admission-cohort-panel {
   width: fit-content;

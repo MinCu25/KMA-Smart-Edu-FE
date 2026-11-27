@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-const dir = await mkdtemp(path.join(tmpdir(), "kma-contracts-"));
+const dir = await mkdtemp(path.join(tmpdir(), "eduhub-contracts-"));
 try {
   const outfile = path.join(dir, "test.mjs");
   await build({

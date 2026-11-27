@@ -13,7 +13,6 @@
 .student-portal .chat-tabs button.selected { color:#941b2e; border-color:#941b2e; background:#fbf1f2; }
 .student-portal .notice.yellow { padding:14px 18px; background:#fff7e8; color:#795b25; border-left:3px solid #b58b3a; margin-bottom:22px; font-size:13px; }
 @media(max-width:760px) { .student-portal .register-layout { grid-template-columns:1fr; } .student-portal .academic-account { max-width:105px; overflow-wrap:anywhere; } .student-portal .academic-account strong { font-size:11px; } .student-portal .academic-account small { font-size:9px; } }
-.student-portal #student-content {max-width:1160px;width:calc(100% - 40px);margin-inline:auto;}
 .student-portal.student-advisor-layout #student-content {
   width: 100%;
   max-width: none;
@@ -50,7 +49,7 @@
 .student-portal #student-content[data-page^="chat"] .form-row button {min-width:80px;align-self:end;}
 .student-question,.student-answer {max-width:85%;padding:14px 18px;margin-block:12px;border-radius:12px;overflow-wrap:anywhere;background:#f3f5f8;}
 .student-question {margin-left:auto;background:#faf0f2;}
-@media(max-width:650px){.student-portal #student-content{width:calc(100% - 24px);}.student-summary dl{width:100%;}.student-portal #student-content .profile-layout{grid-template-columns:1fr;}.student-portal #student-content[data-page^="chat"] .form-row{grid-template-columns:1fr;}.student-portal #student-content[data-page^="chat"] .form-row button{justify-self:end;}}
+@media(max-width:650px){.student-summary dl{width:100%;}.student-portal #student-content .profile-layout{grid-template-columns:1fr;}.student-portal #student-content[data-page^="chat"] .form-row{grid-template-columns:1fr;}.student-portal #student-content[data-page^="chat"] .form-row button{justify-self:end;}}
 
 .student-portal #student-content h1 {font-family:inherit;line-height:1.4;letter-spacing:normal;}
 .student-registration-notice {margin:16px 0;padding:16px 18px;background:#fff8eb;border:1px solid #ead9b9;border-radius:8px;color:#795329;line-height:1.6;}

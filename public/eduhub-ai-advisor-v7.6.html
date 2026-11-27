@@ -1,0 +1,803 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EduHub · AI Academic Advisor V7.6</title><style>
+:root{--red:#b33a52;--dark:#8b273d;--ink:#2b2730;--muted:#7d7480;--line:#ddd5da;--bg:#f5f2f4;--pink:#faeef1;--green:#187849;--surface:#fffdfd;--soft:#f7f1f4;--accent:#cc5a72;--border:#e6dde2;--shadow:0 8px 24px rgba(74,26,40,.06)}*{box-sizing:border-box}body{margin:0;font:14px/1.55 'Segoe UI',Arial,sans-serif;color:var(--ink);background:var(--bg)}button,input,textarea,select{font:inherit}button{cursor:pointer;border:0;background:none;color:inherit}button:hover{filter:brightness(.96)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #c75b71;outline-offset:2px}svg{width:19px;height:19px;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.app{display:flex;height:100dvh;overflow:hidden}.rail{width:62px;flex:none;background:linear-gradient(180deg,#9f2f47 0%,#8c2940 100%);color:#fff4f7;display:flex;align-items:center;flex-direction:column;gap:13px;padding:17px 8px;z-index:2;box-shadow:2px 0 10px rgba(75,25,39,.08)}.rail button{width:43px;height:43px;display:grid;place-items:center;border-radius:12px;color:#e8c8d1}.rail button:hover,.rail button.active{background:#ffffff24;color:white}.rail .logo{background:#fff;color:var(--red);font-weight:800;font-size:23px;letter-spacing:-2px;margin-bottom:12px}.spacer{flex:1}.rail .profile{background:#d99aaa;color:#71152a;font-weight:700;border-radius:50%;width:34px;height:34px}.history{width:246px;flex:none;background:#fbf9fa;border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:width .22s;box-shadow:var(--shadow)}.history.closed{width:0;border:0}.history-inner{width:245px;display:flex;flex-direction:column;height:100%;padding:20px 12px 14px}.brand{font-size:23px;letter-spacing:-1px;font-weight:800;color:#77182e;display:flex;align-items:center;justify-content:space-between;padding:0 7px 18px}.brand small{display:block;font-size:9px;letter-spacing:1.5px;color:#93848b;font-weight:650}.iconbtn{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:#716a73}.iconbtn:hover{background:#e9e4e8}.new{border:1px solid #d9c8cf;background:white;border-radius:9px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-weight:650;color:var(--dark);text-align:left}.search{display:flex;align-items:center;gap:8px;padding:9px 8px;color:#8a7b84;margin:9px 0 8px}.search input{min-width:0;width:100%;background:none;border:0;outline:none;font-size:13px}.hist-scroll{overflow:auto;flex:1}.group{font-size:11px;font-weight:700;letter-spacing:.6px;color:#998b93;padding:16px 9px 7px;text-transform:uppercase}.hrow{display:flex;align-items:center;gap:3px;border-radius:7px;margin:2px 0}.hrow.active{background:#f0dfe5;color:#891d36}.hrow:hover{background:#eee7eb}.hrow .ht{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:10px 7px;font-size:13px}.hrow .pin{padding:6px;color:#a08793;opacity:.4}.hrow:hover .pin,.hrow.active .pin,.pin.on{opacity:1}.hrow svg{width:15px;height:15px}.hist-foot{border-top:1px solid var(--line);padding:14px 8px 0;font-size:11px;color:#857781}.shell{min-width:0;flex:1;display:flex;flex-direction:column}.top{height:65px;flex:none;background:linear-gradient(180deg,#fff 0%,#fbf8fa 100%);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 23px}.top h1{font-size:17px;letter-spacing:-.4px;margin:0}.top small{font-size:11px;color:var(--muted);display:block}.top .right-toggle{border:1px solid #ddd4d9;border-radius:8px;padding:8px 11px;color:var(--dark);display:flex;align-items:center;gap:7px;font-weight:600;font-size:12px}.work{display:flex;flex:1;min-height:0;gap:14px;padding:14px}.chat{flex:1;min-width:0;background:var(--surface);display:flex;flex-direction:column;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.chathead{height:57px;flex:none;display:flex;gap:11px;align-items:center;padding:0 19px;border-bottom:1px solid #eee8eb;background:linear-gradient(180deg,#fff 0%,#fcf8fa 100%)}.ai-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#b22943,#74162d);color:white;display:grid;place-items:center;flex:none;box-shadow:0 3px 7px #9b1d3520}.ai-mark svg{width:21px;height:21px}.chathead b{font-size:14px}.chathead small{display:block;font-size:11px;color:#88808a}.dot{display:inline-block;background:#2b925a;width:7px;height:7px;border-radius:50%;margin-right:5px}.demo{font-size:10px;font-weight:650;letter-spacing:.4px;color:#8f737e;background:#f7f0f3;border:1px solid #eadde2;border-radius:8px;padding:5px 9px}.messages{flex:1;min-height:0;overflow:auto;scroll-behavior:smooth;padding:22px 25px 14px}.thread{max-width:880px;margin:auto}.date{text-align:center;font-size:11px;color:#a39aa2;margin-bottom:23px}.welcome{text-align:center;padding:45px 10px 20px}.welcome .ai-mark{width:53px;height:53px;margin:0 auto 14px;border-radius:16px}.welcome h2{font-size:25px;letter-spacing:-.8px;margin:0 0 6px}.welcome p{color:var(--muted);margin:0 auto 24px;max-width:480px}.welcome-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;max-width:620px;margin:auto}.welcome-grid button{border:1px solid var(--line);border-radius:11px;padding:13px;text-align:left;display:flex;align-items:center;gap:10px;background:#fbf9fa}.welcome-grid svg{color:var(--red)}.user{display:flex;justify-content:flex-end;gap:10px;margin:0 0 21px 12%}.bubble{padding:11px 16px;background:#f7e7ec;border:1px solid #eed4dd;border-radius:14px 14px 3px 14px;white-space:pre-wrap;max-width:100%}.sv{width:30px;height:30px;background:#eed8e0;color:#8c2340;font-weight:700;font-size:11px;display:grid;place-items:center;border-radius:50%;flex:none}.assistant{display:flex;gap:12px;margin-bottom:25px}.answer{flex:1;min-width:0}.sender{font-weight:700;color:#792039;font-size:13px;margin:2px 0 8px}.sender span{font-size:10px;color:#a69aa2;font-weight:400;margin-left:7px}.prose{white-space:pre-wrap;font-size:14px;line-height:1.7;overflow-wrap:anywhere}.tools{border:1px solid #e5dce1;border-radius:9px;background:#faf7f8;margin:7px 0 13px;padding:9px 12px;font-size:12px;color:#75646f}.tools summary{cursor:pointer;font-weight:650;list-style:none;display:flex;align-items:center;gap:7px}.tools summary::after{content:'⌄';margin-left:auto}.tools[open] summary::after{content:'⌃'}.tools summary svg{color:var(--red);width:15px;height:15px}.steps{margin:8px 0 1px 4px;padding-left:12px;border-left:1px solid #dbc5cf}.step{display:flex;align-items:center;gap:8px;padding:4px 0}.step svg{width:14px;height:14px;color:var(--green)}.step code{font:11px Consolas,monospace;color:#8e7583}.spinner{display:inline-block;border:2px solid #e9cbd5;border-top-color:var(--red);width:15px;height:15px;border-radius:50%;animation:spin .8s linear infinite;flex:none}@keyframes spin{to{transform:rotate(360deg)}}.thinking{display:flex;gap:9px;align-items:center;font-size:12px;color:#9c5366;margin:8px 0}.cursor{display:inline-block;width:7px;height:15px;background:var(--red);vertical-align:middle;animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:0}}.result{border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-top:13px;background:#fff;box-shadow:var(--shadow)}.result-head{display:flex;gap:8px;align-items:center;background:linear-gradient(110deg,#a7354d,#c0576f);color:white;padding:10px 14px;font-size:12px;font-weight:700}.result-head svg{width:16px;height:16px}.result-body{padding:12px}.result table{border-collapse:collapse;width:100%;font-size:12px}.result th{background:#f4edf0;text-align:left;color:#72616b;font-size:11px;font-weight:600}.result td,.result th{padding:7px 12px;border-bottom:1px solid #efe9ec}.result tr:nth-child(even){background:#fdfafb}.grade{display:inline-block;padding:2px 8px;border-radius:5px;background:#f5e5ea;color:#8c2740;font-weight:700;min-width:32px;text-align:center}.grade.good{background:#e8f3ed;color:#287c4b}.grade.bad{background:#fce2e6;color:#b32643}.result-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;background:#f8f5f6}.result-kpis div{background:#fff;border:1px solid #e9dfe3;border-radius:7px;padding:8px 10px}.result-kpis small{display:block;font-size:11px;color:var(--muted)}.result-kpis strong{font-size:23px;color:#8b1b35;letter-spacing:-.7px}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.btn{border:1px solid #dfd3d9;border-radius:7px;padding:7px 11px;background:white;color:#8c2540;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}.btn svg{width:15px;height:15px}.btn.primary{background:var(--red);color:white;border-color:var(--red)}.status{font-size:11px;padding:5px 9px;border-radius:999px;background:#e7f5ec;color:#277a4c;white-space:nowrap;border:1px solid #cae6d4;font-weight:700}.status.warn{background:#fff3f4;color:#9a2b47;border:1px solid #efcad3}.composer{padding:9px 20px 11px;border-top:1px solid #f0e9ed;background:linear-gradient(#fff,#fcfafb);flex:none}.composer-inner{max-width:880px;margin:auto}.suggestions{display:flex;gap:6px;overflow:auto;margin-bottom:8px;scrollbar-width:none}.suggestions button{white-space:nowrap;border:1px solid #e6d8de;background:white;color:#88324a;border-radius:20px;font-size:11px;padding:5px 10px}.inputbox{border:1px solid #caa5b4;border-radius:14px;background:white;box-shadow:0 3px 12px #7b21350c;display:flex;align-items:flex-end;padding:10px;gap:9px}.inputbox:focus-within{border-color:var(--red);box-shadow:0 0 0 3px #a11d3510}.inputbox textarea{flex:1;min-width:0;resize:none;border:0;outline:0;padding:5px 3px;max-height:115px;background:white}.send{width:37px;height:37px;display:grid;place-items:center;border-radius:10px;background:var(--red);color:white;flex:none}.send:disabled{opacity:.45;cursor:default}.composer-note{font-size:10px;text-align:center;color:#988b94;margin-top:6px}.side{width:330px;flex:none;overflow:auto;min-height:0;transition:width .2s;scrollbar-width:thin}.side.closed{width:0;overflow:hidden}.side-panel-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 2px}.side-panel-head b{font-size:12px;letter-spacing:.2px;color:#8a6672}.side-panel-head button{width:32px;height:32px;border:1px solid var(--border);border-radius:10px;background:var(--surface);display:grid;place-items:center;color:var(--dark);box-shadow:0 4px 12px rgba(70,26,37,.05)}.side-panel-head button:hover{background:#fff}.side-inner{width:330px;display:flex;flex-direction:column;gap:12px}.sidecard{background:var(--surface);border:1px solid var(--border);border-radius:15px;box-shadow:var(--shadow);overflow:hidden}.side-title{display:flex;align-items:center;gap:8px;padding:12px 13px 10px;border-bottom:1px solid #eee7eb;font-weight:750;color:var(--dark);font-size:13px;background:linear-gradient(180deg,#fff 0%,#fcf7f8 100%)}.side-title svg{width:16px;height:16px}.side-title button{margin-left:auto;padding:0}.pad{padding:12px}.gpa-main{background:var(--soft);border:1px solid var(--border);padding:11px 12px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}.gpa-main b{font-size:28px;letter-spacing:-1px}.gpa-main small{font-size:11px;color:#7b6f78;display:block}.mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.mini{background:#fbf2f5;border:1px solid var(--border);border-radius:12px;padding:8px 10px}.mini label{font-size:10px;color:#916273;display:block}.mini input{width:100%;font-size:21px;font-weight:700;color:#921e3b;background:none;border:0;outline:0;letter-spacing:-.5px}.bar{height:7px;background:#efe7eb;border-radius:999px;overflow:hidden;margin-top:7px;border:1px solid #e5dce0}.bar i{display:block;height:100%;background:linear-gradient(90deg,#b13a52,#d16a81);border-radius:999px}.muted{color:var(--muted);font-size:11px}.line{display:flex;justify-content:space-between;gap:5px;align-items:center;margin:8px 0;font-size:12px}.line b{font-size:16px}.long{background:linear-gradient(180deg,#b33a52 0%,#a3344b 100%);color:white;border-radius:12px;padding:12px;margin:10px 0;border:1px solid #ab3750}.long strong{font-size:27px;letter-spacing:-.5px}.long small{font-size:10px;color:#f4d9df;display:block}.wide{width:100%;justify-content:center}.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tool-grid button{display:flex;flex-direction:column;gap:5px;align-items:center;border:1px solid var(--border);border-radius:12px;background:var(--soft);padding:11px 6px;font-size:11px;color:var(--dark);transition:transform .14s ease,border-color .14s ease,background .14s ease}.tool-grid button:hover{transform:translateY(-1px);border-color:#d8b9c3;background:#fff}.tool-grid svg{width:19px;height:19px}.sidecard details summary{cursor:pointer;list-style:none}.sidecard details summary:after{content:'⌄';margin-left:auto}.sidecard details[open] summary:after{content:'⌃'}.impact-box{padding:10px;border:1px solid var(--border);background:var(--soft);border-radius:12px;font-size:11px;margin-bottom:8px;font-weight:700}.impact-box.bad{background:#fff2f5;border-color:#efcad3;color:#9b2a47}.empty{font-size:12px;color:#a2939d;padding:10px}.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:10;background:#792037;color:white;padding:10px 18px;border-radius:9px;box-shadow:0 4px 16px #42142633;display:none}dialog{border:1px solid #dfd3da;border-radius:15px;width:min(620px,90vw);padding:0;color:var(--ink);box-shadow:0 18px 70px #42142635}dialog::backdrop{background:#29162266}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:15px 20px;border-bottom:1px solid var(--line)}.modal-body{padding:18px 20px}.modal-body table{width:100%;border-collapse:collapse;font-size:13px}.modal-body td,.modal-body th{padding:8px;border-bottom:1px solid var(--line);text-align:left}.modal-body select,.modal-body input[type=number]{border:1px solid #d9c9d1;background:white;border-radius:6px;padding:6px}.modal-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}.footlink{font-size:11px;color:#9b7886}.source{padding:8px 10px;background:#f5f1f3;border-left:3px solid #a11d35;margin:9px 0;font-size:12px}.chain{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.chain span{border:1px solid #e7dce1;border-radius:6px;background:#f9f5f7;padding:8px;font-size:12px}.chain .blocked{background:#fce6eb;color:#a11d35}.answer .msg-actions{margin-top:9px;display:flex;gap:4px}.msg-actions button{color:#a18d98;padding:5px}.msg-actions svg{width:15px;height:15px}@media(max-width:1100px){.history{width:205px}.history-inner{width:204px}.side,.side-inner{width:280px}.side.closed{width:0}.messages{padding:16px}.top{padding:0 14px}.work{gap:9px;padding:9px}}@media(max-width:850px){.history{position:fixed;left:62px;top:0;bottom:0;z-index:5;box-shadow:4px 0 15px #35182722}.side{position:fixed;right:9px;top:74px;bottom:9px;z-index:4;box-shadow:0 6px 24px #35182722;background:var(--bg)}.side.closed,.history.closed{box-shadow:none}.top small{display:none}}@media(max-width:550px){.rail{width:48px;padding:12px 3px}.rail button{width:38px}.history{left:48px}.top{padding:0 9px;gap:6px}.top h1{font-size:14px}.right-toggle span{display:none}.work{padding:5px}.messages{padding:12px 8px}.assistant{gap:7px}.assistant>.ai-mark{width:27px;height:27px}.composer{padding:8px}.welcome-grid{grid-template-columns:1fr}.result td,.result th{padding:5px}.result-kpis strong{font-size:18px}.chathead{padding:0 10px}}
+
+[hidden]{display:none!important}:root{--surface:#fff;--soft:#f8f3f5;--accent:#8c1e37;--border:#e4d9de}.rail{width:58px;padding:15px 7px;gap:12px;background:linear-gradient(180deg,#84172e,#601123);z-index:8}.rail-brand{font-size:23px;font-weight:800;letter-spacing:-1px;margin:0 0 8px;color:white}.rail-rule{width:26px;border-top:1px solid #ffffff33;margin:3px 0}.rail button{position:relative;border-radius:9px;width:42px;height:42px}.rail button::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);padding:7px 10px;background:#29232a;color:#fff;font-size:12px;white-space:nowrap;border-radius:6px;box-shadow:0 3px 12px #0002;opacity:0;visibility:hidden;pointer-events:none;z-index:20}.rail button:hover::after,.rail button:focus-visible::after{visibility:visible;opacity:1}.history{width:225px;background:#f6f0f2}.history-inner{width:224px;padding-top:23px}.brand{padding-bottom:20px}.work{gap:10px;padding:10px}.chat{border-radius:12px}.chathead{height:60px}.thread,.composer-inner{max-width:1000px}.messages{padding:20px 22px 12px}.side,.side-inner{width:330px}.side.closed{width:0}.sidecard{border-color:var(--border)}.side-title{padding:12px;font-size:13px}.mini{position:relative}.mini strong{display:block;color:var(--accent);font-size:23px;letter-spacing:-.5px}.mini .readonly{position:absolute;bottom:11px;right:7px;color:var(--muted)}.readonly svg{width:12px;height:12px}.scenario-side{background:#fbf3f6}.tool-grid{display:flex;flex-direction:column;gap:7px}.tool-grid button{flex-direction:row;justify-content:flex-start;padding:10px 9px;gap:8px;font-size:12px;text-align:left}.tool-grid button::after{content:'›';margin-left:auto;font-size:17px;color:var(--muted)}.tool-grid svg{width:16px;height:16px}.follow-label{font-size:11px;font-weight:650;color:var(--muted);white-space:nowrap;align-self:center}.suggestions:empty{display:none}.slider-kpis,.profile-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 15px}.profile-grid{grid-template-columns:repeat(2,1fr)}.slider-kpis>div,.profile-grid>div{background:var(--soft);padding:10px 12px;border:1px solid var(--border);border-radius:9px}.slider-kpis>div:first-child{background:#861b33;color:#fff}.slider-kpis small,.profile-grid small{display:block;font-size:11px}.slider-kpis strong,.profile-grid strong{display:block;font-size:24px;font-weight:700}.slider-row{padding:5px 0 7px;border-bottom:1px solid var(--line)}.slider-row .line{margin:0 0 3px}.slider-row .line b{font-size:13px}.slider-line{display:flex;align-items:center;gap:12px}.slider-line input[type=range]{flex:1;min-width:0;accent-color:var(--red)}.slider-line label{font-size:11px;color:var(--muted);white-space:nowrap}.range-labels{display:flex;justify-content:space-between;margin-right:80px;font-size:10px;color:var(--muted)}.field{display:block;margin:15px 0;font-weight:600}.field input,.read-field{display:block;width:100%;margin-top:6px;color:var(--ink);font-weight:500}.read-field{background:var(--soft);border:1px solid var(--border);border-radius:6px;padding:8px;display:flex;justify-content:space-between;align-items:center}.field small{display:block;margin-top:5px;font-weight:400}dialog{background:var(--surface);max-height:92dvh;overflow:auto}.modal-head{background:#82172e;color:white;position:sticky;top:0;z-index:2}.modal-head .iconbtn{color:white}.modal-foot{position:sticky;bottom:0;background:var(--surface)}.voted{color:var(--red)!important;background:var(--soft);border-radius:5px}hr{border:0;border-top:1px solid var(--line)}
+html[data-theme=dark]{color-scheme:dark;--red:#c9637b;--dark:#f4c8d3;--ink:#f3edf0;--muted:#c0b4bc;--line:#544a52;--bg:#2b262d;--pink:#5f3844;--green:#7dd6a4;--surface:#38313a;--soft:#433b44;--accent:#f0a8b8;--border:#5b5058;--shadow:0 12px 30px rgba(0,0,0,.18)}html[data-theme=dark] .history,html[data-theme=dark] .chat,html[data-theme=dark] .sidecard,html[data-theme=dark] .composer,html[data-theme=dark] .inputbox,html[data-theme=dark] .inputbox textarea,html[data-theme=dark] .result,html[data-theme=dark] .result-kpis div,html[data-theme=dark] .btn:not(.primary),html[data-theme=dark] .suggestions button,html[data-theme=dark] .welcome-grid button,html[data-theme=dark] .modal-body input[type=number]{background:var(--surface);border-color:var(--border);color:var(--ink)}html[data-theme=dark] .history,html[data-theme=dark] .sidecard,html[data-theme=dark] .chathead,html[data-theme=dark] .composer,html[data-theme=dark] .result td,html[data-theme=dark] .result th{border-color:var(--line)}html[data-theme=dark] .bubble,html[data-theme=dark] .mini,html[data-theme=dark] .hrow.active,html[data-theme=dark] .sv{background:#53333f;border-color:#70505c;color:#f7e2e8}html[data-theme=dark] .tools,html[data-theme=dark] .result th,html[data-theme=dark] .result tr:nth-child(even),html[data-theme=dark] .result-kpis,html[data-theme=dark] .gpa-main,html[data-theme=dark] .tool-grid button,html[data-theme=dark] .source,html[data-theme=dark] .chain span,html[data-theme=dark] .demo{background:var(--soft);border-color:var(--border);color:var(--ink)}html[data-theme=dark] .side-title,html[data-theme=dark] .brand,html[data-theme=dark] .sender,html[data-theme=dark] .result-kpis strong,html[data-theme=dark] .mini label,html[data-theme=dark] .gpa-main small,html[data-theme=dark] .step code{color:var(--accent)}html[data-theme=dark] .hrow:hover,html[data-theme=dark] .iconbtn:hover{background:#47303b}html[data-theme=dark] .grade{background:#542c3a;color:#f5afc0}html[data-theme=dark] .grade.good,html[data-theme=dark] .status{background:#203d32;color:#9de0b8}html[data-theme=dark] .grade.bad,html[data-theme=dark] .chain .blocked{background:#542631;color:#ff9ab0}html[data-theme=dark] .status.warn{background:#513b25;color:#f2c28b}html[data-theme=dark] .rail{background:linear-gradient(#601126,#340d1b)}html[data-theme=dark] .bar{background:#4c3a45}html[data-theme=dark] .search input{color:var(--ink)}
+@media(max-width:1100px){.history{width:205px}.history-inner{width:204px}.side,.side-inner{width:270px}.side.closed{width:0}}@media(max-width:850px){.history{left:58px;z-index:7}.side{top:10px;right:10px;bottom:10px;z-index:6}.history.closed{width:0}.side.closed{width:0}}@media(max-width:550px){.rail{width:48px;padding:12px 3px}.rail button{width:38px}.history{left:48px}.work{padding:5px}.slider-kpis strong{font-size:19px}.messages{padding:12px 8px}}
+.side .pad{padding:9px 11px}.side-title{padding:9px 11px}.side .gpa-main{padding:7px 9px}.side .mini{padding:5px 8px}.side .mini strong{font-size:21px}.side .line{margin:5px 0}.side .long{margin:6px 0;padding:7px 9px}.side .long strong{font-size:24px}.side #impact{padding:6px 8px;margin:4px 0 0;line-height:1.45}.scenario-tag{font-size:10px;color:var(--muted);margin-bottom:5px}.tool-grid{gap:5px}.tool-grid button{padding:7px 8px}.side-inner{gap:8px}.assistant{margin-bottom:17px}.user{margin-bottom:15px}.prose{line-height:1.6}.result td,.result th{padding:5px 10px}.result-kpis{padding:7px}.result-kpis div{padding:6px 8px}.chathead{height:54px}.messages{padding-top:15px}.date{margin-bottom:15px}.inputbox textarea{rows:1}.inputbox{padding:8px}.composer{padding:8px 18px}.side #impact{max-height:68px;overflow:auto}.side .mini label{white-space:nowrap;font-size:9px}.side .long small{line-height:1.4}
+
+@media(max-width:550px){.side,.side-inner{width:min(310px,calc(100vw - 68px))}.side.closed{width:0}}
+
+/* Keep the academic panel at the same width across live and demo data. */
+:root{--side-width:289px}
+.side{width:var(--side-width);scrollbar-gutter:stable;overflow-x:hidden}
+.side-inner{width:100%;min-width:0}
+.side.closed{width:0;scrollbar-gutter:auto}
+.side-note{padding-inline:12px;overflow-wrap:anywhere;flex:none}
+@media(max-width:550px){.side{width:min(var(--side-width),calc(100vw - 68px))}.side.closed{width:0}}
+
+html[data-theme=dark]{--red:#cf6a80;--dark:#f4d2db;--ink:#f4f1f3;--muted:#c7c2c7;--line:#5d6168;--bg:#2f3137;--pink:#6a4650;--green:#79d0a0;--surface:#3a3d44;--soft:#454951;--accent:#f0b5c3;--border:#60656d;--shadow:0 16px 34px rgba(0,0,0,.24)}
+html[data-theme=dark] body{background:var(--bg)}
+html[data-theme=dark] .rail{background:linear-gradient(180deg,#8d3146 0%,#7a2b3d 100%);box-shadow:2px 0 16px rgba(0,0,0,.22)}
+html[data-theme=dark] .history{background:#34373d;border-right-color:#4f535a;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+html[data-theme=dark] .brand{color:#f4d4dd}
+html[data-theme=dark] .brand small{color:#a9a6ab}
+html[data-theme=dark] .iconbtn{color:#c8c2c7}
+html[data-theme=dark] .iconbtn:hover{background:#4a4e55}
+html[data-theme=dark] .new{background:#40444b;border-color:#5c6269;color:#f2edf0}
+html[data-theme=dark] .search{color:#b9b2b7}
+html[data-theme=dark] .hrow:hover{background:#444850}
+html[data-theme=dark] .hrow.active{background:#58414a;color:#ffeaf0}
+html[data-theme=dark] .top{background:linear-gradient(180deg,#3b3e45 0%,#363940 100%)}
+html[data-theme=dark] .top .right-toggle{background:#40434a;border-color:#5e636b;color:#f0d6de}
+html[data-theme=dark] .chat{background:#3a3d44;border-color:#5f646c;box-shadow:0 16px 32px rgba(0,0,0,.22)}
+html[data-theme=dark] .chathead{background:linear-gradient(180deg,#41454d 0%,#3c3f47 100%);border-bottom-color:#565a61}
+html[data-theme=dark] .demo{background:#4a4e56;border-color:#61656e;color:#d6cfd4}
+html[data-theme=dark] .messages{background:#353840}
+html[data-theme=dark] .bubble{background:#554049;border-color:#705660;color:#f8eef1}
+html[data-theme=dark] .sender{color:#f2d7df}
+html[data-theme=dark] .sender span{color:#b8b0b5}
+html[data-theme=dark] .tools{background:#42454d;border-color:#5c6068;color:#d4ccd1}
+html[data-theme=dark] .source{background:#41454d;border-color:#5d6168;color:#e8e4e6}
+html[data-theme=dark] .composer{background:linear-gradient(180deg,#3b3e46 0%,#363941 100%);border-top-color:#555961}
+html[data-theme=dark] .suggestions button{background:#40434a;border-color:#61656d;color:#f0dbe2}
+html[data-theme=dark] .inputbox{background:#40444b;border-color:#727883;box-shadow:0 4px 18px rgba(0,0,0,.18)}
+html[data-theme=dark] .inputbox textarea{background:#40444b;color:#f4eff1}
+html[data-theme=dark] .inputbox:focus-within{border-color:#d67b91;box-shadow:0 0 0 3px rgba(214,123,145,.12)}
+html[data-theme=dark] .side-panel-head b{color:#d7c0c8}
+html[data-theme=dark] .side-panel-head button{background:#3f434a;border-color:#5d626a;color:#f0d6de}
+html[data-theme=dark] .sidecard{background:#3b3f46;border-color:#5e636b;box-shadow:0 14px 28px rgba(0,0,0,.18)}
+html[data-theme=dark] .side-title{background:linear-gradient(180deg,#444850 0%,#3f434b 100%);border-bottom-color:#595d66;color:#f0d6de}
+html[data-theme=dark] .gpa-main,html[data-theme=dark] .mini,html[data-theme=dark] .tool-grid button,html[data-theme=dark] .impact-box,html[data-theme=dark] .result-kpis div{background:#464a52;border-color:#61656e;color:#f3eff1}
+html[data-theme=dark] .mini input{color:#ffdce5}
+html[data-theme=dark] .mini label,html[data-theme=dark] .gpa-main small{color:#c7c0c5}
+html[data-theme=dark] .bar{background:#4b4f56;border-color:#5d626a}
+html[data-theme=dark] .bar i{background:linear-gradient(90deg,#c55f76,#df91a4)}
+html[data-theme=dark] .status{background:#214c39;border-color:#35644e;color:#cfeedd}
+html[data-theme=dark] .status.warn{background:#5b4148;border-color:#7f5a64;color:#ffe2e8}
+html[data-theme=dark] .long{background:linear-gradient(180deg,#bc556c 0%,#a8465c 100%);border-color:#c06b7e;color:white}
+html[data-theme=dark] .impact-box.bad{background:#5b3f47;border-color:#855864;color:#ffe3e9}
+html[data-theme=dark] .result{background:#3c4047;border-color:#5f636c;box-shadow:0 16px 30px rgba(0,0,0,.18)}
+html[data-theme=dark] .result-head{background:linear-gradient(110deg,#b14a62,#cf748a)}
+html[data-theme=dark] .result-body{background:#3c4047}
+html[data-theme=dark] .result th{background:#4a4f57;color:#ece6e9}
+html[data-theme=dark] .result td,html[data-theme=dark] .result th{border-bottom-color:#585d65}
+html[data-theme=dark] .result tr:nth-child(even){background:#43474f}
+html[data-theme=dark] .grade{background:#5b434c;color:#ffdce5}
+html[data-theme=dark] .grade.good{background:#27523f;color:#d8f5e4}
+html[data-theme=dark] .grade.bad{background:#6b404a;color:#ffe0e7}
+html[data-theme=dark] dialog{background:#3b3f47;border-color:#61656d;color:#f2edf0;box-shadow:0 18px 38px rgba(0,0,0,.26)}
+html[data-theme=dark] .modal-head{background:linear-gradient(180deg,#454952 0%,#3d4149 100%);border-bottom-color:#5a5f68}
+html[data-theme=dark] .modal-body input[type=number],html[data-theme=dark] .modal-body select{background:#464a52;border-color:#62666e;color:#f2edf0}
+html[data-theme=dark] .toast{background:#d06a80;color:white}
+
+/* Compact scenario status badges; keep the panel width unchanged. */
+.scenario-status-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:6px 0 8px}
+.side .scenario-status-row #sideStatus,.side .scenario-status-row #impact{display:inline-flex;align-items:center;justify-content:center;min-height:24px;font-size:10px;line-height:1.3;font-weight:650;padding:4px 6px;margin:0;border-radius:999px;white-space:nowrap;max-height:none;overflow:visible}
+.side .scenario-status-row #impact{background:#e7f5ec;border:1px solid #cae6d4;color:#277a4c}
+.side .scenario-status-row #impact.bad{background:#fff3f4;border-color:#efcad3;color:#9a2b47}
+html[data-theme=dark] .side .scenario-status-row #impact{background:#214c39;border-color:#35644e;color:#cfeedd}
+html[data-theme=dark] .side .scenario-status-row #impact.bad{background:#5b4148;border-color:#7f5a64;color:#ffe2e8}
+
+/* What-If v7: isolated simulator and temporary robot feedback */
+#modal.whatif{width:min(880px,94vw);max-height:92dvh}
+#modal.whatif .modal-body{padding:16px 20px 20px}
+.whatif-intro{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.whatif-intro .muted{font-size:12px}.whatif-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(225px,1fr);gap:22px;align-items:start}
+.whatif .slider-kpis{margin:11px 0 6px}.whatif .slider-kpis>div{min-width:0}.whatif .slider-kpis strong{font-variant-numeric:tabular-nums;font-size:25px}.whatif .slider-kpis.pending strong{opacity:.5;transition:opacity .18s}
+.preview-status{min-height:24px;display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin:3px 0 10px}.preview-status.error{color:var(--red)}
+.whatif .slider-row{padding:10px 0 8px}.whatif .slider-row:last-child{border:0}.whatif .slider-row .line{margin-bottom:6px}.whatif .slider-row .line b{font-size:13px}.whatif .slider-line{gap:0}.whatif input[type=range]{appearance:none;width:100%;height:7px;border-radius:99px;margin:8px 0;background:linear-gradient(to right,var(--red) 0%,var(--red) var(--fill),var(--line) var(--fill),var(--line) 100%);cursor:pointer}.whatif input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border:2px solid var(--surface);border-radius:50%;background:var(--red);box-shadow:0 0 0 1px var(--red);transition:transform .13s}.whatif input[type=range]::-moz-range-thumb{width:14px;height:14px;border:2px solid var(--surface);border-radius:50%;background:var(--red)}.whatif input[type=range]:active::-webkit-slider-thumb{transform:scale(1.2)}.whatif .range-labels{margin:3px 0 0;gap:2px}.whatif .range-labels span{flex:1;text-align:center}.whatif .range-labels span:first-child{text-align:left}.whatif .range-labels span:last-child{text-align:right}.whatif .range-labels .selected{color:var(--accent);font-weight:750}.actual-row{background:var(--soft);border:1px solid var(--border)!important;border-radius:9px;padding:9px 10px!important;margin:3px 0}.actual-row .line{margin:0!important}.actual-tag{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;margin-top:5px}.actual-tag svg{width:13px;height:13px}.slider-value{min-width:65px;text-align:center;font-variant-numeric:tabular-nums}.whatif .slider-note{margin:8px 0 0;font-size:11px;color:var(--muted)}
+.robot-panel{position:sticky;top:8px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:13px;padding:9px 0 0}.robot-caption{text-align:center}.robot-caption b{display:block;font-size:13px;color:var(--dark)}.robot-caption small{display:block;font-size:11px;color:var(--muted)}.robot-art{width:100px;height:100px;display:grid;place-items:center;border-radius:30px;background:var(--soft);border:1px solid var(--border);position:relative;animation:robotFloat 3.6s ease-in-out infinite}.robot-art svg{width:78px;height:78px;stroke:none;overflow:visible}.robot-art .robot-eye{transform-box:fill-box;transform-origin:center;animation:robotBlink 5.2s infinite}.robot-panel[data-state=loading] .robot-art{animation:robotFloat 1.2s ease-in-out infinite}.robot-panel[data-state=loading] .robot-eye{animation:robotBlink .9s infinite}.robot-bubble{align-self:stretch;position:relative;min-height:105px;padding:13px 14px;background:var(--soft);border:1px solid var(--border);border-radius:13px;box-shadow:var(--shadow);font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}.robot-bubble::before{content:'';position:absolute;top:-7px;left:calc(50% - 6px);width:12px;height:12px;transform:rotate(45deg);background:var(--soft);border-left:1px solid var(--border);border-top:1px solid var(--border)}.robot-private{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;text-align:center}.robot-private svg{width:13px;height:13px}.robot-panel[data-state=done] .robot-bubble{animation:robotReveal .25s ease-out}.whatif .modal-foot{z-index:2;align-items:center}.whatif .modal-foot .footlink{margin-right:auto}.whatif button:disabled{opacity:.45;cursor:not-allowed;filter:none}@keyframes robotFloat{50%{transform:translateY(-4px)}}@keyframes robotBlink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.12)}}@keyframes robotReveal{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:650px){.whatif-layout{grid-template-columns:1fr;gap:10px}.robot-panel{position:static;display:grid;grid-template-columns:75px minmax(0,1fr);gap:8px;padding:8px 0}.robot-art{width:68px;height:68px;border-radius:20px;grid-column:1;grid-row:1/3}.robot-art svg{width:55px;height:55px}.robot-caption{text-align:left;grid-column:2;grid-row:1}.robot-bubble{grid-column:2;grid-row:2;min-height:0}.robot-bubble::before{top:18px;left:-7px;transform:rotate(-45deg)}.robot-private{grid-column:2}.whatif .modal-foot{flex-wrap:wrap}.whatif .modal-foot .footlink{flex-basis:100%}.whatif .slider-kpis strong{font-size:20px}#modal.whatif .modal-body{padding:12px}}
+@media(prefers-reduced-motion:reduce){.robot-art,.robot-art .robot-eye,.robot-panel[data-state=loading] .robot-art,.robot-panel[data-state=loading] .robot-eye,.robot-panel[data-state=done] .robot-bubble{animation:none}.whatif *{transition:none!important}}
+
+/* V7.5: The robot is a sibling of the visible modal frame, inside the native
+   dialog top layer so it stays above the backdrop and outside the frame. */
+#modal:not(.whatif) .modal-frame{display:contents}
+#modal.whatif{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;padding:18px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,620px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:18px;align-items:center;pointer-events:none}
+#modal.whatif:not([open]){display:none}
+#modal.whatif .modal-frame{grid-column:2;grid-row:1;width:100%;max-height:100%;overflow:auto;border:1px solid var(--border);border-radius:15px;background:var(--surface);box-shadow:0 18px 70px #42142635;pointer-events:auto;scrollbar-width:thin}
+#modal.whatif .whatif-layout{display:block}
+#robotDock{grid-column:1;grid-row:1;align-self:end;justify-self:end;width:min(100%,270px);pointer-events:auto;min-width:0;margin-bottom:10px}
+#robotDock .robot-panel{position:relative;inset:auto;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:0}
+#robotDock .robot-art{order:3;width:98px;height:98px;margin-left:2px;background:transparent;border:0;filter:drop-shadow(0 6px 8px #24111c44);border-radius:0}
+#robotDock .robot-art svg{width:98px;height:98px}
+#robotDock .robot-caption{order:4;text-align:left;padding-left:6px;color:#fff}
+#robotDock .robot-caption b,#robotDock .robot-caption small{color:#fff;text-shadow:0 1px 4px #0009}
+#robotDock .robot-private{order:2;color:#fff;font-size:10px;padding-left:5px;text-shadow:0 1px 4px #0009}
+#robotDock .robot-bubble{order:1;background:var(--surface);border-color:var(--border);font-size:13px;min-height:0;padding:12px 14px;box-shadow:0 9px 30px #21101d30}
+#robotDock .robot-bubble::before{top:auto;bottom:-7px;left:39px;transform:rotate(225deg);background:var(--surface)}
+#robotDock .robot-mode{font-size:10px;font-weight:700;color:var(--accent);margin-bottom:5px;line-height:1.4}
+#robotDock #robotSpeech{max-height:min(37dvh,290px);overflow:auto;scrollbar-width:thin}
+#robotDock [data-state=done] .robot-bubble{border-color:var(--red)}
+@media(max-width:1200px) and (min-width:761px){#modal.whatif{grid-template-columns:minmax(210px,270px) minmax(0,620px);justify-content:center;gap:14px}}
+@media(max-width:760px){#modal.whatif{padding:10px;grid-template-columns:minmax(0,620px);grid-template-rows:minmax(0,1fr) auto;justify-content:center;gap:10px;align-items:center}#modal.whatif .modal-frame{grid-column:1;grid-row:1;align-self:stretch}#robotDock{grid-column:1;grid-row:2;width:100%;margin:0;align-self:end}#robotDock .robot-panel{display:grid;grid-template-columns:64px minmax(0,1fr);gap:3px 9px;align-items:center}#robotDock .robot-art{grid-column:1;grid-row:1/3;width:60px;height:60px;margin:0}#robotDock .robot-art svg{width:60px;height:60px}#robotDock .robot-caption{display:none}#robotDock .robot-bubble{grid-column:2;grid-row:1;padding:9px 11px;font-size:12px}#robotDock .robot-bubble::before{top:18px;bottom:auto;left:-7px;transform:rotate(-45deg)}#robotDock .robot-private{grid-column:2;grid-row:2;padding:0}#robotDock #robotSpeech{max-height:22dvh}#modal.whatif .modal-head{padding:10px 14px}#modal.whatif .modal-foot{padding:10px 12px}}
+
+/* V7.5 — focus backdrop, compact semester grid and animated speech. */
+#modal.whatif::backdrop{background:rgba(30,20,28,.59);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#modal.whatif .modal-frame{display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 90px #170b1a66;animation:simFrameIn .22s ease-out}
+#modal.whatif .modal-head,#modal.whatif .modal-foot{flex:none;position:relative;top:auto;bottom:auto}
+#modal.whatif .modal-body{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:12px 18px 10px}
+#modal.whatif .whatif-intro,#modal.whatif .slider-kpis,#modal.whatif .preview-status{flex:none}
+#modal.whatif .slider-kpis{margin:9px 0 4px}
+#modal.whatif .slider-kpis>div{padding:7px 10px}
+#modal.whatif .slider-kpis strong{font-size:24px;line-height:1.2}
+#modal.whatif .whatif-layout{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 2px 2px}
+.sim-section-title{display:flex;align-items:center;gap:7px;margin:8px 0 6px;font-size:12px;color:var(--dark);font-weight:750}
+.sim-section-title .sim-count{color:var(--muted);font-size:11px;font-weight:500}
+.sim-section-title svg{width:14px;height:14px}
+.sim-course-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+#modal.whatif .slider-row{border:1px solid var(--border);border-radius:10px;padding:6px 10px 5px;background:var(--surface);min-width:0;margin:0}
+#modal.whatif .slider-row .line{gap:6px;margin:0 0 1px;min-height:22px}
+#modal.whatif .slider-row .line b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#modal.whatif .slider-row .line .muted{white-space:nowrap;font-size:10px}
+#modal.whatif .slider-value{flex:none;min-width:53px;font-size:11px;padding:2px 5px}
+#modal.whatif input[type=range]{margin:7px 0 5px}
+#modal.whatif .range-labels{font-size:10px;margin:1px 0 0;line-height:1.2}
+#modal.whatif .actual-row{background:var(--soft);padding:6px 10px!important}
+#modal.whatif .actual-row .actual-tag{font-size:10px;margin-top:2px}
+#modal.whatif .slider-note{font-size:10px;margin:6px 0 0}
+#robotDock{animation:simDockIn .32s ease-out;filter:drop-shadow(0 7px 14px #160b1830)}
+#robotDock .robot-bubble{white-space:normal;box-shadow:0 9px 32px #180c194d}
+#robotDock #robotSpeech{white-space:pre-wrap;overflow-wrap:anywhere}
+#robotDock .robot-panel[data-state=loading] .robot-mode::after{content:' …';animation:robotThinking 1.1s ease-in-out infinite}
+@keyframes simFrameIn{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes simDockIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes robotThinking{50%{opacity:.25}}
+@media(min-width:1100px){#modal.whatif{grid-template-columns:minmax(215px,1fr) minmax(0,820px) minmax(0,1fr);gap:16px}}
+@media(min-width:761px) and (max-width:1099px){#modal.whatif{grid-template-columns:minmax(185px,240px) minmax(0,820px);gap:12px}}
+@media(max-width:760px){#modal.whatif .modal-frame{max-height:100%;align-self:center}#modal.whatif .modal-body{padding:10px 12px}#modal.whatif .slider-kpis strong{font-size:20px}}
+@media(max-width:540px){.sim-course-grid{grid-template-columns:1fr}#modal.whatif .slider-kpis>div{padding:6px 7px}#modal.whatif .slider-kpis small{font-size:10px}#modal.whatif .whatif-intro .demo{font-size:9px}#modal.whatif .slider-kpis strong{font-size:19px}}
+@media(prefers-reduced-motion:reduce){#modal.whatif .modal-frame,#robotDock,#robotDock .robot-mode::after{animation:none!important}}
+
+@media(min-width:761px) and (max-height:740px){#modal.whatif{padding-block:12px}#modal.whatif .modal-head,#modal.whatif .modal-foot{padding-block:9px}#modal.whatif .modal-body{padding-block:8px}#modal.whatif .slider-kpis{margin-top:6px}#modal.whatif .sim-course-grid{row-gap:5px}#modal.whatif .slider-row{padding-block:4px}#modal.whatif .sim-section-title{margin-block:6px 4px}}
+/* V7.6: anchored speech transitions and stable layout during typewriter rendering. */
+#robotDock .robot-bubble{transform-origin:44px 100%;will-change:transform,opacity}
+#robotDock .robot-panel[data-state=done] .robot-bubble{animation:none}
+#robotDock .robot-speech-stack{display:grid;min-width:0}
+#robotDock #robotMeasure,#robotDock #robotSpeech{grid-area:1/1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:min(37dvh,290px);scrollbar-width:thin}
+#robotDock #robotMeasure{visibility:hidden;pointer-events:none;overflow:hidden}
+#robotDock #robotSpeech{overflow:auto;scrollbar-gutter:stable}
+#robotDock #robotMeasure{scrollbar-gutter:stable;overflow:auto}
+#robotDock .robot-panel[data-state=loading] .robot-art{animation-duration:2s}
+#robotDock .robot-panel[data-state=loading] .robot-eye{animation-duration:3s}
+@media(max-width:760px){#robotDock .robot-bubble{transform-origin:0 24px}#robotDock #robotMeasure,#robotDock #robotSpeech{max-height:22dvh}}
+@media(prefers-reduced-motion:reduce){#robotDock .robot-bubble{will-change:auto}#robotSpeech.typing::after{animation:none!important}}
+/* A blinking cursor follows the text as it is revealed. */
+#robotSpeech.typing::after{content:'';display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-.12em;background:var(--red);animation:blink .7s steps(2) infinite}
+.hrow :is(.pin, .history-manage) {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 32px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.hrow :is(.pin, .history-manage):is(:hover, :focus-visible) {
+  background: var(--soft);
+  color: var(--accent);
+  opacity: 1;
+}
+.hrow .pin.on { color: var(--accent); }
+.hrow .pin.on svg { fill: currentColor; }
+.history-rename-form { display: grid; gap: 6px; }
+.history-rename-form input {
+  width: 100%;
+  padding: 9px 11px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.history-delete { margin-inline-end: auto; }
+.history-delete-title { overflow-wrap: anywhere; }
+:root { --portal-red: #941b2e; --portal-red-deep: #701324; }
+html:not([data-theme=dark]) { --red: var(--portal-red); --dark: var(--portal-red-deep); --accent: var(--portal-red); }
+html:not([data-theme=dark]) .rail { background: linear-gradient(180deg, var(--portal-red), var(--portal-red-deep)); }
+html:not([data-theme=dark]) :is(.modal-head, .result-head, .long) { background: var(--portal-red); }
+@media (max-height: 570px) {
+  .rail { gap: 4px; padding-block: 6px; }
+  .rail button { height: 34px; flex: none; }
+  .rail-brand { margin-bottom: 0; }
+}
+
+/* Profile uses the same surfaces in light and dark mode. */
+#modal.academic-profile-dialog {
+  width: min(32rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+#modal.academic-profile-dialog .modal-head {
+  padding: 1.1rem 1.4rem 0;
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 0;
+}
+.academic-profile-dialog #modalTitle {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+#modal.academic-profile-dialog .modal-head .iconbtn {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  background: var(--soft);
+}
+#modal.academic-profile-dialog .modal-head .iconbtn:hover {
+  color: var(--ink);
+}
+#modal.academic-profile-dialog .modal-body {
+  padding: .2rem 1.4rem 1.2rem;
+}
+.academic-profile-context {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: .83rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.academic-profile-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: .8rem;
+  margin: 0 0 1.3rem;
+}
+.academic-profile-metrics > div {
+  min-width: 0;
+  padding: .8rem .9rem;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.academic-profile-metrics dt {
+  color: var(--muted);
+  font-size: .77rem;
+  font-weight: 600;
+}
+.academic-profile-metrics dd {
+  margin: .14rem 0 0;
+  color: var(--ink);
+  font-size: clamp(1.45rem, 4vw, 2rem);
+  line-height: 1.25;
+  letter-spacing: -.035em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.academic-profile-metrics small {
+  color: var(--muted);
+  font-size: .77rem;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+.academic-profile-progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: .55rem 0 .2rem;
+  accent-color: var(--accent);
+}
+.academic-profile-current { margin: 0 0 1rem; }
+.academic-profile-current > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .75rem;
+  padding: 0 0 .55rem;
+  border-bottom: 1px solid var(--border);
+}
+.academic-profile-current dt { font-size: .88rem; font-weight: 600; }
+.academic-profile-current dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.academic-profile-goals h2 {
+  margin: 0;
+  font-size: .95rem;
+  font-weight: 700;
+}
+.academic-profile-goals dl {
+  margin: .3rem 0 0;
+}
+.academic-profile-goals dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem;
+  padding: .62rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.academic-profile-goals dt {
+  font-size: .88rem;
+  font-weight: 500;
+}
+.academic-profile-goals dd {
+  margin: 0;
+  text-align: right;
+  font-size: .98rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.academic-profile-goals dd small, .academic-profile-status {
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 500;
+}
+.academic-profile-status { margin: -.6rem 0 .9rem; }
+#modal.academic-profile-dialog .modal-foot {
+  justify-content: flex-start;
+  padding: 0 1.4rem 1.2rem;
+  border: 0;
+  background: var(--surface);
+}
+#modal.academic-profile-dialog .modal-foot:empty { display: none; }
+.academic-profile-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 .55rem;
+  margin-left: -.55rem;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: .84rem;
+  font-weight: 600;
+}
+.academic-profile-link:hover { background: var(--soft); }
+@media (max-width: 380px) {
+  .academic-profile-metrics { gap: .5rem; }
+  .academic-profile-metrics > div { padding-inline: .65rem; }
+  #modal.academic-profile-dialog :is(.modal-body, .modal-head, .modal-foot) { padding-inline: 1rem; }
+}
+.rail .rail-brand { font-size: 23px; letter-spacing: -1px; color: white; }
+.rail button.rail-brand { height: 36px; flex: none; margin-bottom: 0; }
+@media (max-width: 420px) { #advisorMode { max-width: 7rem; text-align: center; line-height: 1.25; } }
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/advisor/regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/advisor/semibold.ttf") format("truetype");
+}
+.answer {
+  font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+}
+.answer :is(.sender, .tools summary, .result-head, .status, .grade, strong, b) { font-weight: 600; }
+.answer .sender span { font-size: 11px; }
+.answer .prose { font-size: 14px; line-height: 1.65; }
+.live-advisor-card { margin-top: .65rem; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--soft); }
+.live-advisor-card h3 { margin: 0; font-size: .95rem; }
+.live-advisor-card p { margin: .35rem 0; overflow-wrap: anywhere; }
+.live-advisor-result .result-head { font-size: 13px; }
+.result.live-advisor-result .result-head .status { flex: none; }
+.live-advisor-result .result-body { font-size: 13px; line-height: 1.6; }
+.live-advisor-result .result-body > p { margin: 0 0 .6rem; }
+.live-advisor-result .result-body > p:last-child { margin-bottom: 0; }
+.live-advisor-result .live-advisor-table + p { margin-top: .6rem; }
+.live-advisor-result .result-kpis > div { display: flex; flex-direction: column; }
+.live-advisor-result .result-kpis strong { margin-top: auto; font-size: 21px; letter-spacing: 0; }
+.live-result-context { margin: .55rem .85rem; font-size: 12px; }
+.live-grade-origin { display: block; margin-top: .1rem; font-size: 11px; }
+.live-result-details { margin: .55rem 0; font-size: 12px; }
+.live-advisor-result .live-result-details { margin: .55rem .85rem; }
+.live-result-details summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.answer .live-result-details[open] > .prose { margin-top: .5rem; font-size: 13px; line-height: 1.6; }
+.prose.live-advisor-prose { white-space: normal; overflow-wrap: anywhere; }
+.live-advisor-prose :is(p, ol, ul) { margin: 0 0 .75rem; }
+.live-advisor-prose :is(ol, ul) { padding-inline-start: 1.35rem; }
+.live-advisor-prose li + li { margin-top: .2rem; }
+.live-advisor-prose h3 { font-size: 15px; font-weight: 600; margin: .85rem 0 .35rem; }
+.live-advisor-prose code { padding: .08em .28em; border-radius: 4px; background: var(--soft); }
+.live-advisor-prose > :last-child { margin-bottom: 0; }
+.live-advisor-table { overflow-x: auto; max-width: 100%; }
+.live-advisor-table table { border-collapse: collapse; width: 100%; font-size: 12px; line-height: 1.5; }
+.live-advisor-result :is(.live-advisor-table td, .result-body strong, .result-kpis strong),
+.live-advisor-card .live-advisor-table td { font-variant-numeric: tabular-nums; }
+.live-advisor-table th, .live-advisor-table td { text-align: left; vertical-align: top; padding: .35rem .45rem; border-bottom: 1px solid var(--border); min-width: 4rem; }
+.live-advisor-notice { color: var(--muted); padding: .65rem; }
+.live-advisor-more { margin: .6rem 0; }
+@media (max-width: 520px) {
+  .live-advisor-result .result-kpis strong { font-size: 18px; }
+}
+</style></head><body><div class="app"><aside class="rail" aria-label="Công cụ"><button type="button" class="rail-brand" data-act="portal" data-tip="Về cổng sinh viên" hidden>E.</button><div class="rail-brand" id="standaloneBrand" aria-hidden="true">E.</div><button data-act="new" data-tip="Trò chuyện mới" data-i="new"></button><button type="button" data-act="history" data-tip="Thu gọn lịch sử hội thoại" aria-controls="history" aria-expanded="true" id="railHistory" data-i="left"></button><button data-act="search" data-tip="Tìm kiếm hội thoại" data-i="search"></button><div class="rail-rule"></div><button data-act="overview" data-tip="Hồ sơ học vụ" data-i="cap"></button><button data-act="edit" data-tip="What-If Simulator" data-i="sliders"></button><button type="button" id="railSide" data-act="side" data-tip="Thu gọn tổng quan học vụ" data-i="right" aria-controls="side" aria-expanded="true"></button><div class="spacer"></div><button id="arcadeBtn" type="button" data-tip="EduHub Arcade · Chơi game" aria-label="Mở game trong tab mới"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12a4 4 0 0 1 3.9 3.1l1 4.6a3 3 0 0 1-5.1 2.7L15.5 15h-7l-2.3 2.4a3 3 0 0 1-5.1-2.7l1-4.6A4 4 0 0 1 6 7z"/><path d="M6 10v4m-2-2h4m8-1h.01m3 2h.01"/></svg></button><button data-act="theme" id="themeBtn" data-tip="Chuyển sang Dark Mode" data-i="moon"></button></aside><aside class="history" id="history"><div class="history-inner"><div class="brand"><div>EduHub AI<small>ACADEMIC ADVISOR</small></div></div><div class="search" id="searchBox" hidden><span data-i="search"></span><input id="search" maxlength="255" placeholder="Tìm cuộc hội thoại" aria-label="Tìm hội thoại"></div><div class="hist-scroll" id="histList"></div><div class="hist-foot"><span id="historySemester">HỌC KỲ 1 · 2026–2027</span><br>Không gian học tập cá nhân</div></div></aside><main class="shell"><div class="work"><section class="chat"><div class="chathead"><div class="ai-mark" data-i="spark"></div><div><b>EduHub AI</b><small><i class="dot"></i> Academic Assistant</small></div><div class="spacer"></div><span class="demo" id="advisorMode">MÔ PHỎNG AGENT</span></div><div class="messages" id="messages"><div class="thread" id="thread"></div></div><div class="composer"><div class="composer-inner"><div class="suggestions" id="followups" aria-label="Gợi ý hỏi tiếp"></div><form class="inputbox" id="chatForm"><textarea id="prompt" rows="2" maxlength="2000" placeholder="Hỏi EduHub về môn học, quy chế, GPA hoặc kế hoạch của bạn…" aria-label="Nhập câu hỏi"></textarea><button type="submit" class="send" id="send" title="Gửi" data-i="send"></button></form><div class="composer-note">Demo tương tác · AI, RAG và tool calling được mô phỏng cục bộ, không kết nối máy chủ.</div></div></div></section><aside class="side" id="side"><div class="side-inner"><div class="side-panel-head"><b>Tổng quan học vụ</b><button type="button" id="sideCollapse" data-act="side" title="Thu gọn tổng quan học vụ" aria-label="Thu gọn tổng quan học vụ" aria-controls="side"><span data-i="chevright"></span></button></div><section class="sidecard"><div class="side-title"><span data-i="grid"></span> Tổng quan</div><div class="pad"><div class="gpa-main"><div><small>GPA tích lũy thực tế</small><span class="muted" id="summaryCredits">60 TC tính GPA</span></div><b id="summaryGpa">2.70</b></div><div class="mini-grid"><div class="mini"><label>Mục tiêu kỳ</label><strong id="term">3.50</strong><span class="readonly" title="Chỉ đọc · chỉnh tại Profile cá nhân" data-i="lock"></span></div><div class="mini"><label>Mục tiêu tốt nghiệp</label><strong id="grad">3.20</strong><span class="readonly" title="Chỉ đọc · chỉnh tại Profile cá nhân" data-i="lock"></span></div></div><div class="line" style="margin-top:12px"><span class="muted">Tiến độ tín chỉ</span><b id="summaryProgress" style="font-size:12px">60/120</b></div><div class="bar" id="summaryBar"><i style="width:50%"></i></div><small class="muted" id="summaryNotice" aria-live="polite" hidden></small></div></section><section class="sidecard scenario-side"><div class="side-title"><span data-i="target"></span> Kết quả mô phỏng</div><div class="pad" id="sideResult"><div class="muted" id="scenarioEmpty">Chưa có kịch bản trong hội thoại.</div><div id="scenarioData" hidden><div class="scenario-tag" id="scenarioTag">Giả định</div><div class="line"><span>GPA kỳ dự kiến</span><b id="sideTerm">—</b></div><div class="line"><span>GPA tích lũy cuối kỳ</span><b id="sideCum">—</b></div><div class="scenario-status-row"><span class="status" id="sideStatus"></span><span class="impact-box" id="impact"></span></div><div class="long"><small>42 TC tiếp theo cần trung bình</small><strong id="sideRemain">—</strong> <span style="font-size:12px">/ 4.00</span><small id="remainNote"></small></div></div></div></section><section class="sidecard"><div class="side-title"><span data-i="bolt"></span> Công cụ nhanh</div><div class="pad tool-grid"><button data-draft="Tôi cần thi bao nhiêu điểm nếu điểm quá trình là 6 và muốn tổng kết 7?" data-exam-preset><span data-i="calc"></span>Tính điểm thi</button><button data-goal-draft><span data-i="target"></span>Tìm phương án đạt GPA</button><button data-draft="Hãy phân tích tiên quyết của các môn trong kỳ này. Với từng môn, cho tôi biết môn tiên quyết là gì và nếu trượt thì ảnh hưởng môn nào tiếp theo."><span data-i="network"></span>Phân tích tiên quyết</button><button data-draft="Hãy phân tích mục tiêu GPA tốt nghiệp của tôi."><span data-i="cap"></span>Mục tiêu tốt nghiệp</button><button data-draft="Hãy đánh giá tình hình học tập hiện tại của tôi."><span data-i="chart"></span>Đánh giá học tập</button></div></section><div class="muted side-note" id="sideNote">Dữ liệu mẫu · Giả định không thay đổi điểm thực tế.</div></div></aside></div></main></div><dialog id="modal" aria-labelledby="modalTitle"><div id="modalFrame" class="modal-frame"><div class="modal-head"><b id="modalTitle"></b><button class="iconbtn" data-act="close" data-i="x" title="Đóng"></button></div><div class="modal-body" id="modalBody"></div><div class="modal-foot" id="modalFoot"></div></div><aside id="robotDock" hidden></aside></dialog><div class="toast" id="toast" role="status"></div>
+<script src="./advisor-live.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icons={spark:'<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/>',left:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',right:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',new:'<path d="M12 20H5a2 2 0 01-2-2V5a2 2 0 012-2h7m4 0l5 5-10 10-5 1 1-5z"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',pin:'<path d="m16 3 5 5-4 1-3 5-1 4-7-7 4-1 5-3 1-4zM9 15l-6 6"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',calc:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h1m6 0h1M8 15h1m6 0h1M8 19h1m6 0h1"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',network:'<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5H5v5m7-5h7v5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/>',send:'<path d="m3 11 18-8-8 18-3-7-7-3zM10 14 21 3"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',x:'<path d="m6 6 12 12M18 6 6 18"/>',book:'<path d="M12 5C9 2 5 3 2 4v16c4-2 7-2 10 0 3-2 6-2 10 0V4c-3-1-7-2-10 1zm0 0v15"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',sliders:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="9" cy="18" r="2" fill="white"/>',check:'<path d="m5 12 4 4L19 6"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',chat:'<path d="M20 11a8 8 0 01-8 8H4l2-5a8 8 0 1114-3z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};Object.assign(icons,{cap:'<path d="m2 9 10-5 10 5-10 5-10-5zm4 3v5c3 3 9 3 12 0v-5m4-3v7"/>',moon:'<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',chevright:'<path d="M9 6l6 6-6 6"/>',chart:'<path d="M3 3v18h18M7 16l5-5 4 2 5-7"/>',refresh:'<path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/>',up:'<path d="M7 10v11H3V10h4zm0 0 5-7c2 0 3 1 2 5h5a2 2 0 012 2l-2 9H7"/>',down:'<path d="M7 14V3H3v11h4zm0 0 5 7c2 0 3-1 2-5h5a2 2 0 002-2l-2-9H7"/>'});const ico=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${icons[n]||icons.spark}</svg>`;function hydrate(root=document){root.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ico(e.dataset.i))}hydrate();$('#railHistory').innerHTML=ico('left');
+const courses=['Spring Boot','Database Systems','Computer Networks','Software Engineering','English','Data Structures'],vals=[0,1,1.5,2,2.5,3,3.5,4],letters=['F','D','D+','C','C+','B','B+','A'],base=[4,4,2.5,3.5,3.5,3.5],grade=v=>letters[vals.indexOf(v)]||'—',fmt=v=>Number(v).toFixed(2),ceil=v=>Math.ceil((v-1e-9)*100)/100,calc=(g,grad)=>{let s=g.reduce((a,b)=>a+b,0)*3;return {term:s/18,cum:(162+s)/78,remain:(grad*120-162-s)/42}},normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/,/g,'.');const fresh=()=>({grades:[...base],locked:[false,false,true,false,false,false],term:3.5,grad:3.2,hasScenario:false});const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);let store;try{store=JSON.parse(localStorage.getItem('eduhub-v5')||'null')}catch{}if(!store||!Array.isArray(store.sessions)||!store.sessions.length){store={sessions:[{id:id(),title:'Kế hoạch GPA kỳ này',pin:true,state:fresh(),messages:[]},{id:id(),title:'Hỏi đáp điều kiện tiên quyết',pin:false,state:fresh(),messages:[{role:'user',text:'Điều kiện tiên quyết là gì?'},{role:'ai',text:'Môn tiên quyết là môn cần hoàn thành theo quy định trước khi học một môn phụ thuộc. Ví dụ minh họa: Spring Boot → Microservices. Điều kiện cụ thể phải đối chiếu chương trình đào tạo của bạn.',tools:[['search_regulations','Tra cứu tài liệu mẫu'],['get_curriculum','Đọc chuỗi môn minh họa']],card:'source'}]}],current:null};store.current=store.sessions[0].id}// Profile owns both official GPA goals. AI only reads this mock projection.
+// The simulator uses its own sample goals and course data.
+function readProfileGoals(){const validGoal=(value,fallback)=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=4?Number(value):fallback;return {termGoal:validGoal(store.termGoal,3.5),graduationGoal:validGoal(store.graduationGoal,3.2)}}
+let current=store.sessions.find(s=>s.id===store.current)||store.sessions[0],busy=false,controller=null,seq=0;const thread=$('#thread'),msgs=$('#messages');function persist(){store.current=current.id;try{localStorage.setItem('eduhub-v5',JSON.stringify(store))}catch{}}function sync(){const s=current.state,goals=readProfileGoals(),v={g:s.preview?.g||s.grades,term:goals.termGoal,grad:goals.graduationGoal},c=calc(v.g,v.grad);renderAcademicSummary();$('#scenarioEmpty').hidden=!!s.hasScenario;$('#scenarioData').hidden=!s.hasScenario;$('#sideTerm').textContent=fmt(c.term);$('#scenarioEmpty').textContent='Chưa có kịch bản trong hội thoại.';$('#sideResult').querySelector('#scenarioData').setAttribute('aria-label',s.preview?'Phương án đề xuất chưa áp dụng':'Kịch bản giả định');$('#scenarioTag').textContent=s.preview?'Đề xuất · chưa áp dụng':'Giả định';$('#sideCum').textContent=fmt(c.cum);$('#sideRemain').textContent=fmt(Math.max(0,ceil(c.remain)));$('#sideStatus').textContent=c.term+1e-9>=v.term?'Đạt mục tiêu '+fmt(v.term):'Chưa đạt mục tiêu '+fmt(v.term);$('#sideStatus').className='status'+(c.term+1e-9>=v.term?'':' warn');$('#remainNote').textContent=c.remain>4?'Vượt cận 4.00 của kế hoạch mẫu':v.g.includes(0)?'Có điểm F · chưa xét học lại':'Cận trung bình · chưa xét tổ hợp điểm';$('#impact').className='impact-box'+(v.g[0]===0?' bad':'');$('#impact').title=v.g[0]===0?'Spring Boot (F): Microservices bị chặn trực tiếp; Cloud Architecture có thể bị ảnh hưởng.':'Không phát sinh chặn trong chuỗi tiên quyết mẫu.';$('#impact').textContent=v.g[0]===0?'Vướng tiên quyết':'Thỏa mãn tiên quyết';followups();persist()}
+icons.more = '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>';
+function hist() {
+  const query = normalize($('#search').value.trim());
+  const rows = store.sessions
+    .filter(session => normalize(session.title).includes(query))
+    .map(session => ({id: session.id, title: session.title, pinned: Boolean(session.pin)}));
+  renderAdvisorHistory($('#histList'), rows, {
+    ico, activeId: current.id, searching: Boolean(query),
+    open(id) {
+      const session = store.sessions.find(item => item.id === id);
+      if (session && switchTo(session)) closeMobilePanels();
+    },
+    pin(row) {
+      const session = store.sessions.find(item => item.id === row.id);
+      if (!session) return;
+      session.pin = !row.pinned;
+      persist();
+      hist();
+    },
+    manage(row) {
+      if (busy) {
+        toast('Hãy dừng hoặc chờ phản hồi hiện tại.');
+        return;
+      }
+      const session = store.sessions.find(item => item.id === row.id);
+      if (!session) return;
+      manageAdvisorHistory(row.title, {
+        modal,
+        onRename(title) {
+          session.title = title;
+          session.customTitle = true;
+          persist();
+          hist();
+          toast('Đã đổi tên hội thoại.', 'success');
+        },
+        onDelete: () => deleteSession(row.id),
+        onRestoreFocus() { focusHistoryAction(row.id, '.history-manage'); },
+      });
+    },
+  });
+}
+function followups(){let m=[...current.messages].reverse().find(m=>m.role==='ai');let q=m?.card==='impact'?['Nếu tôi học lại Spring Boot thì sao?','Tìm phương án bù GPA']:m?.card==='scenario'?['Nếu Spring Boot chỉ được B+ thì sao?','Phân tích mục tiêu GPA tốt nghiệp']:m?.card==='source'?['Giải thích cách tính GPA','Phân tích ảnh hưởng tiên quyết']:m?.kind==='exam'?['Điểm quá trình 8, muốn tổng kết 9, cần thi bao nhiêu?']:m?.kind==='review'?['Tìm phương án đạt GPA kỳ']:[];$('#followups').innerHTML=q.length?'<span class="follow-label">Gợi ý hỏi tiếp</span>'+q.map(x=>`<button data-prompt="${esc(x)}">${esc(x)}</button>`).join(''):''}const scroll=()=>{msgs.scrollTop=msgs.scrollHeight};function welcome(){thread.innerHTML=`<div class="welcome"><div class="ai-mark">${ico('spark')}</div><h2>Hôm nay bạn muốn tìm hiểu gì?</h2><p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p><div class="welcome-grid">${[['book','Điều kiện tiên quyết là gì?','Hỏi đáp học vụ'],['target','Tìm phương án đạt mục tiêu GPA học kỳ theo hồ sơ của tôi.','Tìm phương án đạt mục tiêu'],['network','Hãy phân tích tiên quyết của các môn trong kỳ này','Phân tích tiên quyết toàn kỳ'],['calc',liveProfileMode?liveExamPrompt:'Tôi cần thi bao nhiêu điểm nếu điểm quá trình là 6 và muốn tổng kết 7?','Tính điểm thi tối thiểu']].map(([i,q,t])=>`<button data-prompt="${esc(q)}">${ico(i)}${esc(t)}</button>`).join('')}</div></div>`}function userNode(text){let el=document.createElement('div');el.className='user';el.innerHTML=`<div class="bubble">${esc(text)}</div><div class="sv">SV</div>`;thread.append(el)}function aiNode(){let el=document.createElement('div');el.className='assistant';el.innerHTML=`<div class="ai-mark">${ico('spark')}</div><div class="answer"><div class="sender">EduHub AI <span>Academic Advisor</span></div><div class="trace"></div><div class="prose"></div><div class="extras"></div></div>`;thread.append(el);return el}function traceHTML(t){return t?.length?`<details class="tools"><summary>${ico('check')} Đã chạy ${t.length} công cụ mô phỏng</summary><div class="steps">${t.map(([n,d])=>`<div class="step">${ico('check')} <div>${esc(d)} <code>${esc(n)}</code></div></div>`).join('')}</div></details>`:''}
+function renderCard(m){if(m.card==='source')return `<div class="source"><b>Nguồn demo: Sổ tay học vụ (minh họa)</b><br>Quy tắc chính thức chưa được kết nối. Hãy đối chiếu quy chế và CTĐT thực tế.</div><div class="actions"><button class="btn" data-prompt="Phân tích ảnh hưởng tiên quyết">${ico('network')} Xem ví dụ trên hồ sơ mẫu</button></div>`;if(m.card==='impact'){let bad=m.g[0]===0;const rows=[['Spring Boot','—','Microservices',bad?'Chặn Microservices':'Thỏa mãn'],['Microservices','Spring Boot','Cloud Architecture',bad?'Có nguy cơ chậm chuỗi':'Thỏa mãn nếu đã qua Spring Boot'],['Cloud Architecture','Microservices','—','Phụ thuộc Microservices'],['Database','—','—','Không có ràng buộc mẫu'],['Software Engineering','—','—','Không có ràng buộc mẫu'],['English','—','—','Không có ràng buộc mẫu']];return `<div class="result"><div class="result-head">${ico('network')} Tiên quyết kỳ này</div><div class="result-body"><table><thead><tr><th>Môn</th><th>Tiên quyết</th><th>Môn sau</th><th>Trạng thái</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="grade ${r[3].includes('Chặn')?'bad':r[3].includes('Thỏa mãn')?'good':''}">${r[3]}</span></td></tr>`).join('')}</tbody></table><p class="muted">${bad?'Kịch bản hiện tại đang giả định Spring Boot = F, nên chuỗi Microservices → Cloud Architecture cần được chú ý.':'Kịch bản hiện tại thỏa mãn chuỗi tiên quyết mẫu. Chưa có lịch mở môn nên chưa suy ra thời gian tốt nghiệp.'}</p></div></div><div class="actions"><button class="btn" data-prompt="Tìm phương án GPA phù hợp nếu có một môn trong chuỗi tiên quyết bị trượt">Tìm phương án GPA</button><button class="btn" data-act="edit">Sửa giả định</button></div>`}if(m.card==='scenario'){let c=calc(m.g,m.grad),pass=c.term+1e-9>=m.term;return `<div class="result"><div class="result-head">${ico('book')} Kịch bản học tập <div class="spacer"></div><span class="status ${pass?'':'warn'}">${pass?'Đạt mục tiêu kỳ':'Chưa đạt mục tiêu kỳ'}</span></div><table><thead><tr><th>Học phần</th><th>TC</th><th>Điểm dự kiến</th><th>Hệ 4</th></tr></thead><tbody>${courses.map((n,i)=>`<tr><td>${n}${m.locked?.[i]?' <span class="muted">· cố định</span>':''}</td><td>3</td><td><span class="grade ${m.g[i]===0?'bad':m.g[i]>=3.5?'good':''}">${grade(m.g[i])}</span></td><td>${m.g[i].toFixed(1)}</td></tr>`).join('')}</tbody></table><div class="result-kpis"><div><small>GPA học kỳ</small><strong>${fmt(c.term)}</strong></div><div><small>GPA cuối kỳ</small><strong>${fmt(c.cum)}</strong></div><div><small>42 TC còn lại cần TB</small><strong>${fmt(Math.max(0,ceil(c.remain)))}</strong></div></div></div><div class="actions">${m.proposed?`<button class="btn primary" data-apply="${esc(JSON.stringify({g:m.g,term:m.term,grad:m.grad,locked:m.locked}))}">${ico('check')} Áp dụng phương án</button>`:''}<button class="btn" data-prompt="Tìm phương án khác">${ico('target')} Phương án khác</button><button class="btn" data-act="edit">${ico('sliders')} Sửa giả định</button></div>`}return ''}function finishNode(el,m){el.querySelector('.trace').innerHTML=traceHTML(m.tools);el.querySelector('.prose').textContent=m.text;el.querySelector('.extras').innerHTML=renderCard(m)+`<div class="msg-actions"><button data-copy="${esc(m.text)}" title="Sao chép">${ico('copy')}</button><button data-retry title="Tạo lại phản hồi">${ico('refresh')}</button><button data-vote="up" title="Hữu ích">${ico('up')}</button><button data-vote="down" title="Chưa hữu ích">${ico('down')}</button></div>`}function render(){thread.innerHTML='';if(!current.messages.length)welcome();else{thread.innerHTML='<div class="date">Cuộc trò chuyện · Dữ liệu học vụ mẫu</div>';current.messages.forEach(m=>{if(m.role==='user')userNode(m.text);else finishNode(aiNode(),m)})}hist();sync();requestAnimationFrame(scroll)}
+const T={profile:['get_academic_profile','Đọc hồ sơ học tập mẫu'],rag:['search_regulations','Truy xuất tài liệu quy chế mẫu'],curr:['get_curriculum','Đọc chương trình đào tạo mẫu'],impact:['analyze_prerequisites','Phân tích đồ thị tiên quyết'],sim:['simulate_gpa','Tính GPA theo trọng số tín chỉ'],solver:['solve_gpa_goal','Tìm tổ hợp điểm hợp lệ'],verify:['verify_scenario','Kiểm tra hai mục tiêu GPA'],exam:['solve_exam_score','Tính ngược và kiểm tra ngưỡng điểm thi']};function scenario(s,text,tools,g=s.grades,proposed=false){let c=calc(g,s.grad);return {role:'ai',text:text+`\n\nGPA học kỳ dự kiến ${fmt(c.term)}, GPA tích lũy cuối kỳ ${fmt(c.cum)}. Với mục tiêu tốt nghiệp ${fmt(s.grad)}, 42 tín chỉ tiếp theo cần trung bình ít nhất ${fmt(Math.max(0,ceil(c.remain)))} (làm tròn ngưỡng lên). ${c.remain>4?'Mức này vượt 4.00 trong kế hoạch giả định.': 'Đây là cận trung bình, chưa xác nhận tổ hợp điểm hoặc điều kiện tốt nghiệp.'}${g.includes(0)?' Có điểm F; mô hình mẫu chưa xét học lại thay điểm.':''}`,tools,card:'scenario',g:[...g],term:s.term,grad:s.grad,locked:[...s.locked],proposed}}function solve(s,caps={}){let best=null,score=Infinity;const seen=new Set(current.messages.filter(m=>m.proposed&&m.g).map(m=>m.g.join(',')));let backup=null,bscore=Infinity;function dfs(i,a,sum){if(sum+4*(6-i)+1e-9<s.term*6)return;if(i===6){if(sum/6+1e-9<s.term)return;let cost=a.reduce((v,x,j)=>v+(x===s.grades[j]?0:100+Math.abs(x-s.grades[j])*10),0)+(sum/6-s.term);if(cost<bscore){backup=[...a];bscore=cost}if(!seen.has(a.join(','))&&cost<score){best=[...a];score=cost}return}for(const v of (s.locked[i]?[s.grades[i]]:vals).filter(v=>caps[i]===undefined||v<=caps[i]))dfs(i+1,[...a,v],sum+v)}dfs(0,[],0);return best||backup}function plan(raw,override){let s=structuredClone(current.state),goals=readProfileGoals(),q=normalize(raw),ai=(text,tools=[],extra={})=>({role:'ai',text,tools,...extra});let mt=q.match(/(?:gpa (?:hoc )?ky|muc tieu (?:hoc )?ky|ky nay toi muon gpa)\s*(?:la|dat|len|:|=)?\s*([0-4](?:\.\d+)?)/),mg=q.match(/(?:tot nghiep|dai han)\s*(?:la|dat|gpa|len|thanh|:|=)?\s*([0-4](?:\.\d+)?)/);s.term=goals.termGoal;s.grad=goals.graduationGoal;let idx=['spring','database','network','software','english','data structure'].findIndex(n=>q.includes(n));if(idx<0&&/(mon nay|mon do|mon vua)/.test(q))idx=s.lastCourse??-1;let gm=raw.match(/(?:^|\s|=)([A-F]\+?)(?=\s|[?.!,]|$)/);let fail=idx>=0&&/truot|khong dat|rot mon/.test(q),changed=false,caps={};if(fail){s.grades[idx]=0;s.locked[idx]=true;s.lastCourse=idx;changed=true}else if(idx>=0&&gm&&letters.includes(gm[1].toUpperCase())){if(/toi da|khong qua|cao nhat/.test(q)){caps[idx]=vals[letters.indexOf(gm[1].toUpperCase())];}else{s.grades[idx]=vals[letters.indexOf(gm[1].toUpperCase())];s.locked[idx]=true;s.lastCourse=idx;changed=true}}let result;if(override){s={...s,grades:override.grades||s.grades,locked:override.locked||s.locked,preview:null};result=scenario(s,'Tôi đã nhận bộ điểm giả định. Kết quả dưới đây được tính theo mục tiêu GPA hiện tại trong hồ sơ của bạn.',[T.profile,T.sim,T.verify]);s.hasScenario=true;return {result,state:s}}else if(/^(xin chao|chao|hello|hi)[!. ]*$/.test(q)){result=ai('Chào bạn. Tôi có thể hỗ trợ hỏi đáp học vụ, phân tích GPA và lập kế hoạch học tập. Bạn muốn tìm hiểu gì?')}else if(/(?:doi|cap nhat|chinh|dat lai|sua|thay doi) (?:lai )?(?:muc tieu|gpa).*?(?:ky|tot nghiep)/.test(q)||mt&&Math.abs(+mt[1]-s.term)>1e-9||mg&&Math.abs(+mg[1]-s.grad)>1e-9){return {result:ai(`Mục tiêu GPA hiện tại trong hồ sơ là ${fmt(s.term)} cho học kỳ và ${fmt(s.grad)} cho tốt nghiệp. Tôi chỉ đọc các mục tiêu này, không thể thay đổi trong hội thoại. Bạn có thể cập nhật tại Profile cá nhân của EduHub rồi quay lại để phân tích theo mục tiêu mới.`,[T.profile]),state:structuredClone(current.state)}}else if(/danh gia.*hoc tap|tinh hinh hoc tap/.test(q)){result=ai('Hồ sơ mẫu hiện có GPA tích lũy 2.70 trên 60 tín chỉ tính GPA. Bạn đã hoàn thành 60/120 tín chỉ trong kế hoạch minh họa. Mục tiêu kỳ là '+fmt(goals.termGoal)+' và mục tiêu tốt nghiệp chính là '+fmt(goals.graduationGoal)+'.\n\nĐể đánh giá chi tiết xu hướng qua từng kỳ hoặc cảnh báo học vụ, cần lịch sử điểm và quy chế thực tế; dữ liệu demo chưa có. Bạn có thể bắt đầu bằng cách tìm phương án đạt mục tiêu kỳ.',[T.profile],{kind:'review'})}else if(/phan tich.*muc tieu.*tot nghiep|kha nang.*tot nghiep|gpa.*tot nghiep/.test(q)&&!fail&&!changed){result=scenario(s,'Tôi phân tích mục tiêu dài hạn trên kế hoạch minh họa 120 tín chỉ, không học lại thay điểm. Kết quả chỉ đánh giá GPA, không xác nhận đủ điều kiện tốt nghiệp.',[T.profile,T.curr,T.sim,T.verify])}else if(/diem thi|can thi/.test(q)){let p=q.match(/qua trinh\s*(?:la|=|:)?\s*(\d+(?:\.\d+)?)/),t=q.match(/(?:tong ket|muc tieu diem)\s*(?:la|=|:|dat)?\s*(\d+(?:\.\d+)?)/);if(p&&t&&+p[1]<=10&&+t[1]<=10){let ans=null;for(let i=0;i<=1000;i++)if(Math.round((.3*+p[1]+.7*i/100+1e-10)*10)/10>=+t[1]){ans=i/100;break}result=ai(`Với điểm quá trình ${p[1]} và mục tiêu tổng kết ${t[1]}, ${ans===null?'không có điểm thi hợp lệ trong khoảng 0–10.':`bạn cần thi tối thiểu ${fmt(ans)}/10.`}\n\nTôi dùng quy tắc mẫu: quá trình 30%, thi 70%, làm tròn tổng kết một chữ số, bước điểm thi 0.01. Cần đối chiếu quy chế chính thức.`,[T.rag,T.exam,T.verify],{kind:'exam'})}else result=ai('Bạn cho tôi điểm quá trình và điểm tổng kết mục tiêu nhé. Ví dụ: điểm quá trình 6, muốn tổng kết 7.',[T.rag])}else if(fail||/phan tich.*tien quyet|anh huong.*tien quyet|truot mon/.test(q)){let c=calc(s.grades,s.grad),bad=s.grades[0]===0;result=ai(`${fail?`Tôi đã thử giả định ${courses[idx]} = F (chỉ trong kịch bản). `:''}${bad?'Nếu bạn chưa từng đạt Spring Boot, Microservices bị chặn trực tiếp và Cloud Architecture có thể bị ảnh hưởng gián tiếp.':'Trong chuỗi môn mẫu, Spring Boot đang được giả định đạt; không có chặn phát sinh từ môn này.'}\n\nGPA kỳ dự kiến: ${fmt(c.term)}; GPA tích lũy cuối kỳ: ${fmt(c.cum)}. Chưa có lịch mở môn và dữ liệu học lại nên chưa thể kết luận bạn chậm tốt nghiệp bao lâu.`,[T.profile,T.curr,T.impact,T.sim],{card:'impact',g:[...s.grades]})}else if(/phuong an|goal solver|ke hoach gpa|muon.*gpa|dat.*gpa/.test(q)||mt&&changed){let g=solve(s,caps);if(g)result=scenario(s,`Tôi đã tìm một tổ hợp điểm đáp ứng mục tiêu GPA kỳ ${fmt(s.term)}${caps[idx]!==undefined?`, với ${courses[idx]} tối đa ${grade(caps[idx])}`:changed?`, với ${courses[idx]} cố định ở ${grade(s.grades[idx])}`:''}. Phương án ưu tiên ít thay đổi điểm so với kịch bản hiện tại; không giả định môn nào dễ hơn. Bạn có thể áp dụng hoặc yêu cầu một phương án khác.`,[T.profile,T.solver,T.verify],g,true);else result=ai(`Không có tổ hợp điểm hợp lệ đạt GPA kỳ ${fmt(s.term)} khi giữ các môn đang cố định. GPA kỳ tối đa trong mô hình mẫu là ${fmt(s.grades.reduce((a,v,i)=>a+(s.locked[i]?Math.min(v,caps[i]??4):(caps[i]??4)),0)/6)}. Bạn có thể nới ràng buộc hoặc cập nhật mục tiêu tại Profile cá nhân.`,[T.profile,T.solver,T.verify])}else if(changed||mt||mg||/gpa|tinh lai|phan tich kich ban|ap dung/.test(q)&&!/la gi|quy che|cach tinh/.test(q)){result=scenario(s,changed?`Tôi đã cập nhật giả định ${courses[idx]} = ${grade(s.grades[idx])} và cố định điểm này. Đây là kết quả mới.`:'Tôi đã tính lại kịch bản trên hồ sơ mẫu. Hai mục tiêu GPA kỳ và GPA tốt nghiệp được đánh giá độc lập.',[T.profile,T.sim,T.verify])}else if(/tien quyet|quy che|hoc lai|tot nghiep|gpa|tin chi|hoc vu|mon hoc/.test(q)){let text;if(/tien quyet/.test(q))text='Môn tiên quyết là môn cần hoàn thành theo điều kiện của chương trình đào tạo trước khi học môn phụ thuộc. Ví dụ trong dữ liệu mẫu: Spring Boot là tiên quyết của Microservices, và Microservices là tiên quyết của Cloud Architecture.\n\nNếu bạn chưa đạt Spring Boot, bạn có thể chưa đủ điều kiện học Microservices. Tôi có thể kiểm tra ảnh hưởng theo kịch bản cá nhân của bạn.';else if(/hoc lai/.test(q))text='Theo định hướng EduHub, kết quả học lại mới nhất thay lượt cũ trong GPA tích lũy, không cộng trùng tín chỉ tính GPA. GPA từng kỳ vẫn giữ kết quả của kỳ đó. Đây là quy tắc thiết kế dự án, không phải xác nhận quy chế của trường.';else if(/tot nghiep/.test(q))text='GPA chỉ là một phần của điều kiện tốt nghiệp. Ngoài GPA còn phải xét tín chỉ, học phần bắt buộc và các điều kiện khác theo chương trình đào tạo. Tôi chưa có quy chế chính thức để xác nhận các ngưỡng.';else text='GPA được tính bằng tổng điểm hệ 4 nhân số tín chỉ, chia tổng tín chỉ tham gia tính GPA. GPA học kỳ chỉ xét lượt học của kỳ đó; GPA tích lũy dùng tập lượt học hợp lệ theo quy tắc nghiệp vụ. Điểm chưa có khác với điểm F.\n\nBạn có thể hỏi tôi cách đạt một mức GPA cụ thể dựa trên hồ sơ minh họa.';result=ai(text,[T.rag],{card:'source'})}else result=ai('Tôi có thể giúp bạn hỏi đáp quy chế học vụ, tính GPA, tính điểm thi cần đạt, tìm phương án học tập và phân tích tiên quyết.\n\nBạn muốn tìm hiểu nội dung nào? Hãy thử hỏi “Điều kiện tiên quyết là gì?” hoặc “Nếu tôi trượt Spring Boot thì sao?”.',[]);if(result.card==='scenario'||result.card==='impact'){s.hasScenario=true;if(result.g&&!result.proposed)s.grades=[...result.g];s.preview=result.proposed?{g:[...result.g],term:result.term,grad:result.grad}:null;}return {result,state:s}}
+function setBusy(b){busy=b;$('#send').innerHTML=ico(b?'stop':'send');$('#send').title=b?'Dừng phản hồi':'Gửi';$('#send').setAttribute('aria-label',b?'Dừng phản hồi':'Gửi');$('#prompt').placeholder=b?'EduHub AI đang phản hồi…':'Hỏi EduHub về môn học, quy chế, GPA hoặc kế hoạch của bạn…'}const delay=ms=>new Promise(r=>setTimeout(r,ms));function stop(){if(liveAdvisor)return void liveAdvisor.stop();if(controller)controller.cancel=true}async function send(raw,override){if(liveAdvisor)return liveAdvisor.send(raw);raw=raw.trim();if(!raw||busy)return;let session=current;if(!session.messages.length){thread.innerHTML='<div class="date">Cuộc trò chuyện · Dữ liệu học vụ mẫu</div>';if(!session.customTitle && session.title==='Trò chuyện mới')session.title=raw.length>48?raw.slice(0,48)+'…':raw}session.messages.push({role:'user',text:raw,...(override?{override}: {})});userNode(raw);hist();persist();let el=aiNode(),tr=el.querySelector('.trace'),prose=el.querySelector('.prose'),ex=el.querySelector('.extras');let token={cancel:false};controller=token;setBusy(true);scroll();let p;try{tr.innerHTML='<div class="thinking"><i class="spinner"></i> Đang xác định yêu cầu…</div>';await delay(550);if(token.cancel)throw 0;p=plan(raw,override);let tt=p.result.tools;if(tt.length){tr.innerHTML=`<details class="tools" open><summary><i class="spinner"></i> Đang sử dụng công cụ học vụ</summary><div class="steps"></div></details>`;let steps=tr.querySelector('.steps');for(let [n,d] of tt){if(token.cancel)throw 0;let row=document.createElement('div');row.className='step';row.innerHTML=`<i class="spinner"></i><div>${esc(d)} <code>${esc(n)}</code></div>`;steps.append(row);scroll();await delay(650);if(token.cancel)throw 0;row.firstChild.outerHTML=ico('check')}tr.innerHTML=traceHTML(tt)}else tr.innerHTML='';let chars=Array.from(p.result.text);let node=document.createTextNode(''),cursor=document.createElement('span');cursor.className='cursor';prose.append(node,cursor);for(let i=0;i<chars.length;i+=4){if(token.cancel)throw 0;node.appendData(chars.slice(i,i+4).join(''));if(i%24===0)scroll();await delay(16)}cursor.remove();if(token.cancel)throw 0;session.state=p.state;session.messages.push(p.result);finishNode(el,p.result);sync();scroll()}catch(e){let partial=prose.textContent;let m={role:'ai',text:token.cancel?(partial?partial+'\n\n[Đã dừng phản hồi]':'Đã dừng phản hồi. Kịch bản chưa thay đổi.'):'Không thể hoàn thành demo. Vui lòng thử lại.',tools:[]};session.messages.push(m);finishNode(el,m);scroll();if(!token.cancel)console.error(e)}finally{controller=null;setBusy(false);persist();hist()}}
+function switchTo(s){if(busy){toast('Hãy dừng hoặc chờ phản hồi hiện tại.');return}current=s;render();return true}function blankSession(){
+  const goals = readProfileGoals();
+  return {id:id(),title:'Trò chuyện mới',pin:false,state:{...fresh(),term:goals.termGoal,grad:goals.graduationGoal},messages:[]};
+}
+function newChat(){
+  if(liveAdvisor)return liveAdvisor.newChat();
+  if(busy){toast('Hãy dừng phản hồi trước khi tạo hội thoại.');return}
+  const session = blankSession();
+  store.sessions.unshift(session);
+  switchTo(session);
+  closeMobilePanels();
+  $('#prompt').focus();
+}
+function deleteSession(sessionId){
+  if(busy) return;
+  const index = store.sessions.findIndex(item => item.id === sessionId);
+  if(index === -1) return;
+  store.sessions.splice(index, 1);
+  simDrafts.delete(sessionId);
+  const deletingCurrent = current.id === sessionId;
+  if(deletingCurrent){
+    if(!store.sessions.length) store.sessions.push(blankSession());
+    current = store.sessions[Math.min(index, store.sessions.length - 1)];
+    render();
+  }else{
+    hist();
+    persist();
+  }
+  toast('Đã xóa hội thoại.','success');
+}function toast(text,tone='info'){
+  if (window.parent !== window) {
+    window.parent.postMessage({type:'eduhub:advisor-notification',message:text,tone},window.location.origin);
+    return;
+  }
+  let e=$('#toast');e.textContent=text;e.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display='none',2000)}function modal(title,body,foot=''){ $('#modal').classList.remove('whatif', 'academic-profile-dialog'); $('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modalFoot').innerHTML=foot||'<button class="btn" data-act="close">Đóng</button>';if(!$('#modal').open)$('#modal').showModal()}/* Mock BE boundary. Replace these three methods with authenticated fetch calls.
+   The mock is local only; no LLM, DB, or actual institutional policy is connected. */
+const demoSimulatorApi=(()=>{
+  const snapshotId='demo-2026-1-v2';
+  // Extended simulator-only mock for testing a 10-course semester; chat demo remains unchanged.
+  const semesterCourses=[...courses,'Operating Systems','Web Development','Information Security','IT Project Management'];
+  const published={2:'C+',6:'B'};
+  const records=semesterCourses.map((name,i)=>({courseAttemptId:'attempt-'+(i+1),name,credits:3,status:published[i]?'PUBLISHED':'PENDING',actualGrade:published[i]||null,allowedGrades:letters.map((code,j)=>({code,points:vals[j]}))}));
+  const load=()=>({snapshotId,courses:structuredClone(records),...readProfileGoals(),priorGpaCredits:60,priorQualityPoints:162,plannedCredits:120});
+  function validateAndCalculate(payload){
+    const snap=load();if(payload.snapshotId!==snap.snapshotId)throw Error('Dữ liệu học vụ đã thay đổi. Hãy mở lại popup.');
+    const pending=snap.courses.filter(c=>c.status==='PENDING');
+    if(!Array.isArray(payload.assumptions)||payload.assumptions.length!==pending.length)throw Error('Thiếu hoặc thừa giả định điểm.');
+    const map=new Map();for(const a of payload.assumptions){if(map.has(a.courseAttemptId)||!pending.some(c=>c.courseAttemptId===a.courseAttemptId))throw Error('Lượt học không hợp lệ hoặc đã có điểm thật.');map.set(a.courseAttemptId,a.gradeCode)}
+    let termPoints=0,termCredits=0;const resolved=snap.courses.map(c=>{const code=c.status==='PUBLISHED'?c.actualGrade:map.get(c.courseAttemptId),g=c.allowedGrades.find(g=>g.code===code);if(!g)throw Error('Mức điểm không hợp lệ.');termPoints+=g.points*c.credits;termCredits+=c.credits;return {...c,gradeCode:code,points:g.points}});
+    // Demo only: all attempts are distinct, GPA-bearing courses, no retakes.
+    const cumulativeCredits=snap.priorGpaCredits+termCredits,cumulativePoints=snap.priorQualityPoints+termPoints,remainingCredits=snap.plannedCredits-cumulativeCredits;
+    const term=termPoints/termCredits,cum=cumulativePoints/cumulativeCredits,remain=(snap.graduationGoal*snap.plannedCredits-cumulativePoints)/remainingCredits;
+    return {snapshotId,termGpa:fmt(term),cumulativeGpa:fmt(cum),requiredRemainingGpa:fmt(Math.max(0,ceil(remain))),remainingCredits,termGoal:fmt(snap.termGoal),graduationGoal:fmt(snap.graduationGoal),meetsTermGoal:term+1e-9>=snap.termGoal,termGap:fmt(Math.max(0,snap.termGoal-term)),remainingFeasible:remain<=4+1e-9,resolved};
+  }
+  return {
+    // GET /what-if/snapshot
+    async getSnapshot(){await delay(180);return load()},
+    // POST /what-if/preview — deterministic, no LLM
+    async preview(payload){await delay(230);return validateAndCalculate(payload)},
+    // POST /what-if/analyze — revalidate/recalculate, then invoke Agent in production; no chat persistence
+    async analyze(payload){await delay(350);const verified=validateAndCalculate(payload);await delay(650);const weak=verified.resolved.filter(c=>c.status==='PENDING').sort((a,b)=>a.points-b.points)[0];const spring=verified.resolved[0];let text=`Với bộ điểm bạn vừa chọn, GPA kỳ dự kiến là ${verified.termGpa} và GPA tích lũy là ${verified.cumulativeGpa}. `;text+=verified.meetsTermGoal?`Bạn đã đạt mục tiêu kỳ ${verified.termGoal} trong giả định. `:`Bạn còn thiếu ${verified.termGap} GPA so với mục tiêu ${verified.termGoal}. `;if(!verified.meetsTermGoal&&weak&&weak.points<4)text+=`Hãy cân nhắc cải thiện ${weak.name} (${weak.gradeCode}). `;if(spring.gradeCode==='F')text+='Spring Boot có điểm F; cần kiểm tra ảnh hưởng tới Microservices. ';text+=verified.remainingFeasible?`Để hướng tới GPA tốt nghiệp ${verified.graduationGoal}, ${verified.remainingCredits} TC tiếp theo cần trung bình ít nhất ${verified.requiredRemainingGpa}.`:`Mục tiêu tốt nghiệp ${verified.graduationGoal} vượt khả năng của kế hoạch mẫu nếu không có thay đổi khác.`;return {preview:verified,comment:text}}
+  };
+})();
+const robotSvg=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22V13" stroke="#b33a52" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="10" r="5" fill="#cf6a80"/><rect x="8" y="40" width="12" height="25" rx="6" fill="#b33a52"/><rect x="80" y="40" width="12" height="25" rx="6" fill="#b33a52"/><rect x="17" y="23" width="66" height="53" rx="19" fill="#b33a52"/><rect x="23" y="30" width="54" height="37" rx="13" fill="#fff4f6"/><rect class="robot-eye" x="33" y="40" width="8" height="13" rx="4" fill="#84253c"/><rect class="robot-eye" x="59" y="40" width="8" height="13" rx="4" fill="#84253c"/><path d="M44 57q6 5 12 0" stroke="#84253c" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="34" y="79" width="32" height="10" rx="5" fill="#cf6a80"/><path d="M79 14v10m-5-5h10" stroke="#cf6a80" stroke-width="2" stroke-linecap="round"/></svg>`;
+let sim=null,simGeneration=0,previewTimer=null;
+const simDrafts=new Map(); // FE draft only; per conversation, retained until tab reload. No messages.
+const midpoint=c=>c.defaultGrade ?? c.allowedGrades[Math.floor(c.allowedGrades.length/2)].code;
+function simActive(v){return sim===v&&$('#modal').open&&$('#modal').classList.contains('whatif')}
+function simPayload(v){
+  const pending = v.snapshot.courses.filter(c => c.status === 'PENDING');
+  if(liveProfileMode) return {snapshotRef:v.snapshot.snapshotId, assumptions:pending.map(c => ({
+    enrollmentId:c.enrollmentId, grade4:c.allowedGrades.find(g => g.code === v.draft[c.courseAttemptId]).points,
+  }))};
+  return {snapshotId:v.snapshot.snapshotId, assumptions:pending.map(c=>({courseAttemptId:c.courseAttemptId,gradeCode:v.draft[c.courseAttemptId]}))};
+}
+function saveSimDraft(v){simDrafts.set(v.sessionId,{snapshotId:v.snapshot.snapshotId,draft:{...v.draft}})}
+const AUTO_TIP_MS=8000, ANALYSIS_HOLD_MS=120000, ROBOT_CHAR_MS=16, MIN_THINKING_MS=2200;
+const autoTips=[
+ 'Bạn cứ từ từ thử các mức điểm nhé!',
+ 'Đây là không gian thử nghiệm, bạn không cần lo thay đổi điểm thật.',
+ 'Một bước nhỏ hôm nay cũng là một bước tiến.',
+ 'Khi muốn tôi nhận xét bộ điểm, hãy bấm Phân tích bằng AI nhé!',
+ 'Tôi ở đây nếu bạn cần một góc nhìn khác.',
+ 'Bạn có thể thử bao nhiêu kịch bản tùy thích.',
+ 'Đừng quên dành thời gian nghỉ ngơi giữa những buổi học.',
+ 'Bạn chưa cần quyết định ngay đâu, cứ khám phá các lựa chọn trước.',
+ 'Sẵn sàng rồi thì gọi tôi nhé!',
+ 'Mỗi người có một nhịp học riêng. Hãy tìm kế hoạch phù hợp với mình.'
+];
+function robotMode(v){if(!simActive(v))return;const changed=v.analyzedRevision!==v.draftRevision;$('#robotMode').textContent=v.robotState==='done'?(changed?'Nhận xét AI · Bộ điểm cũ (đã thay đổi)':'Nhận xét AI · Hiển thị 2 phút'):v.robotState==='loading'?'Đang suy nghĩ':v.robotState==='error'?'Phân tích chưa thành công':'Gợi ý tự động';}
+// Typewriter rendering only: the mock API still returns a complete response.
+function cancelRobotSpeech(v){
+  clearTimeout(v.speechTimer);v.speechTimer=null;v.speechAnimation?.cancel();v.speechAnimation=null;
+  const speech=$('#robotSpeech');if(speech){speech.classList.remove('typing');speech.setAttribute('aria-busy','false')}
+}
+function robotSay(v,text,state='idle',onComplete=()=>{}){
+  if(!simActive(v))return;
+  const bubble=$('#robotPanel .robot-bubble'),speech=$('#robotSpeech'),measure=$('#robotMeasure');
+  const first=!v.hasSpoken,oldHeight=bubble.getBoundingClientRect().height;
+  cancelRobotSpeech(v);
+  v.hasSpoken=true;v.robotState=state;$('#robotPanel').dataset.state=state;robotMode(v);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Invisible layout copy reserves the final height; typing never pushes the frame down line by line.
+  measure.textContent=text;speech.textContent='';speech.scrollTop=0;
+  const newHeight=bubble.getBoundingClientRect().height;
+  if(!reduced&&typeof bubble.animate==='function'){
+    const origin=first?'translateY(9px) scale(.965)':'translateY(3px) scale(.992)';
+    v.speechAnimation=bubble.animate([
+      {height:`${first?newHeight:oldHeight}px`,opacity:first?0:.72,transform:origin},
+      {height:`${newHeight}px`,opacity:1,transform:'none'}
+    ],{duration:first?380:300,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
+  if(reduced||state==='loading'){speech.textContent=text;onComplete();return}
+  const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('vi',{granularity:'grapheme'}).segment(text)].map(x=>x.segment):Array.from(text);
+  let i=0;speech.classList.add('typing');speech.setAttribute('aria-busy','true');
+  function step(){
+    if(!simActive(v))return;
+    const count=state==='done'?2:1;
+    speech.textContent+=chars.slice(i,i+count).join('');i+=count;speech.scrollTop=speech.scrollHeight;
+    if(i<chars.length){v.speechTimer=setTimeout(step,ROBOT_CHAR_MS);return}
+    v.speechTimer=null;speech.classList.remove('typing');speech.setAttribute('aria-busy','false');onComplete();
+  }
+  step();
+}
+function stopRobot(v){if(!v)return;clearInterval(v.tipTimer);clearTimeout(v.holdTimer);cancelRobotSpeech(v)}
+// Ambient dialogue is independent of GPA preview and slider events.
+function nextTip(v){if(!simActive(v)||v.robotState!=='idle')return;const choices=autoTips.filter(t=>t!==v.lastTip);const text=choices[Math.floor(Math.random()*choices.length)];v.lastTip=text;robotSay(v,text);}
+function startRobot(v){stopRobot(v);v.robotState='idle';nextTip(v);v.tipTimer=setInterval(()=>nextTip(v),AUTO_TIP_MS)}
+function resumeRobot(v){if(!simActive(v))return;startRobot(v);}
+function holdRobot(v,text,state='done'){clearInterval(v.tipTimer);clearTimeout(v.holdTimer);robotSay(v,text,state,()=>{if(simActive(v))v.holdTimer=setTimeout(()=>resumeRobot(v),state==='done'?ANALYSIS_HOLD_MS:8000);});}
+
+function previewStatus(text,loading=false,error=false){let e=$('#previewStatus');if(!e)return;e.className='preview-status'+(error?' error':'');e.innerHTML=(loading?'<i class="spinner" aria-hidden="true"></i>':'')+esc(text)}
+function renderSimPreview(v,c){if(!simActive(v))return;v.latestPreview=c;
+  if(liveProfileMode){
+    const kpis = [['GPA kỳ dự kiến', profileGpa(c.semesterGpa)], ['GPA tích lũy dự kiến', profileGpa(c.cumulativeGpa)], ['Mục tiêu kỳ', profileGpa(c.semesterTargetGpa)]];
+    $('#sliderKpis').innerHTML = kpis.map(([label,value]) => '<div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('');
+    $('#sliderKpis').classList.remove('pending');
+    const status = c.meetsSemesterTarget == null ? 'Chưa thể so với mục tiêu kỳ.' : c.meetsSemesterTarget ? 'Đạt mục tiêu kỳ trong giả định.' : 'Chưa đạt mục tiêu kỳ trong giả định.';
+    previewStatus([status,c.scopeNotice].filter(Boolean).join(' '));
+    return;
+  }
+$('#sliderKpis').innerHTML=[['GPA kỳ',c.termGpa],['GPA tích lũy cuối kỳ',c.cumulativeGpa],[`${c.remainingCredits} TC tiếp theo cần TB`,c.requiredRemainingGpa]].map(([n,value])=>`<div><small>${esc(n)}</small><strong>${esc(value)}</strong></div>`).join('');$('#sliderKpis').classList.remove('pending');previewStatus(`Mục tiêu kỳ ${c.termGoal} · ${c.meetsTermGoal?'Đạt trong giả định':'Chưa đạt trong giả định'}${c.remainingFeasible?'':' · Vượt cận GPA 4.00'}`)}
+function renderSimRows(v){const row=c=>{let isReal=c.status==='PUBLISHED',code=isReal?c.actualGrade:v.draft[c.courseAttemptId],index=c.allowedGrades.findIndex(g=>g.code===code),g=c.allowedGrades[index];return `<div class="slider-row ${isReal?'actual-row':''}"><div class="line"><b>${esc(c.name)}</b><span class="muted">${c.credits} TC</span><span class="spacer"></span><strong class="grade slider-value" id="sg-${c.courseAttemptId}">${esc(g.code)} · ${profileGpa(g.points)}</strong></div>${isReal?`<div class="actual-tag">${ico('lock')} Điểm thật đã công bố · Không thể chỉnh sửa</div>`:`<div class="slider-line"><input type="range" min="0" max="${c.allowedGrades.length-1}" step="1" value="${index}" style="--fill:${100*index/Math.max(1,c.allowedGrades.length-1)}%" data-range="${c.courseAttemptId}" aria-label="Điểm giả định ${esc(c.name)}" aria-valuetext="${esc(g.code)}"></div><div class="range-labels" id="labels-${c.courseAttemptId}">${c.allowedGrades.map((x,j)=>`<span class="${j===index?'selected':''}">${esc(x.code)}</span>`).join('')}</div>`}</div>`};const pending=v.snapshot.courses.filter(c=>c.status==='PENDING'),published=v.snapshot.courses.filter(c=>c.status==='PUBLISHED');$('#simRows').innerHTML=`<div class="sim-section-title">${ico('sliders')} Môn chưa có kết quả <span class="sim-count">${pending.length} môn · Có thể điều chỉnh</span></div><div class="sim-course-grid">${pending.length?pending.map(row).join(''):'<span class="muted">Không còn môn cần giả định.</span>'}</div>${published.length?`<div class="sim-section-title">${ico('lock')} Môn đã công bố điểm <span class="sim-count">${published.length} môn · Chỉ đọc</span></div><div class="sim-course-grid">${published.map(row).join('')}</div>`:''}`;}
+function schedulePreview(v,immediate=false){clearTimeout(previewTimer);let version=++v.previewVersion;$('#sliderKpis').classList.add('pending');previewStatus(immediate?'Đang tính GPA…':'Đang cập nhật giả định…',true);const run=async()=>{if(!simActive(v)||version!==v.previewVersion)return;try{const c=await simulatorApi.preview(simPayload(v));if(simActive(v)&&version===v.previewVersion)renderSimPreview(v,c)}catch(e){if(simActive(v)&&version===v.previewVersion){handleSimulationError(v,e);$('#sliderKpis').classList.add('pending')}}};if(immediate)run();else previewTimer=setTimeout(run,350)}
+function handleSimulationError(v,error){
+  previewStatus(error.message,false,true);
+  if(error.code !== 4801) return;
+  v.snapshot = null;
+  $('#simReset').disabled = true;
+  $('#simAnalyze').disabled = true;
+  $('#simRows').replaceChildren();
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.className = 'btn';
+  reload.textContent = 'Tải lại dữ liệu kỳ';
+  reload.addEventListener('click', () => { $('#modal').close(); void edit(); });
+  $('#simRows').append(reload);
+}
+function invalidateComment(v){v.draftRevision++;v.latestPreview=null;if(v.robotState==='done')robotMode(v);}
+function onSimRange(el){const v=sim;if(!v||!simActive(v)||!v.snapshot)return;const c=v.snapshot.courses.find(c=>c.courseAttemptId===el.dataset.range&&c.status==='PENDING');const g=c?.allowedGrades[+el.value];if(!g)return;v.draft[c.courseAttemptId]=g.code;el.style.setProperty('--fill',`${100*(+el.value)/Math.max(1,c.allowedGrades.length-1)}%`);el.setAttribute('aria-valuetext',g.code);$('#sg-'+c.courseAttemptId).textContent=g.code+' · '+g.points.toFixed(1);$('#labels-'+c.courseAttemptId).querySelectorAll('span').forEach((x,i)=>x.classList.toggle('selected',i===+el.value));saveSimDraft(v);invalidateComment(v);schedulePreview(v)}
+async function edit(){if(busy){toast('Hãy dừng phản hồi trước khi sửa giả định.');return}const v={id:++simGeneration,sessionId:liveProfileMode?'live-what-if':current.id,snapshot:null,draft:{},previewVersion:0,analysisVersion:0,robotState:'idle',lastTip:null,draftRevision:0};sim=v;modal('What-If Simulator',`<div class="whatif-intro"><span class="muted" id="simIntro">Đang tải snapshot học vụ…</span><span class="demo">MÔ PHỎNG · KHÔNG THAY ĐỔI ĐIỂM THẬT</span></div><div class="slider-kpis" id="sliderKpis"><div><small>GPA kỳ</small><strong>—</strong></div><div><small>GPA tích lũy cuối kỳ</small><strong>—</strong></div><div><small>${liveProfileMode?'Mục tiêu kỳ':'TC tiếp theo cần TB'}</small><strong>—</strong></div></div><div class="preview-status" id="previewStatus" role="status"><i class="spinner"></i> Đang tải dữ liệu học vụ…</div><div class="whatif-layout"><section><div id="simRows"></div><p class="slider-note">Chỉ chỉnh môn chưa có kết quả. Xem trước GPA dùng điểm đã công bố và các mức điểm bạn chọn.</p></section></div>`, `<span class="footlink">Bản nháp giữ trong phiên tab</span><button class="btn" id="simReset" data-act="resetSlider" disabled>Đặt lại</button><button class="btn primary" id="simAnalyze" data-act="applyEdit" disabled>${ico('spark')} Phân tích bằng AI</button>`);$('#modal').classList.add('whatif');$('#robotDock').innerHTML=`<aside class="robot-panel" id="robotPanel" data-state="idle"><div class="robot-art">${robotSvg}</div><div class="robot-caption"><b>EduHub AI</b><small>Trợ lý mô phỏng học tập</small></div><div class="robot-bubble"><div class="robot-mode" id="robotMode">Gợi ý tự động</div><div class="robot-speech-stack"><div id="robotMeasure" aria-hidden="true"></div><div id="robotSpeech" role="status" aria-live="polite" aria-atomic="true"></div></div></div><div class="robot-private">${ico('lock')} Nhận xét tạm thời · Không lưu vào chat</div></aside>`;$('#robotDock').hidden=false;startRobot(v);try{const snap=await simulatorApi.getSnapshot();if(!simActive(v))return;v.snapshot=snap;const saved=simDrafts.get(v.sessionId);snap.courses.filter(c=>c.status==='PENDING').forEach(c=>{const old=saved?.snapshotId===snap.snapshotId?saved.draft[c.courseAttemptId]:null;v.draft[c.courseAttemptId]=c.allowedGrades.some(g=>g.code===old)?old:midpoint(c)});saveSimDraft(v);$('#simIntro').textContent=`${snap.semesterName?snap.semesterName+' · ':''}${snap.courses.length} học phần · ${snap.courses.reduce((a,c)=>a+c.credits,0)} TC · ${snap.courses.filter(c=>c.status==='PUBLISHED').length} đã có điểm thật`;renderSimRows(v);$('#simReset').disabled=false;$('#simAnalyze').disabled=!snap.courses.length;schedulePreview(v,true)}catch(e){if(simActive(v))previewStatus(e.message,false,true)}}
+function resetSimulator(){const v=sim;if(!v||!simActive(v)||!v.snapshot)return;v.snapshot.courses.filter(c=>c.status==='PENDING').forEach(c=>v.draft[c.courseAttemptId]=midpoint(c));saveSimDraft(v);renderSimRows(v);invalidateComment(v);schedulePreview(v)}
+async function analyzeSimulator(){const v=sim;if(!v||!simActive(v)||!v.snapshot||$('#simAnalyze').disabled)return;const version=++v.analysisVersion,payload=simPayload(v);clearInterval(v.tipTimer);clearTimeout(v.holdTimer);v.analyzedRevision=v.draftRevision;$('#simAnalyze').disabled=true;$('#simAnalyze').innerHTML='<i class="spinner"></i> Đang phân tích…';robotSay(v,'Đợi tôi suy nghĩ một chút nhé! Tôi đang xem xét bộ điểm bạn chọn. Có thể sẽ mất một lúc.','loading');try{const [response]=await Promise.all([simulatorApi.analyze(payload),delay(MIN_THINKING_MS)]);if(!simActive(v)||version!==v.analysisVersion)return;if(liveProfileMode&&v.analyzedRevision===v.draftRevision)renderSimPreview(v,response.preview);holdRobot(v,response.comment,'done')}catch(e){if(simActive(v)&&version===v.analysisVersion){handleSimulationError(v,e);holdRobot(v,'Không thể phân tích: '+e.message,'error')}}finally{if(simActive(v)&&version===v.analysisVersion){$('#simAnalyze').disabled=!v.snapshot||!v.snapshot.courses.length;$('#simAnalyze').innerHTML=ico('spark')+' Phân tích bằng AI'}}}
+$('#modal').addEventListener('close',()=>{if($('#modal').open)return;clearTimeout(previewTimer);stopRobot(sim);sim=null;$('#robotDock').hidden=true;$('#robotDock').innerHTML='';$('#modal').classList.remove('whatif')});
+const liveProfileMode = new URLSearchParams(window.location.search).get('profile') === 'live';
+let liveProfile = null;
+let profileStatus = 'loading';
+const profileNumber = value => typeof value === 'number' && Number.isFinite(value);
+const profileGpa = value => profileNumber(value) ? fmt(value) : '—';
+const profileCredits = value => profileNumber(value) ? String(value) : '—';
+
+function profileNotice() {
+  if (profileStatus === 'loading') return 'Đang tải hồ sơ học vụ…';
+  if (profileStatus === 'error') return 'Không tải được hồ sơ học vụ.';
+  return liveProfile?.scopeNotice || '';
+}
+
+function renderAcademicSummary() {
+  if (!liveProfileMode) {
+    const goals = readProfileGoals();
+    $('#term').textContent = fmt(goals.termGoal);
+    $('#grad').textContent = fmt(goals.graduationGoal);
+    return;
+  }
+  const credits = liveProfile?.accumulatedCredits;
+  const required = liveProfile?.requiredGraduationCredits;
+  const hasProgress = profileNumber(credits) && profileNumber(required) && required > 0;
+  $('#summaryGpa').textContent = profileGpa(liveProfile?.cumulativeGpa);
+  $('#summaryCredits').textContent = profileNumber(credits) ? credits + ' TC đã tích lũy' : '—';
+  $('#summaryProgress').textContent = profileCredits(credits) + '/' + profileCredits(required);
+  $('#summaryBar').hidden = !hasProgress;
+  $('#summaryBar i').style.width = hasProgress ? Math.min(credits / required * 100, 100) + '%' : '0%';
+  $('#historySemester').textContent = liveProfile?.semesterName || 'Cổng sinh viên EduHub';
+  $('#term').textContent = profileGpa(liveProfile?.semesterTargetGpa);
+  $('#grad').textContent = profileGpa(liveProfile?.graduationTargetGpa);
+  const notice = profileNotice();
+  $('#summaryNotice').textContent = notice;
+  $('#summaryNotice').hidden = !notice;
+  $('#sideNote').textContent = 'Giả định What-If không thay đổi điểm đã công bố.';
+}
+
+function profileContent() {
+  const sampleGoals = liveProfileMode ? null : readProfileGoals();
+  const gpa = liveProfileMode ? liveProfile?.cumulativeGpa : 2.7;
+  const earned = liveProfileMode ? liveProfile?.accumulatedCredits : 60;
+  const required = liveProfileMode ? liveProfile?.requiredGraduationCredits : 120;
+  const hasProgress = profileNumber(earned) && profileNumber(required) && required > 0;
+  const context = liveProfileMode
+    ? [liveProfile?.majorName, liveProfile?.semesterName].filter(Boolean).join(' · ')
+    : 'Công nghệ thông tin · Học kỳ 1 · 2026–2027 · Hồ sơ mẫu';
+  const semesterTarget = sampleGoals ? sampleGoals.termGoal : liveProfile?.semesterTargetGpa;
+  const graduationTarget = sampleGoals ? sampleGoals.graduationGoal : liveProfile?.graduationTargetGpa;
+  const notice = liveProfileMode ? profileNotice() : '';
+  const target = value => profileNumber(value)
+    ? profileGpa(value)
+    : '<small>' + (profileStatus === 'loading' ? '—' : 'Chưa có dữ liệu') + '</small>';
+  const progress = hasProgress
+    ? '<progress class="academic-profile-progress" max="' + required + '" value="' + Math.min(earned, required) + '" aria-label="Tiến độ tích lũy tín chỉ"></progress>'
+    : '';
+  return (context ? '<p class="academic-profile-context">' + esc(context) + '</p>' : '')
+    + '<dl class="academic-profile-metrics">'
+    + '<div><dt>GPA tích lũy</dt><dd>' + profileGpa(gpa) + ' <small>/ 4.00</small></dd></div>'
+    + '<div><dt>Tín chỉ tích lũy</dt><dd>' + profileCredits(earned)
+    + (profileNumber(required) ? ' <small>/ ' + required + ' TC</small>' : '') + '</dd>' + progress + '</div></dl>'
+    + (notice ? '<p class="academic-profile-status" role="status">' + esc(notice) + '</p>' : '')
+    + (liveProfileMode ? '<dl class="academic-profile-current"><div><dt>GPA học kỳ hiện tại</dt><dd>'
+      + profileGpa(liveProfile?.currentSemesterGpa) + '</dd></div></dl>' : '')
+    + '<section class="academic-profile-goals"><h2>Mục tiêu GPA</h2><dl>'
+    + '<div><dt>Học kỳ</dt><dd>' + target(semesterTarget) + '</dd></div>'
+    + '<div><dt>Tốt nghiệp</dt><dd>' + target(graduationTarget) + '</dd></div></dl></section>';
+}
+
+function profile() {
+  const action = liveProfileMode
+    ? '<button type="button" class="academic-profile-link" data-act="openStudentProfile">Mở hồ sơ cá nhân →</button>' : '';
+  modal('Hồ sơ học vụ', profileContent(), action);
+  if (!action) $('#modalFoot').replaceChildren();
+  $('#modal').classList.add('academic-profile-dialog');
+}
+
+window.addEventListener('message', event => {
+  if (!liveProfileMode || event.source !== window.parent || event.origin !== window.location.origin
+      || event.data?.type !== 'eduhub:advisor-profile') return;
+  profileStatus = event.data.status;
+  liveProfile = profileStatus === 'ready' ? event.data.profile : null;
+  renderAcademicSummary();
+  if ($('#modal').open && $('#modal').classList.contains('academic-profile-dialog')) {
+    $('#modalBody').innerHTML = profileContent();
+  }
+});
+const mobilePanels = matchMedia('(max-width: 850px)');
+function resetResponsivePanels() {
+  $('#history').classList.toggle('closed', mobilePanels.matches);
+  $('#side').classList.toggle('closed', mobilePanels.matches);
+  updateTips();
+}
+function closeMobilePanels(){
+  if (mobilePanels.matches) resetResponsivePanels();
+}
+function setPanel(id, open){
+  if (open && mobilePanels.matches) closeMobilePanels();
+  $(id).classList.toggle('closed', !open);
+  updateTips();
+}
+function updateTips(){
+  for (const [panelId, buttonId, label] of [
+    ['#history', '#railHistory', 'lịch sử hội thoại'],
+    ['#side', '#railSide', 'tổng quan học vụ'],
+  ]) {
+    const panel = $(panelId);
+    const closed = panel.classList.contains('closed');
+    const button = $(buttonId);
+    panel.inert = closed;
+    button.dataset.tip = (closed ? 'Mở ' : 'Thu gọn ') + label;
+    button.setAttribute('aria-label', button.dataset.tip);
+    button.setAttribute('aria-expanded', String(!closed));
+  }
+  const dark = document.documentElement.dataset.theme === 'dark';
+  $('#themeBtn').innerHTML = ico(dark ? 'sun' : 'moon');
+  $('#themeBtn').dataset.tip = dark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối';
+  $('#themeBtn').setAttribute('aria-label', $('#themeBtn').dataset.tip);
+}
+function draftQuestion(text) {
+  closeMobilePanels();
+  const prompt = $('#prompt');
+  prompt.value = text;
+  prompt.dispatchEvent(new Event('input'));
+  prompt.focus();
+  prompt.setSelectionRange(text.length, text.length);
+}
+function act(action) {
+  switch (action) {
+    case 'portal': window.parent.postMessage({type:'eduhub:open-student-portal'}, window.location.origin); break;
+    case 'history': setPanel('#history', $('#history').classList.contains('closed')); break;
+    case 'side': setPanel('#side', $('#side').classList.contains('closed')); $('#railSide').focus({preventScroll:true}); break;
+    case 'search':
+      setPanel('#history', true);
+      $('#searchBox').hidden = false;
+      $('#search').focus();
+      break;
+    case 'new': newChat(); break;
+    case 'overview': profile(); break;
+    case 'openStudentProfile': window.parent.postMessage({type:'eduhub:open-student-profile'}, window.location.origin); break;
+    case 'edit': edit(); break;
+    case 'close': $('#modal').close(); break;
+    case 'resetSlider': resetSimulator(); break;
+    case 'applyEdit': analyzeSimulator(); break;
+    case 'theme':
+      document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('eduhub-theme', document.documentElement.dataset.theme); } catch {}
+      updateTips();
+      break;
+  }
+}
+const advisorBridge = liveProfileMode ? createAdvisorBridge() : null;
+const liveAdvisor = advisorBridge ? createLiveAdvisor({
+  bridge: advisorBridge, $, esc, ico, normalize, modal, toast, welcome, userNode, aiNode,
+  setBusy, scroll, onOpen: closeMobilePanels,
+}) : null;
+const simulatorApi = advisorBridge ? createLiveSimulator(advisorBridge) : demoSimulatorApi;
+const liveExamPrompt = 'Tôi cần thi bao nhiêu điểm để đạt B+ nếu TP1 là … và TP2 là …?';
+if (window.parent !== window) {
+  $('[data-act="portal"]').hidden = false;
+  $('#standaloneBrand').hidden = true;
+}
+if(liveAdvisor){
+  $('#advisorMode').textContent = 'TRỢ LÝ HỌC VỤ';
+  $('[data-exam-preset]').dataset.draft = liveExamPrompt;
+  $('.composer-note').textContent = 'EduHub AI có thể mắc lỗi. Hãy đối chiếu thông tin quan trọng với quy chế và hồ sơ.';
+  window.addEventListener('message', event => {
+    if(event.source === window.parent && event.origin === window.location.origin &&
+       event.data?.type === 'eduhub:advisor-ready' && /^\d+$/.test(event.data.accountId)) liveAdvisor.start(event.data.accountId);
+  });
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act],[data-prompt],[data-apply],[data-copy],[data-draft],[data-goal-draft],[data-retry],[data-vote]');if(!b)return;if(b.dataset.act)act(b.dataset.act);else if(b.hasAttribute('data-goal-draft')){draftQuestion(liveProfileMode?'Tìm phương án đạt mục tiêu GPA học kỳ theo hồ sơ của tôi.':'Tìm phương án đạt GPA kỳ '+fmt(readProfileGoals().termGoal).replace('.',',')+'. ');}else if(b.hasAttribute('data-draft')){draftQuestion(b.dataset.draft);}else if(b.hasAttribute('data-retry')){if(busy)return;let rows=[...thread.querySelectorAll('.assistant')],idx=rows.indexOf(b.closest('.assistant')),n=-1,m=null;for(let j=0;j<current.messages.length;j++){if(current.messages[j].role==='ai'&&++n===idx){m=current.messages.slice(0,j).reverse().find(x=>x.role==='user');break}}if(m)send(m.text,m.override)}else if(b.dataset.vote){b.parentElement.querySelectorAll('[data-vote]').forEach(x=>x.classList.remove('voted'));b.classList.add('voted');toast('Đã ghi nhận đánh giá trong phiên demo');}else if(b.dataset.prompt){if(busy){toast('EduHub đang phản hồi.');return}if(liveAdvisor){draftQuestion(b.dataset.prompt)}else send(b.dataset.prompt)}else if(b.dataset.apply){if(busy)return;let v=JSON.parse(b.dataset.apply);send('Áp dụng phương án này và tính lại GPA.',{grades:v.g,locked:v.locked})}else if(b.dataset.copy){if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.copy).then(()=>toast('Đã sao chép','success')).catch(()=>toast('Trình duyệt không cho sao chép.','error'));else toast('Hãy chọn văn bản để sao chép.')}});$('#search').addEventListener('input',liveAdvisor ? liveAdvisor.search : hist);$('#chatForm').addEventListener('submit',e=>{e.preventDefault();if(busy){stop();return}let p=$('#prompt');if(p.value.trim()){send(p.value);p.value='';p.style.height=''}});$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)$('#chatForm').requestSubmit()}});$('#prompt').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(115,e.target.scrollHeight)+'px'});document.addEventListener('input',e=>{if(e.target.matches('[data-range]'))onSimRange(e.target)});try{document.documentElement.dataset.theme=localStorage.getItem('eduhub-theme')==='dark'?'dark':'light'}catch{}resetResponsivePanels(); mobilePanels.addEventListener('change', resetResponsivePanels);document.querySelectorAll('.rail [data-tip]').forEach(e=>e.setAttribute('aria-label',e.dataset.tip));updateTips();if(liveAdvisor){renderAcademicSummary();liveAdvisor.render()}else render();
+
+</script><script id="arcade-source" type="application/json">"\u003c!doctype html>\u003chtml lang=\"vi\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\u003ctitle>EduHub Arcade · Snake\u003c/title>\u003cstyle>\n:root{color-scheme:light;--bg:#f5eff2;--surface:#fff;--ink:#33242c;--muted:#84737c;--line:#e7d9df;--accent:#a82f49;--soft:#faeef2;--board:#f9f4f6;--grid:#e9dce2;--snake:#a82f49;--head:#74172e;--food:#37916b}html[data-theme=dark]{color-scheme:dark;--bg:#25272d;--surface:#34373f;--ink:#f6eef2;--muted:#bfb3bb;--line:#55515a;--accent:#e58ba0;--soft:#4c3540;--board:#292c33;--grid:#3d4049;--snake:#d36c85;--head:#ffb4c4;--food:#7bd6a3}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Segoe UI',system-ui,sans-serif;min-height:100dvh}button{font:inherit;cursor:pointer;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-weight:650}button:hover{filter:brightness(.96)}button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}button.primary{background:#a82f49;color:white;border-color:#a82f49}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px max(20px,calc((100vw - 1050px)/2));border-bottom:1px solid var(--line);background:var(--surface)}.brand{display:flex;align-items:center;gap:12px}.logo{background:#a82f49;color:white;display:grid;place-items:center;width:41px;height:41px;border-radius:12px;font-size:23px;font-weight:800}.brand b{display:block}.brand small,.eyebrow{color:var(--muted);font-size:11px;letter-spacing:1.4px;font-weight:700}.header-actions{display:flex;gap:8px}main{max-width:1000px;margin:24px auto;padding:0 20px}.intro h1{font-size:30px;letter-spacing:-1px;margin:3px 0}.intro p{margin:0 0 18px;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(220px,1fr);gap:16px;align-items:start}.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 25px #481c3010}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 12px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:26px;color:var(--accent);font-variant-numeric:tabular-nums}.board{position:relative;width:min(100%,440px);margin:auto;aspect-ratio:1;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none}canvas{display:block;width:100%;height:100%}.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(3px);text-align:center}.overlay[hidden]{display:none}.overlay h2{font-size:24px;margin:5px 0}.overlay p{color:var(--muted);margin:0 0 15px}.snake-icon{font-size:34px;color:var(--accent);font-weight:800}.actions{display:flex;gap:8px;justify-content:center;margin-top:12px}.side{display:grid;gap:12px}.side h2{font-size:15px;margin:0 0 9px}.side p{font-size:13px;color:var(--muted);margin:7px 0}.keys{display:grid;grid-template-columns:repeat(3,44px);gap:5px;justify-content:center;margin:12px auto}.keys button{width:44px;height:40px;padding:0;font-size:20px;touch-action:manipulation}.keys .up{grid-column:2}.keys .left{grid-column:1}.rule{border-top:1px solid var(--line);margin:12px 0}.legend{display:flex;align-items:center;gap:8px;font-size:13px;margin:7px 0}.dot{width:12px;height:12px;border-radius:4px;background:var(--snake)}.dot.food{background:var(--food);border-radius:50%}.note{text-align:center;font-size:12px;color:var(--muted);margin:14px 0}kbd{font:12px Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 5px}#status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;min-height:18px}@media(max-width:700px){main{margin:15px auto;padding:0 12px}.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr}.intro h1{font-size:25px}.card{padding:12px}header{padding:10px 12px}.header-actions button{padding:8px;font-size:12px}.board{width:min(100%,400px)}}\n\u003c/style>\u003c/head>\u003cbody>\u003cheader>\u003cdiv class=\"brand\">\u003cdiv class=\"logo\">E.\u003c/div>\u003cdiv>\u003cb>EduHub Arcade\u003c/b>\u003csmall>STUDY BREAK\u003c/small>\u003c/div>\u003c/div>\u003cdiv class=\"header-actions\">\u003cbutton id=\"theme\" aria-label=\"Đổi giao diện\">Đổi giao diện\u003c/button>\u003cbutton id=\"back\">Đóng tab game\u003c/button>\u003c/div>\u003c/header>\u003cmain>\u003cdiv class=\"intro\">\u003cdiv class=\"eyebrow\">MINI GAME 01\u003c/div>\u003ch1>Snake · Rắn săn mồi\u003c/h1>\u003cp>Một khoảng nghỉ ngắn giữa các phiên học tập.\u003c/p>\u003c/div>\u003cdiv class=\"layout\">\u003csection class=\"card\">\u003cdiv class=\"stats\">\u003cdiv class=\"stat\">\u003csmall>Điểm\u003c/small>\u003cstrong id=\"score\">0\u003c/strong>\u003c/div>\u003cdiv class=\"stat\">\u003csmall>Kỷ lục phiên\u003c/small>\u003cstrong id=\"best\">0\u003c/strong>\u003c/div>\u003cdiv class=\"stat\">\u003csmall>Cấp độ\u003c/small>\u003cstrong id=\"level\">1\u003c/strong>\u003c/div>\u003c/div>\u003cdiv class=\"board\" id=\"board\">\u003ccanvas id=\"canvas\" width=\"480\" height=\"480\" aria-label=\"Sân chơi Snake\">\u003c/canvas>\u003cdiv class=\"overlay\" id=\"overlay\">\u003cdiv>\u003cdiv class=\"snake-icon\" aria-hidden=\"true\">▰▰●\u003c/div>\u003ch2 id=\"overlayTitle\">Sẵn sàng?\u003c/h2>\u003cp id=\"overlayText\">Điều khiển rắn ăn mồi, tránh tường và thân mình.\u003c/p>\u003cbutton class=\"primary\" id=\"overlayBtn\">Bắt đầu\u003c/button>\u003c/div>\u003c/div>\u003c/div>\u003cdiv class=\"actions\">\u003cbutton id=\"pause\" disabled>Tạm dừng\u003c/button>\u003cbutton id=\"restart\">Chơi lại\u003c/button>\u003c/div>\u003cdiv id=\"status\" role=\"status\">Chưa bắt đầu\u003c/div>\u003c/section>\u003caside class=\"side\">\u003csection class=\"card\">\u003ch2>Điều khiển\u003c/h2>\u003cp>Dùng phím mũi tên hoặc \u003ckbd>W\u003c/kbd> \u003ckbd>A\u003c/kbd> \u003ckbd>S\u003c/kbd> \u003ckbd>D\u003c/kbd> để di chuyển.\u003c/p>\u003cdiv class=\"keys\">\u003cbutton class=\"up\" data-dir=\"up\" aria-label=\"Lên\">↑\u003c/button>\u003cbutton class=\"left\" data-dir=\"left\" aria-label=\"Trái\">←\u003c/button>\u003cbutton data-dir=\"down\" aria-label=\"Xuống\">↓\u003c/button>\u003cbutton data-dir=\"right\" aria-label=\"Phải\">→\u003c/button>\u003c/div>\u003cp>\u003ckbd>Space\u003c/kbd> Tạm dừng / tiếp tục\u003cbr>\u003ckbd>R\u003c/kbd> Chơi lại\u003cbr>Trên điện thoại: vuốt trên sân chơi hoặc dùng các nút.\u003c/p>\u003c/section>\u003csection class=\"card\">\u003ch2>Luật chơi\u003c/h2>\u003cdiv class=\"legend\">\u003cspan class=\"dot\">\u003c/span> Rắn\u003c/div>\u003cdiv class=\"legend\">\u003cspan class=\"dot food\">\u003c/span> Mồi · +10 điểm\u003c/div>\u003cdiv class=\"rule\">\u003c/div>\u003cp>Cứ 5 lần ăn mồi, tốc độ tăng một cấp. Đụng tường hoặc thân rắn sẽ kết thúc lượt chơi.\u003c/p>\u003cp>Game tự tạm dừng khi bạn chuyển tab. Không ảnh hưởng đến hội thoại EduHub.\u003c/p>\u003c/section>\u003c/aside>\u003c/div>\u003cp class=\"note\">Chạy cục bộ · Không gọi AI hoặc API · Không lưu dữ liệu học vụ\u003c/p>\u003c/main>\u003cscript>\nconst $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),N=20,S=24,dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};let snake,dir,next,food,score=0,best=0,level=1,state='ready',timer=null,turned=false;document.documentElement.dataset.theme='__INITIAL_THEME__';\nfunction colors(){return getComputedStyle(document.documentElement)}function cell(x,y,color,head=false){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x*S+2,y*S+2,S-4,S-4,head?7:5);ctx.fill()}\nfunction draw(){const c=colors(),v=k=>c.getPropertyValue(k).trim();ctx.fillStyle=v('--board');ctx.fillRect(0,0,480,480);ctx.strokeStyle=v('--grid');ctx.lineWidth=1;ctx.beginPath();for(let i=1;i\u003cN;i++){ctx.moveTo(i*S,0);ctx.lineTo(i*S,480);ctx.moveTo(0,i*S);ctx.lineTo(480,i*S)}ctx.stroke();if(food){ctx.fillStyle=v('--food');ctx.beginPath();ctx.arc(food[0]*S+S/2,food[1]*S+S/2,8,0,Math.PI*2);ctx.fill()}snake.forEach(([x,y],i)=>cell(x,y,v(i?'--snake':'--head'),!i));const [x,y]=snake[0];ctx.fillStyle=v('--board');for(const o of [-1,1]){ctx.beginPath();ctx.arc(x*S+12+dir[0]*5+(dir[1]!==0?o*4:0),y*S+12+dir[1]*5+(dir[0]!==0?o*4:0),2,0,Math.PI*2);ctx.fill()}}\nfunction spawn(){const free=[];for(let y=0;y\u003cN;y++)for(let x=0;x\u003cN;x++)if(!snake.some(p=>p[0]===x&&p[1]===y))free.push([x,y]);return free.length?free[Math.floor(Math.random()*free.length)]:null}\nfunction stats(){$('score').textContent=score;$('best').textContent=best;$('level').textContent=level}function stop(){clearTimeout(timer);timer=null}function overlay(title,text,button){$('overlayTitle').textContent=title;$('overlayText').textContent=text;$('overlayBtn').textContent=button;$('overlay').hidden=false}function setState(s){state=s;$('pause').disabled=s==='ready'||s==='over';$('pause').textContent=s==='paused'?'Tiếp tục':'Tạm dừng';$('status').textContent={ready:'Chưa bắt đầu',running:'Đang chơi',paused:'Đã tạm dừng',over:'Kết thúc lượt chơi'}[s]}\nfunction reset(){stop();snake=[[9,10],[8,10],[7,10]];dir=[1,0];next=dir;turned=false;score=0;level=1;food=spawn();stats();draw()}\nfunction schedule(){stop();if(state==='running')timer=setTimeout(tick,Math.max(65,155-(level-1)*13))}function start(){reset();resume()}function resume(){setState('running');$('overlay').hidden=true;schedule()}function pause(){if(state!=='running')return;stop();setState('paused');overlay('Tạm dừng','Bạn có thể quay lại game bất cứ lúc nào.','Tiếp tục')}function finish(win=false){stop();setState('over');overlay(win?'Hoàn thành!':'Game over',`Điểm của bạn: ${score} · Kỷ lục phiên: ${best}`,'Chơi lại')}\nfunction tick(){if(state!=='running')return;dir=next;turned=false;const x=snake[0][0]+dir[0],y=snake[0][1]+dir[1],eat=food&&x===food[0]&&y===food[1];const body=eat?snake:snake.slice(0,-1);if(x\u003c0||y\u003c0||x>=N||y>=N||body.some(p=>p[0]===x&&p[1]===y)){finish();return}snake.unshift([x,y]);if(eat){score+=10;best=Math.max(score,best);level=1+Math.floor(score/50);food=spawn();stats();if(!food){draw();finish(true);return}}else snake.pop();draw();schedule()}\nfunction turn(d){if(state!=='running'||turned)return;const a=dirs[d];if(a[0]===-dir[0]&&a[1]===-dir[1]||a[0]===dir[0]&&a[1]===dir[1])return;next=a;turned=true}\n$('overlayBtn').onclick=()=>state==='paused'?resume():start();$('pause').onclick=()=>state==='paused'?resume():pause();$('restart').onclick=start;$('theme').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';draw()};$('back').onclick=()=>{window.close();$('status').textContent='Nếu tab không tự đóng, hãy đóng bằng nút của trình duyệt.'};document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>turn(b.dataset.dir));document.addEventListener('keydown',e=>{const k=e.key.toLowerCase(),d={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'}[k];if(d){e.preventDefault();turn(d)}else if(k===' '&&!(e.target instanceof HTMLButtonElement)){e.preventDefault();if(e.repeat)return;if(state==='running')pause();else if(state==='paused')resume();else start()}else if(k==='r'&&!e.repeat)start()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause);let touch=null;$('board').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||state!=='running')return;touch=[e.clientX,e.clientY];$('board').setPointerCapture(e.pointerId)});$('board').addEventListener('pointerup',e=>{if(!touch)return;const dx=e.clientX-touch[0],dy=e.clientY-touch[1];touch=null;if(Math.max(Math.abs(dx),Math.abs(dy))\u003c12)return;turn(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')});$('board').addEventListener('pointercancel',()=>touch=null);reset();setState('ready');\n\u003c/script>\u003c/body>\u003c/html>\n"</script><script>
+(function(){const gameButton=document.getElementById('arcadeBtn');gameButton.addEventListener('click',()=>{const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';const page=JSON.parse(document.getElementById('arcade-source').textContent).replace('__INITIAL_THEME__',theme);const url=URL.createObjectURL(new Blob([page],{type:'text/html;charset=utf-8'}));const tab=window.open(url,'_blank');if(tab){try{tab.opener=null}catch{}setTimeout(()=>URL.revokeObjectURL(url),60000)}else{URL.revokeObjectURL(url);toast('Trình duyệt đã chặn tab game. Hãy cho phép cửa sổ bật lên.','error')}});})();
+</script></body></html>

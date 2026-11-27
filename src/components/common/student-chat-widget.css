@@ -29,14 +29,13 @@
 }
 .student-chat-mascot {
   display: block;
-  object-fit: contain;
   transform-origin: 50% 85%;
 }
-.student-chat-launcher[data-greeting="true"]
-  :is(.student-chat-launcher-icon, .student-chat-mascot) {
-  width: 60px;
-  height: 60px;
+.student-chat-mascot-eye {
+  transform-box: fill-box;
+  transform-origin: center;
 }
+.student-chat-mascot-mouth { opacity: 0; }
 .student-chat-greeting {
   position: relative;
   display: flex;
@@ -67,11 +66,8 @@
   flex: 1;
   min-width: 0;
 }
-.student-chat-greeting strong {
-  color: #76172f;
-}
 .student-chat-greeting p {
-  margin: 3px 0 0;
+  margin: 3px 0;
   font-size: 13px;
   line-height: 1.55;
 }
@@ -94,7 +90,7 @@
   object-fit: contain;
 }
 
-@keyframes student-mascot-wave {
+@keyframes student-mascot-tilt {
   35% {
     transform: perspective(240px) translateY(-5px) rotateY(-18deg)
       rotateZ(-8deg);
@@ -104,13 +100,74 @@
   }
 }
 
+@keyframes student-mascot-hop {
+  35% { transform: translateY(-7px) rotate(-7deg); }
+  66% { transform: translateY(1px) scale(1.07, .92); }
+}
+
+@keyframes student-mascot-nod {
+  29%, 67% { transform: translateY(1px) scale(1.06, .9); }
+  48% { transform: translateY(-3px) rotate(5deg); }
+}
+
+@keyframes student-mascot-idle {
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes student-mascot-blink {
+  0%, 43%, 48%, 87%, 92%, 100% { transform: scaleY(1); }
+  45%, 89% { transform: scaleY(.12); }
+}
+
+@keyframes student-mascot-talk {
+  0%, 30%, 65% { opacity: 1; transform: scaleY(1); }
+  18%, 50%, 82% { opacity: 1; transform: scaleY(.4); }
+  100% { opacity: 0; transform: scaleY(.4); }
+}
+
+@keyframes student-mascot-smile {
+  0%, 85% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes student-mascot-light {
+  40% { opacity: .55; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .student-chat-greeting,
   .student-chat-greeting-copy {
     animation: portal-rise-in var(--motion-enter) var(--motion-ease);
   }
   .student-chat-launcher[data-greeting="true"] .student-chat-mascot {
-    animation: student-mascot-wave 650ms var(--motion-ease);
+    animation: student-mascot-hop 720ms var(--motion-ease);
+  }
+  .student-chat-launcher[data-greeting="true"][data-pose="tilt"] .student-chat-mascot {
+    animation-name: student-mascot-tilt;
+  }
+  .student-chat-launcher[data-greeting="true"][data-pose="nod"] .student-chat-mascot {
+    animation-name: student-mascot-nod;
+  }
+  .student-chat-launcher-icon {
+    animation: student-mascot-idle 3.8s ease-in-out infinite;
+  }
+  .student-chat-mascot-gaze {
+    transform: translateX(var(--robot-gaze, 0px));
+    transition: transform 110ms ease-out;
+  }
+  .student-chat-mascot-eye {
+    animation: student-mascot-blink 5.6s ease-in-out infinite;
+  }
+  .student-chat-mascot-light {
+    animation: student-mascot-light 1.4s ease-in-out infinite;
+  }
+  .student-chat-launcher[data-greeting="true"] .student-chat-mascot-mouth {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: student-mascot-talk 800ms linear;
+  }
+  .student-chat-launcher[data-greeting="true"] .student-chat-mascot-smile {
+    animation: student-mascot-smile 800ms linear;
   }
 }
 .student-chat-panel {

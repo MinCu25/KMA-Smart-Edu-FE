@@ -7,15 +7,19 @@ import {
   setKnowledgeActive,
   deleteKnowledge,
 } from "../../services/academic/integrations";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useUI } from "../../context/UIContext";
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { useManagement } from "../../context/ManagementContext";
 import {
   EditForm,
   Pager,
   str,
 } from "../../components/academic-admin/AcademicUI";
+import "../live/knowledge.css";
+
 type Source = {
   id: number;
   title: string;
@@ -39,6 +43,9 @@ export default function KnowledgePage() {
     ),
     [query, setQuery] = useState(""),
     [page, setPage] = useState(0);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploadToggle = useRef<HTMLButtonElement>(null);
+  const tableViewport = useRef<HTMLDivElement>(null);
   const { setDialog, notify, notifyError } = useUI(),
     { log } = useManagement();
   const rows = sources.filter(
@@ -46,25 +53,14 @@ export default function KnowledgePage() {
       s.status !== "DELETED" &&
       s.title.toLowerCase().includes(query.toLowerCase()),
   );
-  function upload() {
-    setDialog({
-      title: "Nạp nguồn tri thức",
-      content: (
-        <Upload
-          sources={sources}
-          save={(s) => {
-            setSources((old) => [...old, s]);
-            log("Admin học vụ", "Lưu thông tin nguồn tri thức", s.title);
-            setDialog(null);
-            notify(
-              "Đã lưu tệp và thông tin nguồn trên trình duyệt. Tài liệu chưa được lập chỉ mục cho chatbot.",
-              "info",
-            );
-          }}
-          close={() => setDialog(null)}
-        />
-      ),
-    });
+
+  useEffect(() => {
+    if (tableViewport.current) tableViewport.current.scrollTop = 0;
+  }, [page, query]);
+
+  function closeUpload() {
+    setUploadOpen(false);
+    uploadToggle.current?.focus();
   }
   return (
     <>
@@ -73,11 +69,39 @@ export default function KnowledgePage() {
           <h1>Nguồn tri thức AI</h1>
           <p>Quản lý tài liệu quy chế và thủ tục đào tạo phục vụ chatbot.</p>
         </div>
-        <button className="btn primary" onClick={upload}>
-          Nạp tài liệu
+        <button
+          type="button"
+          className="btn primary knowledge-upload-toggle"
+          ref={uploadToggle}
+          aria-expanded={uploadOpen}
+          aria-controls="knowledge-demo-upload-form"
+          onClick={() => setUploadOpen((open) => !open)}
+        >
+          Thêm tài liệu <ChevronDown size={16} aria-hidden="true" />
         </button>
       </div>
       <section className="card admissions-card">
+        <div
+          id="knowledge-demo-upload-form"
+          className="knowledge-upload-panel"
+          hidden={!uploadOpen}
+        >
+          {uploadOpen && (
+            <Upload
+              sources={sources}
+              save={(s) => {
+                setSources((old) => [...old, s]);
+                log("Admin học vụ", "Lưu thông tin nguồn tri thức", s.title);
+                closeUpload();
+                notify(
+                  "Đã lưu tệp và thông tin nguồn trên trình duyệt. Tài liệu chưa được lập chỉ mục cho chatbot.",
+                  "info",
+                );
+              }}
+              close={closeUpload}
+            />
+          )}
+        </div>
         <p>
           Chưa kết nối dịch vụ xử lý tài liệu. Nguồn mới lưu tệp và thông tin
           trên trình duyệt này, chưa được gửi lên máy chủ hoặc dùng để trả lời.
@@ -93,7 +117,13 @@ export default function KnowledgePage() {
             }}
           />
         </label>
-        <div className="table-scroll">
+        <div
+          ref={tableViewport}
+          className="knowledge-table-viewport"
+          role="region"
+          aria-label="Danh sách tài liệu"
+          tabIndex={0}
+        >
           <table className="management-table">
             <thead>
               <tr>
@@ -314,7 +344,7 @@ export default function KnowledgePage() {
             <p className="empty-state">
               {query
                 ? "Không tìm thấy nguồn tài liệu phù hợp."
-                : "Chưa có nguồn tri thức. Chọn “Nạp tài liệu” để bắt đầu."}
+                : "Chưa có nguồn tri thức. Chọn “Thêm tài liệu” để bắt đầu."}
             </p>
           )}
         </div>
@@ -334,6 +364,7 @@ function Upload({
 }) {
   const [file, setFile] = useState<File | null>(null),
     [error, setError] = useState("");
+  useErrorToast(error);
   return (
     <EditForm
       fields={[

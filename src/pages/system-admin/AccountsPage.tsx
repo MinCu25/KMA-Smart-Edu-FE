@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { readAllPages, useLiveRequest } from "../live/client";
 import { Users, GraduationCap, BookOpen, UserCog } from "lucide-react";
 import "./accounts.css";
@@ -80,6 +81,7 @@ function AccountScreen({
   const [remote, setRemote] = useState<UserInfoResponse[]>(),
     [error, setError] = useState(""),
     [revision, refresh] = useState(0);
+  useErrorToast(error);
   useEffect(() => {
     if (!live) return;
     let active = true;

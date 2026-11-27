@@ -1,3 +1,5 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
+import { announce } from "../../utils/notifications";
 import { validateTarget } from "../../utils/profileValidation";
 import { useEffect, useRef, useState } from "react";
 import { Card, Notice } from "../../components/common";
@@ -18,7 +20,7 @@ export default function ChatPage({
     if (kind === "graduation") {
       const error = validateTarget(draftTarget);
       setTargetErrors((old) => ({ ...old, [chat.owner]: error }));
-      if (error) return;
+      if (error) return announce(error, "error");
       setTarget(draftTarget);
     }
     return chat.send(kind, message, draftTarget);
@@ -29,6 +31,7 @@ export default function ChatPage({
   const messages = c?.messages ?? [];
   const pending = !!c && chat.pendingIds.includes(c.id);
   const error = chat.errors[c?.id ?? `${chat.owner}:${kind}:new`];
+  useErrorToast(error);
   const bottom = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { useErrorToast } from "../../hooks/useErrorToast";
 import { teachingHistory } from "../../data/mock/teachingHistory";
 import { gradeResponses } from "../../data/mock/grades";
 import { useState } from "react";
@@ -31,6 +32,7 @@ function Prerequisites({
       subject.prerequisites.map((p) => p.id),
     ),
     [error, setError] = useState("");
+  useErrorToast(error);
   const dependents = a.data.subjects.filter((s) =>
     s.prerequisites.some((p) => p.id === subject.id),
   );

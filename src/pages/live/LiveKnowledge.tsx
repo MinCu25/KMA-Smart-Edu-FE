@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { announce } from "../../utils/notifications";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Card } from "../../components/common";
 import { API_URLS } from "../../services/api/backendContract";
 import type {
   KnowledgeSourceResponse,
   PageResponse,
 } from "../../services/api/backendContract";
+import { ApiError } from "../../services/api/httpClient";
 import { useLiveDownload, useLiveRequest } from "./client";
 import { DataStatus, DataTable, useLiveData } from "./LiveData";
 import "./knowledge.css";
+
+const initialSearch = { page: 0, keyword: "", status: "" };
 
 function formatDate(value: string | null) {
   return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
@@ -17,16 +22,33 @@ export function LiveKnowledge() {
   const request = useLiveRequest();
   const download = useLiveDownload();
   const [detail, setDetail] = useState<KnowledgeSourceResponse>();
-  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState(initialSearch);
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [keyword, setKeyword] = useState("");
-  const [status, setStatus] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploadToggle = useRef<HTMLButtonElement>(null);
+  const tableViewport = useRef<HTMLDivElement>(null);
+  const { page, keyword: appliedKeyword, status } = search;
+  const searchPending = keyword.trim() !== appliedKeyword;
+
+  useEffect(() => {
+    const value = keyword.trim();
+    if (value === appliedKeyword) return;
+    const timer = setTimeout(() => {
+      setSearch((current) => ({ ...current, page: 0, keyword: value }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [keyword, appliedKeyword]);
+
+  useEffect(() => {
+    if (tableViewport.current) tableViewport.current.scrollTop = 0;
+  }, [search]);
+
   const result = useLiveData(
     useCallback(() => {
       const query = new URLSearchParams({ page: String(page) });
-      if (keyword.trim()) query.set("keyword", keyword.trim());
+      if (appliedKeyword) query.set("keyword", appliedKeyword);
       if (status) query.set("status", status);
       return request<PageResponse<KnowledgeSourceResponse>>(
         "knowledgeSources",
@@ -34,30 +56,34 @@ export function LiveKnowledge() {
         undefined,
         query,
       );
-    }, [request, page, keyword, status]),
+    }, [request, page, appliedKeyword, status]),
     revision,
+    false,
+    { keepPreviousData: true },
   );
-  const processing = result?.data?.content.some(
+  const documents = result?.data;
+  const loading = result?.pending ?? false;
+  const processing = documents?.content.some(
     (row) => row.status === "PROCESSING",
   );
   useEffect(() => {
-    if (!processing || busy) return;
+    if (!processing || busy || loading || searchPending) return;
     const timer = setTimeout(() => reload((n) => n + 1), 5000);
     return () => clearTimeout(timer);
-  }, [processing, busy, revision]);
+  }, [processing, busy, loading, searchPending, revision]);
   async function run(
     action: () => Promise<unknown>,
     done?: () => void,
     refresh = true,
   ) {
     setBusy(true);
-    setError("");
+
     try {
       await action();
       done?.();
       if (refresh) reload((n) => n + 1);
     } catch (e) {
-      setError((e as Error).message);
+      announce((e as Error).message, "error");
     } finally {
       setBusy(false);
     }
@@ -65,8 +91,36 @@ export function LiveKnowledge() {
   return (
     <section className="knowledge-page">
       <h1>Nguồn tri thức AI</h1>
-      <Card title="Thêm tài liệu" className="knowledge-panel">
+      <Card
+        title="Danh sách tài liệu"
+        className="knowledge-panel knowledge-list"
+        action={
+          <div className="knowledge-list-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={loading || searchPending}
+              onClick={() => reload((n) => n + 1)}
+            >
+              Làm mới
+            </button>
+            <button
+              type="button"
+              className="btn primary knowledge-upload-toggle"
+              ref={uploadToggle}
+              aria-expanded={uploadOpen}
+              aria-controls="knowledge-upload-form"
+              onClick={() => setUploadOpen((open) => !open)}
+            >
+              Thêm tài liệu <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </div>
+        }
+      >
         <form
+          id="knowledge-upload-form"
+          className="knowledge-upload-panel"
+          hidden={!uploadOpen}
           onSubmit={(e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -74,12 +128,40 @@ export function LiveKnowledge() {
             for (const field of ["expiryDate", "prevSourceId"])
               if (!data.get(field)) data.delete(field);
             void run(
-              () => request("uploadKnowledge", undefined, data),
+              async () => {
+                try {
+                  return await request("uploadKnowledge", undefined, data);
+                } catch (error) {
+                  const previousId = data.get("prevSourceId");
+                  if (
+                    previousId &&
+                    error instanceof ApiError &&
+                    error.code === 4608
+                  ) {
+                    throw new Error(
+                      `Nguồn #${previousId} đang xử lý, đã xử lý lỗi hoặc đã có bản thay thế. Để tải tài liệu mới, hãy để trống ô ID phiên bản trước.`,
+                    );
+                  }
+                  if (
+                    previousId &&
+                    error instanceof ApiError &&
+                    error.code === 4601
+                  ) {
+                    throw new Error(
+                      `Không tìm thấy nguồn #${previousId}. Kiểm tra ID hoặc để trống nếu tải tài liệu mới.`,
+                    );
+                  }
+                  throw error;
+                }
+              },
               () => {
                 form.reset();
-                setPage(0);
-                setStatus("");
+                setUploadOpen(false);
+                if (form.contains(document.activeElement))
+                  uploadToggle.current?.focus();
                 setKeyword("");
+                setSearch(initialSearch);
+                announce("Đã tải tài liệu lên.", "success");
               },
             );
           }}
@@ -105,8 +187,14 @@ export function LiveKnowledge() {
               Ngày hết hạn <input name="expiryDate" type="date" />
             </label>
             <label>
-              ID phiên bản trước{" "}
-              <input name="prevSourceId" type="number" min={1} step={1} />
+              ID phiên bản trước (tùy chọn){" "}
+              <input
+                name="prevSourceId"
+                type="number"
+                min={1}
+                step={1}
+                placeholder="Để trống nếu tải tài liệu mới"
+              />
             </label>
             <div className="knowledge-upload-footer">
               <label>
@@ -122,21 +210,6 @@ export function LiveKnowledge() {
             </div>
           </fieldset>
         </form>
-      </Card>
-      {error && (
-        <p className="knowledge-error" role="alert">
-          {error}
-        </p>
-      )}
-      <Card
-        title="Danh sách tài liệu"
-        className="knowledge-panel knowledge-list"
-        action={
-          <button className="btn" onClick={() => reload((n) => n + 1)}>
-            Làm mới
-          </button>
-        }
-      >
         <div className="knowledge-filters">
           <label>
             Tìm theo tiêu đề{" "}
@@ -144,10 +217,7 @@ export function LiveKnowledge() {
               type="search"
               placeholder="Nhập tiêu đề tài liệu…"
               value={keyword}
-              onChange={(e) => {
-                setPage(0);
-                setKeyword(e.target.value);
-              }}
+              onChange={(e) => setKeyword(e.target.value)}
             />
           </label>
           <label>
@@ -155,8 +225,11 @@ export function LiveKnowledge() {
             <select
               value={status}
               onChange={(e) => {
-                setPage(0);
-                setStatus(e.target.value);
+                setSearch({
+                  page: 0,
+                  keyword: keyword.trim(),
+                  status: e.target.value,
+                });
               }}
             >
               <option value="">Tất cả</option>
@@ -213,131 +286,146 @@ export function LiveKnowledge() {
             )}
           </section>
         )}
-        {result?.data ? (
-          <>
-            <DataTable
-              headers={["Tài liệu", "Hiệu lực", "Trạng thái", "Thao tác"]}
-              rows={result.data.content.map((row) => {
-                const action = transitions[row.status];
-                return {
-                  id: row.id,
-                  cells: [
-                    <>
-                      <strong>{row.title}</strong>
-                      <small>
-                        #{row.id}
-                        {row.documentType ? ` · ${row.documentType}` : ""}
-                      </small>
-                    </>,
-                    <time dateTime={row.effectiveDate ?? undefined}>
-                      {formatDate(row.effectiveDate)}
-                    </time>,
-                    <>
-                      <span
-                        className="knowledge-status"
-                        data-status={row.status}
-                      >
-                        {labels[row.status] ?? row.status}
-                      </span>
-                      {row.errorMessage && <small>{row.errorMessage}</small>}
-                    </>,
-                    <div className="knowledge-actions">
+        <div
+          ref={tableViewport}
+          className="knowledge-table-viewport"
+          role="region"
+          aria-label="Danh sách tài liệu"
+          aria-busy={loading || searchPending}
+          tabIndex={0}
+        >
+          <DataTable
+            headers={["Tài liệu", "Hiệu lực", "Trạng thái", "Thao tác"]}
+            emptyMessage={
+              !documents ? (
+                <DataStatus error={result?.error} />
+              ) : appliedKeyword || status ? (
+                "Không tìm thấy tài liệu phù hợp."
+              ) : (
+                "Chưa có tài liệu."
+              )
+            }
+            rows={(documents?.content ?? []).map((row) => {
+              const action = transitions[row.status];
+              return {
+                id: row.id,
+                cells: [
+                  <>
+                    <strong>{row.title}</strong>
+                    <small>
+                      #{row.id}
+                      {row.documentType ? ` · ${row.documentType}` : ""}
+                    </small>
+                  </>,
+                  <time dateTime={row.effectiveDate ?? undefined}>
+                    {formatDate(row.effectiveDate)}
+                  </time>,
+                  <>
+                    <span className="knowledge-status" data-status={row.status}>
+                      {labels[row.status] ?? row.status}
+                    </span>
+                    {row.errorMessage && <small>{row.errorMessage}</small>}
+                  </>,
+                  <div className="knowledge-actions">
+                    <button
+                      className="btn"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          async () =>
+                            setDetail(
+                              await request<KnowledgeSourceResponse>(
+                                "knowledgeGet",
+                                row.id,
+                              ),
+                            ),
+                          undefined,
+                          false,
+                        )
+                      }
+                    >
+                      Chi tiết
+                    </button>
+                    <button
+                      className="btn"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            download(
+                              API_URLS.ai.downloadSource(row.id),
+                              row.originalFilename || `tai-lieu-${row.id}`,
+                            ),
+                          undefined,
+                          false,
+                        )
+                      }
+                    >
+                      Tải tệp gốc
+                    </button>
+                    {action && (
                       <button
                         className="btn"
                         disabled={busy}
                         onClick={() =>
-                          void run(
-                            async () =>
-                              setDetail(
-                                await request<KnowledgeSourceResponse>(
-                                  "knowledgeGet",
-                                  row.id,
-                                ),
-                              ),
-                            undefined,
-                            false,
-                          )
+                          void run(() => request(action.op, row.id))
                         }
                       >
-                        Chi tiết
+                        {action.label}
                       </button>
-                      <button
-                        className="btn"
-                        disabled={busy}
-                        onClick={() =>
+                    )}
+                    <button
+                      className="btn knowledge-delete"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(`Xóa tài liệu “${row.title}”?`))
                           void run(
-                            () =>
-                              download(
-                                API_URLS.ai.downloadSource(row.id),
-                                row.originalFilename || `tai-lieu-${row.id}`,
-                              ),
-                            undefined,
-                            false,
-                          )
-                        }
-                      >
-                        Tải tệp gốc
-                      </button>
-                      {action && (
-                        <button
-                          className="btn"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(() => request(action.op, row.id))
-                          }
-                        >
-                          {action.label}
-                        </button>
-                      )}
-                      <button
-                        className="btn knowledge-delete"
-                        disabled={busy}
-                        onClick={() => {
-                          if (window.confirm(`Xóa tài liệu “${row.title}”?`))
-                            void run(
-                              () => request("deleteKnowledge", row.id),
-                              () => {
-                                setPage(0);
-                                if (detail?.id === row.id) setDetail(undefined);
-                              },
-                            );
-                        }}
-                      >
-                        Xóa
-                      </button>
-                    </div>,
-                  ],
-                };
-              })}
-            />
-            {result.data.totalPages > 1 && (
-              <nav
-                className="knowledge-pagination"
-                aria-label="Phân trang tài liệu"
-              >
-                <button
-                  className="btn"
-                  disabled={!page}
-                  onClick={() => setPage((n) => n - 1)}
-                >
-                  Trang trước
-                </button>
-                <span>
-                  Trang {page + 1} / {result.data.totalPages}
-                </span>
-                <button
-                  className="btn"
-                  disabled={result.data.last}
-                  onClick={() => setPage((n) => n + 1)}
-                >
-                  Trang sau
-                </button>
-              </nav>
-            )}
-          </>
-        ) : (
-          <DataStatus error={result?.error} />
-        )}
+                            () => request("deleteKnowledge", row.id),
+                            () => {
+                              setSearch((current) =>
+                                current.page === 0
+                                  ? current
+                                  : { ...current, page: 0 },
+                              );
+                              if (detail?.id === row.id) setDetail(undefined);
+                            },
+                          );
+                      }}
+                    >
+                      Xóa
+                    </button>
+                  </div>,
+                ],
+              };
+            })}
+          />
+        </div>
+        <nav className="knowledge-pagination" aria-label="Phân trang tài liệu">
+          <button
+            className="btn"
+            disabled={loading || searchPending || !documents?.pageNumber}
+            onClick={() =>
+              setSearch((current) => ({ ...current, page: current.page - 1 }))
+            }
+          >
+            Trang trước
+          </button>
+          <span>
+            {documents &&
+              (documents.totalPages > 0
+                ? `Trang ${documents.pageNumber + 1} / ${documents.totalPages}`
+                : "0 tài liệu")}
+          </span>
+          <button
+            className="btn"
+            disabled={loading || searchPending || !documents || documents.last}
+            onClick={() =>
+              setSearch((current) => ({ ...current, page: current.page + 1 }))
+            }
+          >
+            Trang sau
+          </button>
+        </nav>
       </Card>
     </section>
   );

@@ -122,7 +122,8 @@ export default function AdmissionsPage() {
     if (!Number.isInteger(max) || max < min)
       errors.max = "Sĩ số tối đa phải là số nguyên và không nhỏ hơn tối thiểu.";
     setError(errors);
-    if (Object.keys(errors).length) return;
+    const firstError = Object.values(errors)[0];
+    if (firstError) return notifyError(firstError);
     setBusy(true);
     setResult([]);
     try {
@@ -257,9 +258,9 @@ export default function AdmissionsPage() {
       setRows(parsed);
       setAccepted(false);
     } catch (e) {
-      setError({
-        file: e instanceof Error ? e.message : "Không thể đọc danh sách.",
-      });
+      const message = e instanceof Error ? e.message : "Không thể đọc danh sách.";
+      setError({ file: message });
+      notifyError(message);
     } finally {
       setBusy(false);
     }
@@ -396,10 +397,9 @@ export default function AdmissionsPage() {
         `Đã phân lớp ${created.length} sinh viên; tạo ${created.filter((x) => !x.candidate.existingId).length} tài khoản mới. Email cấp tài khoản chưa được gửi.`,
       );
     } catch (e) {
-      setError({
-        confirm:
-          e instanceof Error ? e.message : "Không thể xác nhận nhập học.",
-      });
+      const message = e instanceof Error ? e.message : "Không thể xác nhận nhập học.";
+      setError({ confirm: message });
+      notifyError(message);
     } finally {
       setBusy(false);
     }
