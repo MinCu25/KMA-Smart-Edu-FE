@@ -163,20 +163,6 @@ export function CourseGrades() {
 
           <fieldset className="course-grade-excel" disabled={busy}>
             <legend>Nhập điểm hàng loạt</legend>
-            <button
-              className="btn"
-              type="button"
-              onClick={() =>
-                void run(() =>
-                  download(
-                    API_URLS.courseGrades.template(selectedClass.id),
-                    `${selectedClass.moduleClassCode}-diem-thi.xlsx`,
-                  ),
-                )
-              }
-            >
-              Tải mẫu Excel
-            </button>
             <form
               key={selectedClass.id}
               className="course-grade-upload"
@@ -199,6 +185,20 @@ export function CourseGrades() {
               />
               <button className="btn primary">Nhập điểm Excel</button>
             </form>
+            <button
+              className="btn"
+              type="button"
+              onClick={() =>
+                void run(() =>
+                  download(
+                    API_URLS.courseGrades.template(selectedClass.id),
+                    `${selectedClass.moduleClassCode}-diem-thi.xlsx`,
+                  ),
+                )
+              }
+            >
+              Tải mẫu Excel
+            </button>
           </fieldset>
 
           {grades ? (

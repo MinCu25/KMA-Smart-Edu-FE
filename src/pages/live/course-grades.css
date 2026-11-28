@@ -124,9 +124,8 @@
 
 .course-grade-excel {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 1.5rem;
   min-width: 0;
   margin: 0.85rem 1.5rem 1rem;
   padding: 0.45rem 0 0;
@@ -147,7 +146,17 @@
 }
 
 .course-grade-upload {
-  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.course-grade-upload .btn,
+.course-grade-excel > .btn {
+  flex-shrink: 0;
+}
+
+.course-grade-excel > .btn {
+  margin-left: auto;
 }
 
 .course-grade-upload input {
@@ -239,6 +248,12 @@
   }
 
   .course-grade-excel {
+    flex-wrap: wrap;
+    gap: 0.75rem;
     margin-inline: 1rem;
+  }
+
+  .course-grade-upload {
+    flex-basis: 100%;
   }
 }

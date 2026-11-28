@@ -1,5 +1,5 @@
 .student-portal .academic-nav>div { justify-content:flex-start; }
-.student-portal .academic-nav button { padding-inline:20px; }
+.student-portal .academic-nav button { padding-inline:16px; }
 .student-portal .academic-nav button:disabled { color:#e0bcc2; cursor:not-allowed; }
 .student-portal .academic-account strong,.student-portal .academic-account small { display:block; }
 .student-portal .card { margin-bottom:24px; }
@@ -12,7 +12,7 @@
 .student-portal .chat-tabs button { padding:10px 16px; background:white; border:1px solid #dce0e5; color:#657080; border-radius:3px; }
 .student-portal .chat-tabs button.selected { color:#941b2e; border-color:#941b2e; background:#fbf1f2; }
 .student-portal .notice.yellow { padding:14px 18px; background:#fff7e8; color:#795b25; border-left:3px solid #b58b3a; margin-bottom:22px; font-size:13px; }
-@media(max-width:760px) { .student-portal .register-layout { grid-template-columns:1fr; } .student-portal .academic-account { max-width:105px; overflow-wrap:anywhere; } .student-portal .academic-account strong { font-size:11px; } .student-portal .academic-account small { font-size:9px; } }
+@media(max-width:760px) { .student-portal .register-layout { grid-template-columns:1fr; } .student-portal .academic-account small { font-size:11px; } }
 .student-portal.student-advisor-layout #student-content {
   width: 100%;
   max-width: none;
@@ -27,7 +27,6 @@
   height: 100%;
   min-height: 0;
 }
-.student-portal .academic-masthead {padding-block:14px;}
 .student-portal #student-content h1 {font:700 clamp(1.65rem,3vw,2.25rem)/1.2 Georgia,serif;color:#52192b;margin:0 0 18px;}
 .student-portal #student-content .card {border-radius:12px;padding:clamp(16px,2.5vw,28px);margin-bottom:16px;min-width:0;}
 .student-portal #student-content .card-heading h2 {font:650 1.12rem/1.4 inherit;font-family:inherit;font-size:1.12rem;color:#263449;}
