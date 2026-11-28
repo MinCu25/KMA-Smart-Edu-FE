@@ -1,67 +1,31 @@
-# Rà soát kết nối API — 06/11/2026
+# Rà soát kết nối API
 
-## Kết luận
+Chuẩn đối chiếu: [API_SPECIFICATION.md](./API_SPECIFICATION.md) và [fe-api-contract.ts](./fe-api-contract.ts) được đồng bộ từ BE. Phạm vi là frontend trong repository này, không kiểm thử hoặc sửa source/database backend.
 
-Source backend hiện có 44 endpoint thuộc 9 controller. Đối chiếu tự động
-HTTP method và URL giữa controller Java và ENDPOINTS/API_URLS: 44/44 khớp,
-không có endpoint thiếu hoặc thừa. Chuẩn hóa tên path variable khi so sánh.
-Đã đọc các caller UI, không chỉ kiểm tra hằng URL.
+## Kết quả về phạm vi
 
-Đây là xác nhận kết nối ở mức mã nguồn; chưa xác nhận HTTP end-to-end.
-Khi kiểm tra không có tiến trình lắng nghe cổng 8080. Không thực hiện mutation
-database, gửi email hoặc migration trong lần rà soát này.
+Các nhóm nghiệp vụ chính đã có caller trong nhánh API. Đối chiếu hằng URL cùng caller riêng cho refresh, SSE/What-If, tải Excel và tệp nguồn cho thấy các đường dẫn trong API_URLS chuẩn đều có biểu diễn ở FE. [LIVE_API_COVERAGE.md](./LIVE_API_COVERAGE.md) ghi rõ nguồn gọi. Đây là kiểm tra ở mức mã, không phải tỷ lệ nghiệp vụ hoạt động đúng.
 
-## Danh mục đầy đủ
+## Sai lệch cần sửa
 
-Mọi đường dẫn dưới đây có tiền tố `/api/v1`.
-
-| Controller | Method và đường dẫn | Caller frontend |
+| Mức | Vị trí | Sai lệch và ảnh hưởng |
 |---|---|---|
-| Auth (3) | POST /auth/login; POST /auth/logout; POST /auth/change-password | AuthContext → eduApi; LoginPage, App, PasswordForm |
-| AdminUser (4) | GET /admin/users; POST /admin/users/{userId}/lock; POST /admin/users/{userId}/unlock; POST /admin/users/{userId}/reset-password | LiveAccounts → useLiveRequest |
-| Student (9, gồm hồ sơ) | GET /students; GET /students/{id}; POST /students; PUT /students/{id}; POST /students/{id}/account-notification/resend; GET /students/me; PATCH /students/me; POST /students/admission/preview; PUT /students/admission/{batchId}/assignment | ListPage/catalog/ActionForm, StudentProfile, Admission |
-| Student — xác nhận nhập học (1) | POST /students/admission/{batchId}/confirm | Admission |
-| Lecturer (4) | GET /lecturers; GET /lecturers/{id}; POST /lecturers; POST /lecturers/{id}/account-notification/resend | ListPage/catalog/ActionForm; gửi lại email từ chi tiết |
-| Subject (7) | GET /subjects; GET /subjects/{id}; POST /subjects; PUT /subjects/{id}; POST /subjects/{id}/deactivate; DELETE /subjects/{id}; POST /subjects/{id}/prerequisites | ListPage/catalog/ActionForm |
-| Semester (4) | GET /semesters; GET /semesters/{id}; POST /semesters; PUT /semesters/{id} | ListPage/catalog/ActionForm |
-| ModuleClass (6) | GET /module-classes; GET /module-classes/{id}; PATCH /module-classes/{id}; POST /module-classes/{id}/cancel; GET /semesters/{semesterId}/opening-subjects; POST /semesters/{semesterId}/module-classes/batch | ListPage/catalog/ActionForm, Opening |
-| Room (6) | GET /rooms; GET /rooms/{id}; POST /rooms; PUT /rooms/{id}; PATCH /rooms/{id}/status; DELETE /rooms/{id} | LiveRoomsPage → RoomsScreen/store → useLiveRequest |
+| Cao | [catalog.ts](../src/pages/live/catalog.ts), [ActionForm.tsx](../src/pages/live/ActionForm.tsx) | Form sửa sinh viên còn administrativeClassId/academicWarningStatus/academicWarningReason; PUT hiện từ chối những key này kể cả null. Thay lớp hoặc cảnh báo qua form sẽ lỗi toàn request. Backend chưa có UC chuyển lớp; filter cảnh báo cũng đã bỏ khỏi StudentSearchRequest. |
+| Cao | [rooms.ts](../src/services/academic/rooms.ts), [RoomsPage.tsx](../src/pages/academic-admin/RoomsPage.tsx) | Form còn bắt nhập/gửi roomCode kiểu 102-TA1, roomNumber tùy chọn và campus không bắt buộc. Contract mới yêu cầu campus/buildingCode/roomNumber, backend tự tính CS1-TA1-102 và không nhận roomCode. Validation cũ còn chặn mã mới khi mở form sửa. |
+| Vừa | [catalog.ts](../src/pages/live/catalog.ts) | Form tạo học phần bắt nhập/gửi subjectCode; contract chỉ nhận tên, tín chỉ, tổng tiết và mô tả, BE tự cấp HP000001. |
+| Vừa | [Admission.tsx](../src/pages/live/Admission.tsx) | Nút sửa/xóa xuất hiện cho mọi applicant chưa ENROLLED, trong khi API chỉ cho INVALID/CONFLICT, các trạng thái khác trả 409/4134. Form PATCH bỏ toàn bộ giá trị trống nên không gửi được null để xóa field tùy chọn. |
+| Vừa | [AccountsPage.tsx](../src/pages/system-admin/AccountsPage.tsx) | Kết quả search được ép thành UserInfoResponse[]; response thực là UserAccountSummaryResponse chỉ có id/username/role/status. Cột họ tên sẽ rỗng cho dữ liệu đúng contract. GET detail đã được gọi trước lock/reset, nhưng thông tin chi tiết chưa có màn xem riêng. |
+| Vừa | [apiContract.ts](../src/services/api/apiContract.ts), [backendContract.ts](../src/services/api/backendContract.ts), [LiveChat.tsx](../src/pages/live/LiveChat.tsx) | Bản kiểu chạy còn AiIntent/ChatRequest và chat JSON cũ, thiếu payload/SSE/What-If mới. LiveChat không thuộc route chat đang dùng; không coi endpoint POST /ai/chat là API còn hỗ trợ. Advisor hiện hành đã dùng SSE qua client riêng. |
+| Vừa | [Admission.tsx](../src/pages/live/Admission.tsx), [AdmissionDelivery.tsx](../src/pages/live/AdmissionDelivery.tsx) | Màn chính vẫn poll danh sách notifications cũ và dùng số lần retry cố định; progress/details mới chỉ tải theo thao tác làm mới/trang. AdmissionDelivery luôn render trạng thái “Đang tải dữ liệu…” kể cả đã có dữ liệu thành công. Cần dùng isComplete/dispatchEnabled và trạng thái giao nhận từ contract mới. |
+| Thấp | [catalog.ts](../src/pages/live/catalog.ts) | Bộ lọc lớp còn thiếu CLOSED/COMPLETED; không chặn sửa/hủy COMPLETED tại nút dù BE từ chối. Các trạng thái vẫn có thể xuất hiện trong danh sách không lọc. |
+| Thấp | [vite.config.ts](../vite.config.ts), [App.tsx](../src/app/App.tsx) | Bundle JavaScript hiện tập trung trong một chunk lớn; build có cảnh báo vượt ngưỡng 500 kB. Cần cân nhắc lazy load theo khu vực khi xử lý hiệu năng. |
 
-StudentController có 8 endpoint, MyStudentProfileController có 2 endpoint;
-hai dòng sinh viên trong bảng cộng lại là 10.
+Các dòng trên là việc còn mở, chưa được coi đã sửa chỉ vì tài liệu đã thống nhất. Form không lỗi compile vẫn có thể sai runtime do dùng Row/unknown hoặc type assertion thay vì DTO request/response thật.
 
-## Đã kiểm tra trong code
+## Giới hạn kiểm chứng
 
-- App bật LiveAccountPage khi VITE_AUTH_MODE=api; các context dữ liệu demo không bọc các trang API.
-- Base URL `/` đi qua Vite proxy `/api` đến localhost:8080, khớp application.yaml.
-- Login không đòi token; các request sau login gắn Authorization: Bearer.
-- Logout gửi refreshToken; đổi mật khẩu xóa phiên sau thành công.
-- HTTP client bóc ApiResponse.data, giữ mã lỗi và field errors, xử lý 204.
-- 401 (trừ mã 4003) xóa phiên; không tự refresh hoặc tự retry mutation.
-- Danh sách sử dụng PageResponse và tổng số server; query sinh viên dùng classId.
-- Upload nhập học dùng FormData với field file, không ép Content-Type JSON.
-- Admission có preview, đổi phân lớp, confirm và hiển thị emailFailures.
-- Hồ sơ sinh viên dùng GET/PATCH /students/me, không suy luận ID từ username.
-- Tiên quyết gửi prerequisiteSubjectIds; xóa học phần có body reason/confirmed.
-- Tạo lô lớp gửi subjects/classes/maxCapacity; không báo đã phân công giảng viên.
-- Chạy lại npm test: đạt toàn bộ bộ test hiện có. Snapshot DTO cũ không thay thế
-  đối chiếu source controller hiện tại hoặc kiểm thử server thật.
+Build/TypeScript và bộ test hiện có đã chạy thành công sau khi chuẩn hóa tài liệu và cập nhật trang chủ. Kiểm thử snapshot dựa trên dữ liệu Java lịch sử; phần đối chiếu bảng ENDPOINTS chỉ kiểm tra tài liệu khớp hằng khai báo, không tự chứng minh route có trên BE hoặc nút gửi đúng body. Cần nghiệm thu bằng [ma trận](./ACCEPTANCE-MATRIX.md).
 
-## Những giới hạn còn lại
+Ở lần kiểm tra tiếp theo, backend localhost:8080 đã hoạt động: GET students không Bearer trả HTTP 401, success=false và code=4000 đúng envelope. Chưa có phiên tài khoản thật để xác nhận HTTP nghiệp vụ toàn luồng, dữ liệu thật, email, model, transaction hoặc phân quyền server. Các giới hạn backend còn được mô tả trong đặc tả; không tự bổ sung endpoint hoặc mở rộng quyền từ FE.
 
-1. Chưa chạy đăng nhập và CRUD qua HTTP thật; cần backend/database hoạt động
-   và tài khoản tương ứng từng vai trò. Build thành công ở lần cấu hình trước.
-2. Gợi ý mở lớp và hủy lớp đã có caller, nhưng backend dùng
-   ObjectProvider<EnrollmentFacade.Planning>; không tìm thấy implementation
-   Planning trong source hiện tại. Gợi ý có thể trả 4317 khi cần lịch sử;
-   hủy lớp có thể trả 4325. Trường hợp không có sinh viên có nhánh trả snapshot rỗng.
-3. Chưa có API lookup ngành, khóa, khoa, lớp hành chính; form yêu cầu nhập ID thật.
-4. Đăng ký/hủy đăng ký, điểm, lịch học/giảng dạy, phân công, xếp lịch,
-   công bố lớp và chatbot/tri thức chưa có controller tương ứng. UI chờ API.
-5. Users search chỉ có keyword/page/size; không hỗ trợ filter role/status trên API.
-6. Token chỉ ở bộ nhớ, tải lại trang cần đăng nhập lại; backend chưa có refresh endpoint.
-7. Vite proxy chỉ phục vụ dev. Production phải có reverse proxy hoặc backend origin
-   được cấu hình trước build.
-
-Không phát hiện endpoint REST hiện có nào chỉ khai báo mà chưa có luồng UI gọi.
-Điều này không đồng nghĩa mọi nghiệp vụ backend đã sẵn sàng hoặc đã qua E2E.
+Kiểm tra helper phòng với dữ liệu CS1/TA1/102 xác nhận body vẫn có roomCode và validation từ chối mã CS1-TA1-102. Thử kiểm tra TypeScript bằng contract chuẩn trong bộ nhớ phát hiện các tham chiếu intent ở LiveChat và API_URLS.ai.chat trong backendContract không còn hợp lệ; phép kiểm tra không thay đổi mã nguồn. Trang chủ đã được kiểm tra desktop/mobile: không còn hai khu vực đã gỡ hoặc liên kết mồ côi, không tràn ngang/lỗi JavaScript, menu và hộp thoại hỗ trợ hoạt động.

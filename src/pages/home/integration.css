@@ -36,19 +36,17 @@
   scroll-margin-top: 76px;
 }
 @media (max-width: 480px) {
-  .eduhub-home .breadcrumb-row {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-block: 12px;
-  }
   .eduhub-home .section-heading {
     flex-wrap: wrap;
   }
   .eduhub-home .notice-tabs > button {
     padding-inline: 16px;
   }
-  .eduhub-home .identity h1 {
+  .eduhub-home .portal-name {
     font-size: 20px;
+  }
+  .eduhub-home .header-access {
+    display: none;
   }
 }
 .eduhub-home #portal-account-root:empty {
@@ -111,7 +109,7 @@
   flex-shrink: 0;
   color: #941b2e;
 }
-.eduhub-home .masthead-inner:has(.home-account-compact) .head-search {
+.eduhub-home .masthead-inner:has(.home-account-compact) .header-access {
   display: none;
 }
 @media (max-width: 760px) {
@@ -133,6 +131,30 @@
   border-radius: 16px;
   background: #fff;
   box-shadow: 0 12px 28px -21px #6b283d45;
+  transition:
+    border-color var(--t),
+    box-shadow var(--t);
+}
+.eduhub-home .access-panel.is-highlighted {
+  border-color: #b65e77;
+  box-shadow:
+    0 0 0 4px #941b2e0e,
+    0 14px 34px -21px #6b283d45;
+}
+.eduhub-home .access-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px var(--access-padding);
+  border-top: 1px solid #f0e5e8;
+  background: #fdfbfc;
+  color: #9a7f8a;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.eduhub-home .access-caption > span {
+  display: flex;
+  flex: none;
 }
 .eduhub-home .home-access-header {
   display: grid;

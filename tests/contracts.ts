@@ -1084,7 +1084,7 @@ assert.equal(roomFitsClass(oldRoom, 10, "LAB"), false);
 assert.equal(roomFitsClass({...oldRoom, deleted:true}, 10), false);
 assert.equal(roomFitsClass({...oldRoom, status:"INACTIVE"}, 10), false);
 
-import { advisorRequest, advisorStream, readAdvisorFrames } from "../src/services/api/advisorClient";
+import { advisorBridgeError, advisorRequest, advisorStream, readAdvisorFrames } from "../src/services/api/advisorClient";
 
 const streamedRequestId = "a10a0741-04c5-467b-9bbc-d6c54f59b963";
 const streamedSessionId = "9223372036854775807";
@@ -1136,7 +1136,72 @@ assert.deepEqual(await advisorRequest(
 await assert.rejects(advisorRequest(
   { operation: "session", args: { sessionId: "../admin" } }, withAdvisorToken, advisorSignal,
 ));
-await assert.rejects(advisorRequest(
-  { operation: "deleteSession", args: { sessionId: streamedSessionId } }, withAdvisorToken, advisorSignal,
-), /Thao tác trợ lý chưa được hỗ trợ/);
 console.log("PASS: authenticated Advisor SSE, byte framing, string session IDs and What-If preview request");
+
+const sessionSummary = {
+  sessionId: streamedSessionId, title: "Học vụ cá nhân", pinned: false, topicType: "KNOWLEDGE",
+  startedAt: "2026-11-28T08:00:00", lastMessageAt: "2026-11-28T09:00:00", lastMessage: "Lập kế hoạch học tập",
+};
+globalThis.fetch = async (url, init) => {
+  const searchUrl = new URL(String(url));
+  assert.equal(searchUrl.pathname, "/api/v1/ai/sessions");
+  assert.deepEqual(Object.fromEntries(searchUrl.searchParams), {
+    page: "2", size: "20", keyword: "Học vụ", fromDate: "2026-11-01", toDate: "2026-11-28",
+  });
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+  assert.equal(init?.cache, "no-store");
+  return new Response(JSON.stringify({ success: true, data: { content: [sessionSummary], last: true } }));
+};
+assert.deepEqual(await advisorRequest({ operation: "sessions", args: {
+  page: 2, size: 20, keyword: "  Học vụ  ", fromDate: "2026-11-01", toDate: "2026-11-28", userId: 123,
+} }, withAdvisorToken, advisorSignal), { content: [sessionSummary], last: true });
+
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), `http://test.invalid/api/v1/ai/sessions/${streamedSessionId}/title`);
+  assert.equal(init?.method, "PATCH");
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+  assert.deepEqual(JSON.parse(String(init?.body)), { title: "Học vụ cá nhân" });
+  return new Response(JSON.stringify({ success: true, data: sessionSummary }));
+};
+assert.deepEqual(await advisorRequest({ operation: "renameSession", args: {
+  sessionId: streamedSessionId, title: "  Học   vụ cá nhân  ", userId: 123, pinned: true,
+} }, withAdvisorToken, advisorSignal), sessionSummary);
+
+for (const pinned of [true, false]) {
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), `http://test.invalid/api/v1/ai/sessions/${streamedSessionId}/pin`);
+    assert.equal(init?.method, "PATCH");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+    assert.deepEqual(JSON.parse(String(init?.body)), { pinned });
+    return new Response(JSON.stringify({ success: true, data: { ...sessionSummary, pinned } }));
+  };
+  assert.deepEqual(await advisorRequest({ operation: "updateSessionPin", args: {
+    sessionId: streamedSessionId, pinned, title: "Không gửi tên trong body ghim", userId: 123,
+  } }, withAdvisorToken, advisorSignal), { ...sessionSummary, pinned });
+}
+
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), `http://test.invalid/api/v1/ai/sessions/${streamedSessionId}`);
+  assert.equal(init?.method, "DELETE");
+  assert.equal(init?.body, undefined);
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+  return new Response(JSON.stringify({ success: true }), { status: 200 });
+};
+assert.equal(await advisorRequest({ operation: "deleteSession", args: {
+  sessionId: streamedSessionId, userId: 123,
+} }, withAdvisorToken, advisorSignal), undefined);
+
+globalThis.fetch = async () => { throw new Error("Không được gửi request với đầu vào không hợp lệ."); };
+for (const title of [undefined, null, 10, [], " \n ", "a".repeat(254) + "🙂"]) {
+  await assert.rejects(advisorRequest({ operation: "renameSession", args: { sessionId: streamedSessionId, title } },
+    withAdvisorToken, advisorSignal), (error: unknown) => error instanceof ApiError && error.code === 1001);
+}
+for (const pinned of [undefined, null, "true", 1, [], {}]) {
+  await assert.rejects(advisorRequest({ operation: "updateSessionPin", args: { sessionId: streamedSessionId, pinned } },
+    withAdvisorToken, advisorSignal), (error: unknown) => error instanceof ApiError && error.code === 1001);
+}
+await assert.rejects(advisorRequest({ operation: "deleteSession", args: { sessionId: "../admin" } },
+  withAdvisorToken, advisorSignal));
+const titleFieldErrors = [{ field: "title", message: "Tên hội thoại không hợp lệ." }];
+assert.deepEqual(advisorBridgeError(new ApiError("Dữ liệu không hợp lệ.", 400, 1001, titleFieldErrors)).errors, titleFieldErrors);
+console.log("PASS: tìm hội thoại, chuẩn hóa tên, ghim/bỏ ghim, xóa HTTP 200 và validation đúng contract");

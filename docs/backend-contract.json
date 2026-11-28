@@ -249,5 +249,11 @@
       "path": "src/main/java/com/eduhub/edu_hub/shared/mapper/PageMapper.java",
       "content": "package com.eduhub.edu_hub.shared.mapper;\n\nimport com.eduhub.edu_hub.shared.common.PageResponse;\nimport org.springframework.data.domain.Page;\n\npublic class PageMapper {\n    public static <T> PageResponse<T> toPageResponse(Page<T> page) {\n        return PageResponse.<T>builder()\n                .content(page.getContent())\n                .pageNumber(page.getNumber())\n                .pageSize(page.getSize())\n                .totalElements(page.getTotalElements())\n                .totalPages(page.getTotalPages())\n                .isLast(page.isLast())\n                .build();\n    }\n}\n"
     }
-  ]
+  ],
+  "documentation": {
+    "status": "historical",
+    "canonicalSpecification": "API_SPECIFICATION.md",
+    "canonicalContract": "fe-api-contract.ts",
+    "purpose": "Snapshot Java gốc phục vụ tra cứu và hồi quy demo; không dùng làm contract tích hợp API hiện hành."
+  }
 }

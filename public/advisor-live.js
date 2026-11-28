@@ -144,7 +144,7 @@ function createLiveSimulator(bridge) {
   };
 }
 
-function renderAdvisorHistory(list, rows, { ico, activeId, searching, pending, open, pin, manage }) {
+function renderAdvisorHistory(list, rows, { ico, activeId, pending, pendingIds = new Set(), open, pin, manage }) {
   list.replaceChildren();
   for (const [label, pinned] of [["Đã ghim", true], ["Gần đây", false]]) {
     const group = document.createElement("div");
@@ -155,7 +155,7 @@ function renderAdvisorHistory(list, rows, { ico, activeId, searching, pending, o
     if (!items.length && !pending) {
       const empty = document.createElement("div");
       empty.className = "empty";
-      empty.textContent = searching ? "Không có kết quả" : pinned ? "Chưa ghim hội thoại" : "Chưa có hội thoại";
+      empty.textContent = pinned ? "Chưa ghim hội thoại" : "Chưa có hội thoại";
       list.append(empty);
     }
     for (const row of items) {
@@ -169,17 +169,21 @@ function renderAdvisorHistory(list, rows, { ico, activeId, searching, pending, o
       title.className = "ht";
       title.textContent = row.title;
       title.title = row.title;
+      title.disabled = pendingIds.has(row.id);
       if (row.id === activeId) title.setAttribute("aria-current", "true");
       title.addEventListener("click", () => open(row.id));
 
       const pinLabel = row.pinned ? "Bỏ ghim" : "Ghim";
       const pinButton = historyAction("pin" + (row.pinned ? " on" : ""), pinLabel, ico("pin"));
+      pinButton.disabled = pendingIds.has(row.id);
+      pinButton.setAttribute("aria-pressed", String(row.pinned));
       pinButton.setAttribute("aria-label", pinLabel + " " + row.title);
       pinButton.addEventListener("click", () => {
         pin(row);
         list.querySelector(`[data-history-id="${CSS.escape(row.id)}"] .pin`)?.focus({ preventScroll: true });
       });
       const more = historyAction("history-manage", "Tùy chọn hội thoại", ico("more"));
+      more.disabled = pendingIds.has(row.id);
       more.setAttribute("aria-label", "Tùy chọn hội thoại " + row.title);
       more.setAttribute("aria-haspopup", "dialog");
       more.addEventListener("click", () => manage(row));
@@ -204,15 +208,47 @@ function focusHistoryAction(id, action) {
   (target || fallback).focus({ preventScroll: true });
 }
 
-function manageAdvisorHistory(title, { modal, local = false, onRename, onDelete, onRestoreFocus }) {
+function manageAdvisorHistory(title, { modal, serverBacked = false, onRename, onDelete, onRestoreFocus }) {
   modal("Tùy chọn hội thoại",
     `<form id="historyRenameForm" class="history-rename-form">
       <label for="historyRename">Tên hội thoại</label>
-      <input id="historyRename" name="title" type="text" maxlength="120" required>
-    </form>`,
+      <input id="historyRename" name="title" type="text" maxlength="255" required>
+    </form><p class="history-action-error" role="alert" hidden></p>`,
     `<button type="button" class="btn history-delete">Xóa hội thoại</button>
       <button type="submit" class="btn primary" form="historyRenameForm">Lưu tên</button>`);
   const dialog = document.getElementById("modal");
+  let isSubmitting = false;
+  const preventPendingClose = (event) => { if (isSubmitting) event.preventDefault(); };
+  dialog.addEventListener("cancel", preventPendingClose);
+  dialog.addEventListener("close", () => dialog.removeEventListener("cancel", preventPendingClose), { once: true });
+
+  async function submitAction(action, button, pendingLabel) {
+    if (isSubmitting) return;
+    isSubmitting = true;
+    const originalLabel = button.textContent;
+    const errorNotice = dialog.querySelector(".history-action-error");
+    errorNotice.hidden = true;
+    dialog.setAttribute("aria-busy", "true");
+    const controls = [...dialog.querySelectorAll("button, input")];
+    controls.forEach((control) => { control.disabled = true; });
+    button.textContent = pendingLabel;
+    try {
+      await action();
+      dialog.close();
+      onRestoreFocus();
+    } catch (error) {
+      errorNotice.textContent = error.errors?.find(({ field }) => field === "title")?.message
+        || error.message || "Chưa thể cập nhật hội thoại. Hãy thử lại.";
+      errorNotice.hidden = false;
+    } finally {
+      isSubmitting = false;
+      dialog.removeAttribute("aria-busy");
+      controls.forEach((control) => { control.disabled = false; });
+      button.textContent = originalLabel;
+      if (dialog.open) button.focus();
+    }
+  }
+
   const input = dialog.querySelector("#historyRename");
   input.value = title;
   input.focus();
@@ -220,40 +256,225 @@ function manageAdvisorHistory(title, { modal, local = false, onRename, onDelete,
   input.addEventListener("input", () => input.setCustomValidity(""));
   input.form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const next = input.value.trim();
-    if (!next) {
-      input.setCustomValidity("Nhập tên hội thoại.");
+    const next = input.value.normalize("NFC").trim().replace(/\s+/gu, " ");
+    if (!next || next.length > 255) {
+      input.setCustomValidity("Tên hội thoại phải có từ 1 đến 255 ký tự.");
       input.reportValidity();
       return;
     }
-    dialog.close();
-    onRename(next);
-    onRestoreFocus();
+    void submitAction(() => onRename(next), dialog.querySelector('[form="historyRenameForm"]'), "Đang lưu…");
   });
   dialog.querySelector(".history-delete").addEventListener("click", () => {
     modal("Xóa hội thoại",
-      `<p>Bạn muốn xóa <strong class="history-delete-title"></strong> khỏi lịch sử trên trình duyệt này?</p>
-        ${local ? '<p class="muted">Cuộc hội thoại vẫn được lưu trên máy chủ.</p>' : ""}`,
+      `<p>Bạn muốn xóa <strong class="history-delete-title"></strong> khỏi lịch sử hội thoại?</p>
+        ${serverBacked ? '<p class="muted">Hội thoại sẽ được xóa khỏi danh sách trên các thiết bị của bạn.</p>' : ""}
+        <p class="history-action-error" role="alert" hidden></p>`,
       '<button type="button" class="btn" data-act="close">Hủy</button><button type="button" class="btn primary history-delete-confirm">Xóa hội thoại</button>');
     dialog.querySelector(".history-delete-title").textContent = title;
     dialog.querySelector('[data-act="close"].btn').focus();
-    dialog.querySelector(".history-delete-confirm").addEventListener("click", () => {
-      dialog.close();
-      onDelete();
-      onRestoreFocus();
-    });
+    const confirmButton = dialog.querySelector(".history-delete-confirm");
+    confirmButton.addEventListener("click", () => void submitAction(onDelete, confirmButton, "Đang xóa…"));
   });
 }
 
-function readAdvisorHistoryPreferences(key) {
-  try {
-    return new Map(Object.entries(JSON.parse(localStorage.getItem(key)) ?? {}));
-  } catch {
-    return null;
+function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openSession, supportsDateFilters = true }) {
+  const dialog = $("#historySearchDialog");
+  const input = $("#historySearchInput");
+  const fromDate = $("#historySearchFromDate");
+  const toDate = $("#historySearchToDate");
+  const results = $("#historySearchResults");
+  const status = $("#historySearchStatus");
+  const moreButton = $("#historySearchMore");
+  const searchDelayMilliseconds = 250;
+  let searchRevision = 0;
+  let searchTimer;
+  let searchRequest;
+  let sessions = [];
+  let currentPage = 0;
+  let requestedPage = 0;
+  let isLastPage = true;
+  let isLoading = false;
+  let loadError = "";
+
+  $("#historySearchFilters").hidden = !supportsDateFilters;
+  const readQuery = () => ({ keyword: input.value.trim(), fromDate: fromDate.value, toDate: toDate.value });
+  const hasFilters = () => Object.values(readQuery()).some(Boolean);
+
+  function renderResults() {
+    results.replaceChildren();
+    results.setAttribute("aria-busy", String(isLoading));
+    $("#historySearchLabel").textContent = hasFilters() ? "Kết quả tìm kiếm" : "Hội thoại gần đây";
+    for (const session of sessions) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "history-search-result";
+      button.dataset.sessionId = session.sessionId;
+      const icon = document.createElement("span");
+      icon.className = "history-search-result-icon";
+      icon.innerHTML = ico(session.pinned ? "pin" : "book");
+      if (session.pinned) icon.title = "Đã ghim";
+      const content = document.createElement("span");
+      content.className = "history-search-result-content";
+      const title = document.createElement("strong");
+      title.textContent = session.title || "Cuộc trò chuyện";
+      content.append(title);
+      if (session.lastMessage) {
+        const preview = document.createElement("span");
+        preview.className = "history-search-preview";
+        preview.textContent = session.lastMessage;
+        content.append(preview);
+      }
+      button.append(icon, content);
+      const timestamp = session.lastMessageAt || session.startedAt;
+      if (timestamp) {
+        const date = new Date(timestamp);
+        if (!Number.isNaN(date.getTime())) {
+          const time = document.createElement("time");
+          time.dateTime = timestamp;
+          time.textContent = date.toLocaleDateString("vi-VN", { day: "numeric", month: "short" });
+          button.append(time);
+        }
+      }
+      button.addEventListener("click", () => {
+        if (openSession(session.sessionId) === false) return;
+        dialog.close();
+        $("#prompt").focus();
+      });
+      item.append(button);
+      results.append(item);
+    }
+    status.classList.toggle("is-error", Boolean(loadError));
+    status.replaceChildren();
+    if (isLoading) {
+      const spinner = document.createElement("i");
+      spinner.className = "spinner";
+      status.append(spinner, document.createTextNode("Đang tìm hội thoại…"));
+    } else {
+      status.textContent = loadError || (sessions.length ? `${sessions.length} hội thoại`
+        : hasFilters() ? "Không tìm thấy hội thoại phù hợp." : "Bạn chưa có hội thoại nào.");
+    }
+    moreButton.hidden = !loadError && isLastPage;
+    moreButton.disabled = isLoading;
+    moreButton.textContent = loadError ? "Thử lại" : "Xem thêm";
   }
+
+  function cancelPendingSearch() {
+    // Đổi revision ngay khi nhập hoặc đóng popup để phản hồi cũ không ghi đè kết quả mới.
+    searchRevision++;
+    clearTimeout(searchTimer);
+    searchRequest?.abort();
+    searchRequest = undefined;
+    isLoading = false;
+  }
+
+  function restoreRecentSessions() {
+    const recent = getRecentSessions();
+    if (!recent.hasLoaded) return false;
+    sessions = [...recent.content];
+    currentPage = recent.page;
+    requestedPage = recent.page;
+    isLastPage = recent.last;
+    loadError = "";
+    renderResults();
+    return true;
+  }
+
+  async function fetchSearchPage(page, revision = searchRevision) {
+    isLoading = true;
+    loadError = "";
+    requestedPage = page;
+    renderResults();
+    try {
+      const pendingRequest = loadPage({ ...readQuery(), page, size: 20 });
+      searchRequest = pendingRequest;
+      const response = await pendingRequest.promise;
+      if (!dialog.open || revision !== searchRevision) return;
+      const combined = page === 0 ? response.content : [...sessions, ...response.content];
+      sessions = [...new Map(combined.map((session) => [session.sessionId, session])).values()];
+      currentPage = page;
+      isLastPage = response.last;
+    } catch (error) {
+      if (!dialog.open || revision !== searchRevision) return;
+      loadError = error.message || "Không tải được danh sách hội thoại.";
+    } finally {
+      if (dialog.open && revision === searchRevision) {
+        searchRequest = undefined;
+        isLoading = false;
+        renderResults();
+      }
+    }
+  }
+
+  function scheduleSearch() {
+    cancelPendingSearch();
+    sessions = [];
+    currentPage = 0;
+    isLastPage = true;
+    loadError = "";
+    if (!fromDate.validity.valid || !toDate.validity.valid || (fromDate.value && toDate.value && fromDate.value > toDate.value)) {
+      loadError = "Khoảng ngày không hợp lệ. Ngày bắt đầu không được sau ngày kết thúc.";
+      renderResults();
+      moreButton.hidden = true;
+      return;
+    }
+    if (!hasFilters() && restoreRecentSessions()) return;
+    isLoading = true;
+    renderResults();
+    const revision = searchRevision;
+    searchTimer = setTimeout(() => void fetchSearchPage(0, revision), searchDelayMilliseconds);
+  }
+
+  input.addEventListener("input", (event) => { if (!event.isComposing) scheduleSearch(); });
+  input.addEventListener("compositionend", scheduleSearch);
+  fromDate.addEventListener("change", scheduleSearch);
+  toDate.addEventListener("change", scheduleSearch);
+  $("#historySearchResetDates").addEventListener("click", () => {
+    fromDate.value = "";
+    toDate.value = "";
+    scheduleSearch();
+  });
+  moreButton.addEventListener("click", () => void fetchSearchPage(loadError ? requestedPage : currentPage + 1));
+  $("#historySearchClose").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => { if (!dialog.open) cancelPendingSearch(); });
+  dialog.addEventListener("click", (event) => {
+    const bounds = dialog.getBoundingClientRect();
+    if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right
+        || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    const buttons = [...results.querySelectorAll(".history-search-result")];
+    const index = buttons.indexOf(document.activeElement);
+    if (!buttons.length || (document.activeElement !== input && index === -1)) return;
+    event.preventDefault();
+    if (event.key === "ArrowUp" && index === 0) input.focus();
+    else buttons[event.key === "ArrowDown" ? Math.min(index + 1, buttons.length - 1)
+      : index === -1 ? buttons.length - 1 : index - 1].focus();
+  });
+
+  return {
+    open() {
+      if (dialog.open) { input.focus(); return; }
+      cancelPendingSearch();
+      input.value = "";
+      fromDate.value = "";
+      toDate.value = "";
+      $("#historySearchFilters").open = false;
+      sessions = [];
+      isLastPage = true;
+      dialog.showModal();
+      // Dùng ngay danh sách đã tải; chỉ gọi thêm khi chưa có dữ liệu hoặc người dùng tìm/lật trang.
+      if (!restoreRecentSessions()) void fetchSearchPage(0);
+      input.focus();
+    },
+    refreshRecent() {
+      if (dialog.open && !hasFilters() && !isLoading) restoreRecentSessions();
+    },
+  };
 }
 
-function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welcome, userNode, aiNode, setBusy, scroll, onOpen }) {
+function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNode, aiNode, setBusy, scroll, onOpen }) {
   const request = bridge.request;
   let sessionId;
   let messages = [];
@@ -261,15 +482,28 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
   let selectedVersion = 0;
   let loading = false;
   let listVersion = 0;
-  let searchTimer;
-  let historyKey;
-  let preferences = new Map();
+  let historyRequest;
   let sessions = new Map();
+  const pendingSessionIds = new Set();
   let historyPage = 0;
+  let historyRetryPage = 0;
   let historyLast = true;
-  let historyQuery = "";
+  let historyHasLoaded = false;
   let historyError;
   let historyLoading = false;
+  const historySearch = createAdvisorHistorySearch({
+    $, ico,
+    getRecentSessions: () => ({ content: [...sessions.values()], page: historyPage, last: historyLast, hasLoaded: historyHasLoaded }),
+    loadPage: (query) => bridge.start("sessions", query),
+    openSession(id) {
+      if (active || loading) {
+        toast("Hãy dừng hoặc chờ hội thoại hiện tại tải xong.");
+        return false;
+      }
+      void open(id);
+      return true;
+    },
+  });
 
   const number = (value, digits = 2) => typeof value === "number" ? value.toFixed(digits) : "—";
   const subject = (value) => value ? [value.subjectCode, value.subjectName].filter(Boolean).join(" · ") : "";
@@ -472,28 +706,20 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
 
   function renderHistory() {
     const list = $("#histList");
-    const rows = new Map();
-    const query = normalize(historyQuery);
-    for (const [id, session] of sessions) {
-      const preference = preferences.get(id);
-      if (preference?.hidden) continue;
-      const title = preference?.name || session.title || "Cuộc trò chuyện";
-      if (preference?.name && !normalize(title).includes(query)) continue;
-      rows.set(id, { id, title, pinned: preference?.pinned === true });
-    }
-    // Keep pinned sessions and renamed matches available across server pages.
-    for (const [id, preference] of preferences) {
-      const title = preference?.name || preference?.originalTitle;
-      if (preference?.hidden || rows.has(id) || !title || !normalize(title).includes(query)) continue;
-      if (preference.pinned || (query && preference.name)) {
-        rows.set(id, { id, title, pinned: preference.pinned === true });
-      }
-    }
-    renderAdvisorHistory(list, [...rows.values()], {
-      ico, activeId: sessionId, searching: Boolean(query), pending: historyLoading || Boolean(historyError), open,
-      pin: (row) => {
-        savePreference(row, { pinned: !row.pinned },
-          row.pinned ? "Đã bỏ ghim trên trình duyệt này." : "Đã ghim trên trình duyệt này.");
+    const rows = [...sessions.values()].map((session) => ({
+      id: session.sessionId, title: session.title || "Cuộc trò chuyện", pinned: session.pinned === true,
+    }));
+    renderAdvisorHistory(list, rows, {
+      ico, activeId: sessionId, pending: historyLoading || Boolean(historyError), pendingIds: pendingSessionIds, open,
+      async pin(session) {
+        try {
+          await updateSession("updateSessionPin", session, { pinned: !session.pinned },
+            session.pinned ? "Đã bỏ ghim hội thoại." : "Đã ghim hội thoại.");
+        } catch (error) {
+          toast(error.message, "error");
+        } finally {
+          focusHistoryAction(session.id, ".pin");
+        }
       },
       manage,
     });
@@ -505,7 +731,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
       list.append(note);
     }
     if (!historyLoading && (historyError || !historyLast)) {
-      const nextPage = historyError ? historyPage : historyPage + 1;
+      const nextPage = historyError ? historyRetryPage : historyPage + 1;
       const more = document.createElement("button");
       more.type = "button";
       more.className = "btn live-advisor-more";
@@ -515,25 +741,38 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
     }
   }
 
-  function savePreference(row, patch, message) {
-    if (historyKey) preferences = readAdvisorHistoryPreferences(historyKey) ?? preferences;
-    const previous = preferences.get(row.id);
-    const next = { ...previous, ...patch };
-    if (next.hidden) {
-      preferences.set(row.id, { hidden: true });
-    } else if (next.name || next.pinned) {
-      next.originalTitle = sessions.get(row.id)?.title || previous?.originalTitle || row.title;
-      preferences.set(row.id, next);
-    } else {
-      preferences.delete(row.id);
-    }
-    try {
-      if (historyKey) localStorage.setItem(historyKey, JSON.stringify(Object.fromEntries(preferences)));
-      toast(message, "success");
-    } catch {
-      toast("Trình duyệt chỉ lưu được thay đổi trong tab hiện tại.", "warning");
-    }
+  function forgetSession(id) {
+    sessions.delete(id);
+    if (sessionId !== id) return;
+    // Bỏ lựa chọn và kết nối phía FE; DELETE không tự hủy lượt model đang chạy trên BE.
+    const previousTurn = active;
+    active = undefined;
+    previousTurn?.stream?.abort();
+    setBusy(false);
+    newChat();
+  }
+
+  async function updateSession(operation, session, changes, successMessage) {
+    if (pendingSessionIds.has(session.id)) return;
+    pendingSessionIds.add(session.id);
     renderHistory();
+    try {
+      const summary = await request(operation, { sessionId: session.id, ...changes });
+      if (operation === "deleteSession") forgetSession(session.id);
+      else if (sessions.has(session.id)) sessions.set(session.id, summary);
+      toast(successMessage, "success");
+      // Đọc lại từ trang đầu để thứ tự ghim và ranh giới phân trang luôn do BE quyết định.
+      await loadSessions();
+    } catch (error) {
+      if (error.code === 4602) {
+        forgetSession(session.id);
+        await loadSessions();
+      }
+      throw error;
+    } finally {
+      pendingSessionIds.delete(session.id);
+      renderHistory();
+    }
   }
 
   function manage(row) {
@@ -542,36 +781,36 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
       return;
     }
     manageAdvisorHistory(row.title, {
-      modal, local: true,
-      onRename(title) {
-        savePreference(row, { name: title }, "Đã đổi tên trên trình duyệt này.");
-      },
-      onDelete() {
-        if (sessionId === row.id) newChat();
-        savePreference(row, { hidden: true }, "Đã xóa khỏi lịch sử trên trình duyệt này.");
-      },
+      modal, serverBacked: true,
+      onRename: (title) => updateSession("renameSession", row, { title }, "Đã đổi tên hội thoại."),
+      onDelete: () => updateSession("deleteSession", row, {}, "Đã xóa hội thoại."),
       onRestoreFocus: () => focusHistoryAction(row.id, ".history-manage"),
     });
   }
 
   async function loadSessions(page = 0) {
     const version = ++listVersion;
-    if (page === 0) sessions = new Map();
-    historyPage = page;
-    historyQuery = $("#search").value.trim();
+    historyRequest?.abort();
+    historyRetryPage = page;
     historyLoading = true;
     historyError = undefined;
     renderHistory();
     try {
-      const result = await request("sessions", { page, keyword: historyQuery });
+      historyRequest = bridge.start("sessions", { page, size: 20 });
+      const result = await historyRequest.promise;
       if (version !== listVersion) return;
+      if (page === 0) sessions = new Map();
       for (const row of result.content ?? []) sessions.set(row.sessionId, row);
+      historyPage = page;
       historyLast = result.last;
+      historyHasLoaded = true;
+      historySearch.refreshRecent();
     } catch (error) {
       if (version !== listVersion) return;
       historyError = error.message;
     } finally {
       if (version === listVersion) {
+        historyRequest = undefined;
         historyLoading = false;
         renderHistory();
       }
@@ -646,6 +885,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
   }
 
   function accept(turn, response) {
+    if (active !== turn) return;
     turn.final = true;
     sessionId = response.sessionId;
     const fromEvent = response.payload == null && Object.keys(turn.payload).length
@@ -782,14 +1022,11 @@ function createLiveAdvisor({ bridge, $, esc, ico, normalize, modal, toast, welco
 
   return {
     send, stop, newChat, render,
-    start(accountId) {
-      historyKey = `eduhub:advisor-history:v1:${accountId}`;
-      preferences = readAdvisorHistoryPreferences(historyKey) ?? new Map();
+    start() {
       void loadSessions();
     },
     search() {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => void loadSessions(), 250);
+      historySearch.open();
     },
   };
 }

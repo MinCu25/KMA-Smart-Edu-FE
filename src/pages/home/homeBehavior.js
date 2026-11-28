@@ -18,6 +18,25 @@ export function initializeHome(root, assetBase) {
     "chevron-right": '<path d="m9 5 7 7-7 7"/>',
     "chevron-left": '<path d="m15 5-7 7 7 7"/>',
     search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
+    "arrow-up-right": '<path d="M7 17 17 7M7 7h10v10"/>',
+    "book-open":
+      '<path d="M12 5c-3-2-7-2-10-1v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v15"/>',
+    "graduation-cap":
+      '<path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"/>',
+    calendar:
+      '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2m4 0h2m-8 3h2"/>',
+    chart: '<path d="M4 3v17h17M9 16v-5m5 5V7m5 9v-3"/>',
+    sparkles:
+      '<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM20 2v4m-2-2h4M3 18v4m-2-2h4"/>',
+    users:
+      '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="9" cy="7" r="4"/>',
+    shield:
+      '<path d="m12 3 9 4v5c0 5-9 9-9 9s-9-4-9-9V7l9-4Z"/><path d="m8 12 3 3 5-6"/>',
+    "check-circle": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    layers:
+      '<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+    headphones:
+      '<path d="M3 14v-3a9 9 0 0 1 18 0v3m-1 4v1a3 3 0 0 1-3 3h-4"/><rect x="2" y="11" width="5" height="8" rx="2"/><rect x="17" y="11" width="5" height="8" rx="2"/>',
     "file-text":
       '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 0v6h6M8 12h8m-8 4h6"/>',
     eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -41,12 +60,6 @@ export function initializeHome(root, assetBase) {
           "'": "&#39;",
         })[ch],
     );
-  const normalize = (value) =>
-    value
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d");
   const sampleNote =
     '<p class="sample-note">Nội dung minh họa. Vui lòng kiểm tra thông tin chính thức với đơn vị phụ trách đào tạo.</p>';
   const dialog = $("detail-dialog");
@@ -69,22 +82,48 @@ export function initializeHome(root, assetBase) {
     )
       dialog.close();
   });
+  const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function scrollToSection(section) {
+    section.scrollIntoView({
+      behavior: prefersReducedMotion.matches ? "auto" : "smooth",
+      block: "start",
+    });
+  }
+  let loginHighlightTimer = 0;
   function focusLogin() {
     if (dialog.open) dialog.close();
     const target =
       $("account") ?? root.querySelector(".home-account-panel .login-submit");
     if (!target) return;
     target.scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      behavior: prefersReducedMotion.matches ? "auto" : "smooth",
       block: "center",
     });
     target.focus({ preventScroll: true });
+    const accessPanel = $("access");
+    accessPanel.classList.add("is-highlighted", "is-revealed");
+    clearTimeout(loginHighlightTimer);
+    loginHighlightTimer = setTimeout(
+      () => accessPanel.classList.remove("is-highlighted"),
+      1600,
+    );
   }
+  cleanups.push(() => clearTimeout(loginHighlightTimer));
   root
     .querySelectorAll("[data-login]")
     .forEach((button) => listen(button, "click", focusLogin));
+  // Giữ điều hướng trong trang tách khỏi hash điều hướng khu vực đã đăng nhập.
+  root.querySelectorAll('a[href^="#"]').forEach((link) => {
+    listen(link, "click", (event) => {
+      const sectionId = link.getAttribute("href").slice(1) || "main";
+      const section = $(sectionId);
+      if (!section) return;
+      event.preventDefault();
+      scrollToSection(section);
+      section.setAttribute("tabindex", "-1");
+      section.focus({ preventScroll: true });
+    });
+  });
   const menu = $("menu-toggle");
   listen(menu, "click", () => {
     const open = menu.getAttribute("aria-expanded") !== "true";
@@ -129,337 +168,86 @@ export function initializeHome(root, assetBase) {
       });
     });
   }
-  const notices = [
-    {
-      id: 1,
-      date: "05/11/2026",
-      category: "Học vụ",
-      semester: "2",
-      title:
-        "Thông báo xét học bổng khuyến khích học tập học kỳ 2 năm học 2025–2026",
-      important: true,
-      fresh: true,
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 2,
-      date: "05/11/2026",
-      category: "Học vụ",
-      semester: "1",
-      title:
-        "Quy định về học bổng cho sinh viên đại học chính quy",
-      fresh: true,
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 3,
-      date: "26/10/2026",
-      category: "Học vụ",
-      semester: "1",
-      title: "Hướng dẫn sinh viên về thủ tục hành chính",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 4,
-      date: "08/10/2026",
-      category: "Học vụ",
-      semester: "1",
-      title: "Thông báo về việc hỗ trợ cấp lại mật khẩu",
-      important: true,
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 5,
-      date: "06/10/2026",
-      category: "Lịch thi",
-      semester: "1",
-      title:
-        "Kế hoạch thi kết thúc học phần học kỳ 1 năm học 2026–2027, đợt 1",
-      views: 1313,
-      unit: "Phòng KT&ĐBCLĐT",
-      body: "Sinh viên tra cứu lịch thi, phòng thi và hướng dẫn dự thi theo từng học phần.",
-    },
-    {
-      id: 6,
-      date: "21/09/2026",
-      category: "Lịch thi",
-      semester: "2",
-      title:
-        "Thông báo thi kết thúc học phần học kỳ 2 năm học 2025–2026, đợt 2",
-      views: 667,
-      unit: "Phòng KT&ĐBCLĐT",
-      body: "Sinh viên kiểm tra điều kiện dự thi, lịch thi và hướng dẫn nộp lệ phí nếu có.",
-    },
-    {
-      id: 7,
-      date: "15/09/2026",
-      category: "Học vụ",
-      semester: "1",
-      title: "Thông báo thời gian sinh viên đăng ký các học phần còn nợ",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 8,
-      date: "14/09/2026",
-      category: "Lịch thi",
-      semester: "1",
-      title: "Thông báo về kỳ thi sát hạch Tiếng Anh đầu ra 2026 – Đợt 3",
-      views: 676,
-      unit: "Phòng KT&ĐBCLĐT",
-      body: "Sinh viên kiểm tra điều kiện đăng ký, hình thức thi và hướng dẫn nộp lệ phí nếu có.",
-    },
-    {
-      id: 9,
-      date: "11/09/2026",
-      category: "Học vụ",
-      semester: "1",
-      title: "Quyết định",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 10,
-      date: "07/09/2026",
-      category: "Tốt nghiệp",
-      semester: "1",
-      title:
-        "Thông báo kế hoạch phúc khảo, đính chính điểm thi tốt nghiệp năm 2026. Lần 2",
-      views: 353,
-      unit: "Phòng KT&ĐBCLĐT",
-      body: "Nhằm đảm bảo quyền lợi của sinh viên và tính khách quan trong công tác chấm thi, Phòng Khảo thí và Đảm bảo chất lượng đào tạo thông báo về việc tiếp nhận đơn phúc khảo, đính chính điểm thi tốt nghiệp.",
-    },
-    {
-      id: 11,
-      date: "07/09/2026",
-      category: "Lịch thi",
-      semester: "2",
-      title:
-        "Thông báo kế hoạch phúc khảo, đính chính điểm thi KTHP Học kỳ Hè năm học 2025–2026",
-      views: 211,
-      unit: "Phòng KT&ĐBCLĐT",
-      body: "Nhằm đảm bảo quyền lợi của sinh viên và tính khách quan trong công tác chấm thi, Phòng Khảo thí và Đảm bảo chất lượng đào tạo thông báo về việc tiếp nhận đơn phúc khảo, đính chính điểm thi kết thúc học phần.",
-    },
-    {
-      id: 12,
-      date: "19/08/2026",
-      category: "Học phí",
-      semester: "1",
-      title:
-        "Thông báo thu hồ sơ miễn, giảm học phí học kỳ 1 năm học 2026–2027",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 13,
-      date: "10/08/2026",
-      category: "Học phí",
-      semester: "1",
-      title: "Thông báo thời hạn nộp học phí học kỳ 1 năm học 2026–2027",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 14,
-      date: "04/08/2026",
-      category: "Học vụ",
-      semester: "1",
-      title:
-        "Thông báo hoãn mở một số lớp học phần học kỳ 1 năm học 2026–2027",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 15,
-      date: "22/06/2026",
-      category: "Học vụ",
-      semester: "2",
-      title:
-        "Danh sách phòng học các học phần tổ chức kỳ phụ hè năm học 2025–2026",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 16,
-      date: "20/06/2026",
-      category: "Học vụ",
-      semester: "1",
-      title:
-        "Kế hoạch nghỉ hè, kỳ học phụ (kỳ hè) năm học 2025–2026 và Lịch học học kỳ 1 năm học 2026–2027",
-      important: true,
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 17,
-      date: "28/04/2026",
-      category: "Học phí",
-      semester: "2",
-      title: "Quyết định miễn, giảm học phí học kỳ 2 năm học 2025–2026",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 18,
-      date: "06/04/2026",
-      category: "Học vụ",
-      semester: "1",
-      title: "Kế hoạch đào tạo năm học 2026–2027",
-      important: true,
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 19,
-      date: "06/04/2026",
-      category: "Học vụ",
-      semester: "2",
-      title:
-        "Thông báo tổ chức lớp học lại và học cải thiện điểm học kỳ 2 năm học 2025–2026",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 20,
-      date: "10/02/2025",
-      category: "Học vụ",
-      semester: "",
-      title: "Danh mục học phần thay thế cho các lớp đại học chính quy",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-    {
-      id: 21,
-      date: "24/01/2025",
-      category: "Học vụ",
-      semester: "",
-      title: "Hướng dẫn đăng ký học phần thay thế",
-      body: "Xem nội dung đầy đủ và tệp đính kèm của thông báo trên cổng đào tạo.",
-    },
-  ];
-  let category = "all",
-    page = 1;
-  const pageSize = 6;
+  // Đây là bộ chọn nội dung giới thiệu; vai trò thực tế vẫn do phiên đăng nhập quyết định.
   bindTabs(
-    root.querySelector(".notice-tabs"),
-    "data-category",
-    (value, button) => {
-      category = value;
-      page = 1;
-      $("notice-results").setAttribute("aria-labelledby", button.id);
-      renderNotices();
+    root.querySelector(".audience-tabs"),
+    "data-audience",
+    (audience) => {
+      root.querySelectorAll(".audience-panel").forEach((panel) => {
+        panel.hidden = panel.id !== `audience-${audience}-panel`;
+      });
     },
   );
-  function filteredNotices() {
-    const query = normalize($("notice-search").value.trim());
-    return notices.filter(
-      (item) =>
-        (category === "all" || item.category === category) &&
-        ($("semester").value === "all" ||
-          item.semester === $("semester").value) &&
-        (!query || normalize(`${item.title} ${item.category}`).includes(query)),
-    );
-  }
-  function renderNotices() {
-    const rows = filteredNotices(),
-      totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-    page = Math.max(1, Math.min(page, totalPages));
-    const start = (page - 1) * pageSize;
-    $("notice-list").innerHTML =
-      rows
-        .slice(start, start + pageSize)
-        .map(
-          (item) =>
-            `<li class="notice-item"><div class="notice-item-main"><button class="notice-title" data-notice="${item.id}">${item.important ? '<span class="important-tag">Quan trọng</span>' : ""}${escapeHTML(item.title)}${item.fresh ? '<span class="new-tag">Mới</span>' : ""}</button><div class="notice-meta"><span class="category-label">${item.category}</span><span class="meta-sep">|</span><span>${escapeHTML(item.unit || "Phòng Đào tạo")}</span>${item.views ? `<span class="meta-sep">|</span><span>${item.views} lượt xem</span>` : ""}</div></div><time class="notice-date" datetime="${item.date.split("/").reverse().join("-")}">${item.date}</time></li>`,
-        )
-        .join("") ||
-      '<li class="empty-state">Không tìm thấy thông báo phù hợp.<button type="button" id="reset-filters">Xóa bộ lọc</button></li>';
-    $("result-count").textContent = rows.length
-      ? `Hiển thị ${start + 1}–${Math.min(start + pageSize, rows.length)} / ${rows.length} thông báo`
-      : "0 thông báo";
-    $("pagination").innerHTML =
-      `<button type="button" data-page="${page - 1}" aria-label="Trang trước" ${page === 1 ? "disabled" : ""}>${icon("chevron-left")}</button>` +
-      Array.from(
-        { length: totalPages },
-        (_, i) =>
-          `<button type="button" data-page="${i + 1}" aria-label="Trang ${i + 1}" ${page === i + 1 ? 'aria-current="page"' : ""}>${i + 1}</button>`,
-      ).join("") +
-      `<button type="button" data-page="${page + 1}" aria-label="Trang sau" ${page === totalPages ? "disabled" : ""}>${icon("chevron-right")}</button>`;
-  }
-  listen($("notice-search"), "input", () => {
-    page = 1;
-    renderNotices();
+  root.querySelectorAll("[data-audience-target]").forEach((button) => {
+    listen(button, "click", () => {
+      const audienceTab = $(`audience-${button.dataset.audienceTarget}`);
+      audienceTab.click();
+      scrollToSection($("audiences"));
+      audienceTab.focus({ preventScroll: true });
+    });
   });
-  listen($("semester"), "change", () => {
-    page = 1;
-    renderNotices();
+  const advisorQuestions = {
+    gpa: "Làm sao để đạt mục tiêu GPA học kỳ của mình?",
+    exam: "Mình cần đạt bao nhiêu điểm thi để qua học phần?",
+    regulations: "Mình có thể tra cứu quy chế đăng ký học phần ở đâu?",
+  };
+  root.querySelectorAll("[data-advisor-topic]").forEach((button) => {
+    listen(button, "click", () => {
+      root.querySelectorAll("[data-advisor-topic]").forEach((topicButton) => {
+        topicButton.setAttribute(
+          "aria-pressed",
+          String(topicButton === button),
+        );
+      });
+      // Chỉ đổi câu hỏi gợi ý, không gửi yêu cầu AI khi chưa đăng nhập.
+      $("advisor-question").textContent =
+        advisorQuestions[button.dataset.advisorTopic];
+    });
   });
-  listen($("pagination"), "click", (event) => {
-    const button = event.target.closest("[data-page]");
-    if (!button || button.disabled) return;
-    page = Number(button.dataset.page);
-    renderNotices();
-  });
-  listen($("notice-list"), "click", (event) => {
-    if (event.target.closest("#reset-filters")) {
-      $("notice-search").value = "";
-      $("semester").value = "all";
-      $("category-all").click();
-      return;
-    }
-    const button = event.target.closest("[data-notice]");
-    if (!button) return;
-    const item = notices.find(
-      (row) => row.id === Number(button.dataset.notice),
-    );
-    showDialog(
-      "THÔNG BÁO ĐÀO TẠO · " + item.category.toUpperCase(),
-      item.title,
-      `<p class="article-date">${escapeHTML(item.unit || "Phòng Đào tạo")} · Ngày đăng: ${item.date}${item.views ? ` · ${item.views} lượt xem` : ""}</p><p>${escapeHTML(item.body)}</p>${sampleNote}`,
-    );
+  const featureDetails = {
+    registration: {
+      category: "ĐĂNG KÝ HỌC PHẦN",
+      title: "Chủ động xây dựng kế hoạch học kỳ",
+      html: "<p>Trong không gian sinh viên, mở Đăng ký học phần để xem các lớp đang mở và lựa chọn kế hoạch phù hợp.</p><ul><li>Tìm học phần, xem lớp, lịch học và số tín chỉ.</li><li>Kiểm tra điều kiện tiên quyết, trùng lịch và giới hạn tín chỉ.</li><li>Gửi đăng ký, xem kết quả hoặc điều chỉnh trong thời gian cho phép.</li></ul>",
+    },
+    schedule: {
+      category: "THỜI KHÓA BIỂU",
+      title: "Lịch học và giảng dạy, rõ ràng theo tuần",
+      html: "<p>Sinh viên mở Thời khóa biểu; giảng viên mở Lịch giảng dạy trong không gian của mình.</p><ul><li>Chuyển tuần để tra cứu các buổi học.</li><li>Xem học phần, lớp, giờ học và phòng học.</li><li>Đối chiếu lịch khi lên kế hoạch học tập hoặc giảng dạy.</li></ul>",
+    },
+    academics: {
+      category: "HỌC VỤ CÁ NHÂN",
+      title: "Theo dõi kết quả, hướng tới mục tiêu của bạn",
+      html: "<p>Mở Học vụ cá nhân để xem kết quả học tập theo học kỳ và thông tin tích lũy hiện có.</p><ul><li>Tra cứu điểm học phần và tổng quan học kỳ.</li><li>Theo dõi tín chỉ, GPA và tiến độ theo dữ liệu được quản lý.</li><li>Đặt mục tiêu GPA trong hồ sơ để trợ lý AI hỗ trợ phân tích.</li></ul>",
+    },
+    advisor: {
+      category: "TRỢ LÝ HỌC TẬP AI",
+      title: "Thêm một người bạn đồng hành trong việc học",
+      html: "<p>Với tài khoản sinh viên, mở Trợ lý AI để đặt câu hỏi theo nhu cầu học tập của bạn.</p><ul><li>Tra cứu quy chế từ nguồn tài liệu học vụ hiện có.</li><li>Xem tổng quan học tập và tìm phương án cho mục tiêu GPA học kỳ.</li><li>Phân tích ảnh hưởng của điều kiện tiên quyết.</li><li>Tính điểm thi cần đạt từ điểm quá trình bạn cung cấp.</li></ul><p>Các kết quả phân tích dựa trên dữ liệu hiện có và các giả định được nêu rõ; trợ lý không sửa điểm hay gửi đăng ký thay bạn.</p>",
+    },
+    management: {
+      category: "QUẢN LÝ ĐÀO TẠO",
+      title: "Kết nối công việc học vụ trong một không gian",
+      html: "<p>Không gian quản lý học vụ tập trung các công việc tổ chức đào tạo của nhà trường.</p><ul><li>Tiếp nhận danh sách nhập học, theo dõi sinh viên và giảng viên.</li><li>Quản lý danh mục học phần, học kỳ, lớp và phòng học.</li><li>Tổ chức thời khóa biểu và quản lý điểm thi học phần.</li><li>Cập nhật nguồn tri thức phục vụ hỏi đáp cùng trợ lý AI.</li></ul>",
+    },
+  };
+  root.querySelectorAll("[data-feature]").forEach((button) => {
+    listen(button, "click", () => {
+      const feature = featureDetails[button.dataset.feature];
+      showDialog(
+        feature.category,
+        feature.title,
+        `${feature.html}<button type="button" class="primary" data-modal-login>Đăng nhập để sử dụng</button>`,
+      );
+    });
   });
   listen(document, "keydown", (event) => {
-    if (
-      event.key === "/" &&
-      !dialog.open &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey &&
-      !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
-    ) {
-      event.preventDefault();
-      $("notice-search").focus();
-    }
     if (event.key === "Escape" && $("nav-links").classList.contains("open")) {
       $("nav-links").classList.remove("open");
       menu.setAttribute("aria-expanded", "false");
       menu.focus();
     }
   });
-  renderNotices();
-  const planRows = [
-    [
-      "09–13/11/2026",
-      "Rà soát kết quả học tập",
-      "Đối chiếu điểm và các học phần đã hoàn thành.",
-    ],
-    [
-      "16–22/11/2026",
-      "Đăng ký học phần học kỳ II",
-      "Kiểm tra điều kiện học phần, lựa chọn lớp và hoàn tất đăng ký.",
-    ],
-    [
-      "23–27/11/2026",
-      "Điều chỉnh đăng ký học phần",
-      "Rà soát lịch học, điều chỉnh lựa chọn và xác nhận kết quả.",
-    ],
-  ];
-  root.querySelectorAll("[data-plan]").forEach((button) =>
-    listen(button, "click", () => {
-      const row = planRows[Number(button.dataset.plan)];
-      showDialog(
-        "KẾ HOẠCH HỌC VỤ",
-        row[1],
-        `<p class="article-date">Thời gian minh họa: ${row[0]}</p><p>${row[2]}</p>${sampleNote}`,
-      );
-    }),
-  );
-  listen($("full-plan"), "click", () =>
-    showDialog(
-      "KẾ HOẠCH HỌC VỤ",
-      "Kế hoạch học kỳ · Năm học 2026–2027",
-      `<table><thead><tr><th>Thời gian</th><th>Nội dung</th></tr></thead><tbody>${planRows.map((row) => `<tr><td>${row[0]}</td><td>${row[1]}</td></tr>`).join("")}</tbody></table>${sampleNote}`,
-    ),
-  );
   const documents = {
     regulations: {
       title: "Quy chế đào tạo đại học",
@@ -499,26 +287,6 @@ export function initializeHome(root, assetBase) {
     .forEach((button) =>
       listen(button, "click", () => showHelp(button.dataset.help)),
     );
-  listen($("portal-detail"), "click", () =>
-    showDialog(
-      "CỔNG THÔNG TIN ĐÀO TẠO",
-      "Giới thiệu EduHub",
-      "<p>EduHub tập trung thông báo học vụ, kế hoạch học tập và hướng dẫn thực hiện thủ tục. Đăng nhập để mở khu vực học vụ hoặc quản trị theo quyền được cấp.</p>",
-    ),
-  );
-
-  // Ô tra cứu ở đầu trang: lọc danh sách thông báo rồi cuộn xuống.
-  listen($("head-search"), "submit", (event) => {
-    event.preventDefault();
-    $("category-all").click();
-    $("notice-search").value = $("head-q").value;
-    $("notice-search").dispatchEvent(new Event("input"));
-    $("notifications").scrollIntoView({
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-  });
 
   // Banner: hòa ảnh 950ms, nhịp xem 5800ms, ảnh chụp phóng rất nhẹ; banner chữ không phóng.
   // Tải/giải mã ảnh trước khi chuyển; dừng khi hover, focus bàn phím, mở hộp thoại hoặc ẩn tab.
@@ -917,6 +685,31 @@ export function initializeHome(root, assetBase) {
       caption.getAnimations().forEach((animation) => animation.cancel());
     });
   })();
+
+  // Nội dung luôn hiển thị nếu trình duyệt thiếu observer hoặc người dùng giảm chuyển động.
+  if ("IntersectionObserver" in window && !prefersReducedMotion.matches) {
+    root.classList.add("home-motion-ready");
+    const revealObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-revealed");
+          revealObserver.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.08 },
+    );
+    root
+      .querySelectorAll("[data-reveal]")
+      .forEach((section) => revealObserver.observe(section));
+    listen(root, "focusin", (event) => {
+      event.target.closest("[data-reveal]")?.classList.add("is-revealed");
+    });
+    cleanups.push(() => {
+      revealObserver.disconnect();
+      root.classList.remove("home-motion-ready");
+    });
+  }
 
   return () => {
     disposed = true;

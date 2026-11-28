@@ -1071,6 +1071,7 @@ export interface ChatSessionSummaryResponse {
   sessionId: string;
   title: string;
   topicType: "KNOWLEDGE";
+  pinned: boolean;
   startedAt: Nullable<LocalDateTime>;
   lastMessageAt: Nullable<LocalDateTime>;
   lastMessage: Nullable<string>;
@@ -1079,13 +1080,20 @@ export interface ChatSessionDetailResponse {
   sessionId: string;
   title: string;
   topicType: "KNOWLEDGE";
+  pinned: boolean;
   startedAt: Nullable<LocalDateTime>;
   messages: ChatHistoryMessageResponse[];
 }
 export interface SearchChatSessionsRequest extends PageQuery {
-  keyword?: string; // Tìm tiêu đề; phiên tạo mới nhất trước.
+  keyword?: string; // Tìm tiêu đề; nhóm ghim đứng trước, rồi startedAt/ID giảm dần trong mỗi nhóm.
   fromDate?: LocalDate;
   toDate?: LocalDate; // Gồm cả ngày cuối, không trước fromDate và trước năm 9999.
+}
+export interface RenameChatSessionRequest {
+  title: string;
+}
+export interface UpdateChatSessionPinRequest {
+  pinned: boolean;
 }
 export interface UploadKnowledgeSourceForm {
   file: File; // PDF có văn bản/DOCX/TXT UTF-8; mặc định tối đa 20 MB. Chưa OCR PDF scan.
@@ -1139,6 +1147,9 @@ export const API_URLS = {
     chat: API_BASE_PATH + "/ai/chat",
     sessions: API_BASE_PATH + "/ai/sessions",
     session: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
+    renameSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/title",
+    updateSessionPin: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/pin",
+    deleteSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
     knowledgeSources: API_BASE_PATH + "/ai/documents",
     knowledgeSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId),
     downloadSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/download",

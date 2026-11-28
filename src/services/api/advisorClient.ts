@@ -1,4 +1,4 @@
-import { API_URLS } from "./apiContract";
+import { API_URLS, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
 import { ApiError, apiEventStream, apiRequest } from "./httpClient";
 
 type WithAccessToken = <T>(request: (token: string) => Promise<T>) => Promise<T>;
@@ -24,16 +24,43 @@ export async function advisorRequest(
 ) {
   const args = message.args ?? {};
   let path: string;
-  let init: RequestInit = { signal };
+  let init: RequestInit = { signal, cache: "no-store" };
   switch (message.operation) {
     case "sessions": {
       const query = new URLSearchParams({ page: String(args.page ?? 0) });
+      if (args.size != null) query.set("size", String(args.size));
       if (typeof args.keyword === "string" && args.keyword.trim()) query.set("keyword", args.keyword.trim());
+      for (const field of ["fromDate", "toDate"]) {
+        if (typeof args[field] === "string" && args[field]) query.set(field, args[field]);
+      }
       path = API_URLS.ai.sessions + "?" + query;
       break;
     }
     case "session":
       path = API_URLS.ai.session(stringId(args.sessionId, sessionPattern));
+      break;
+    case "renameSession": {
+      const title = typeof args.title === "string" ? args.title.normalize("NFC").trim().replace(/\s+/gu, " ") : "";
+      if (!title || title.length > 255)
+        throw new ApiError("Tên hội thoại phải có từ 1 đến 255 ký tự.", 400, 1001,
+          [{ field: "title", message: "Tên hội thoại phải có từ 1 đến 255 ký tự." }]);
+      const body: RenameChatSessionRequest = { title };
+      path = API_URLS.ai.renameSession(stringId(args.sessionId, sessionPattern));
+      init = { ...init, method: "PATCH", body: JSON.stringify(body) };
+      break;
+    }
+    case "updateSessionPin": {
+      if (typeof args.pinned !== "boolean")
+        throw new ApiError("Trạng thái ghim phải là true hoặc false.", 400, 1001,
+          [{ field: "pinned", message: "Trạng thái ghim phải là true hoặc false." }]);
+      const body: UpdateChatSessionPinRequest = { pinned: args.pinned };
+      path = API_URLS.ai.updateSessionPin(stringId(args.sessionId, sessionPattern));
+      init = { ...init, method: "PATCH", body: JSON.stringify(body) };
+      break;
+    }
+    case "deleteSession":
+      path = API_URLS.ai.deleteSession(stringId(args.sessionId, sessionPattern));
+      init.method = "DELETE";
       break;
     case "status":
     case "cancel":
@@ -127,6 +154,7 @@ export function advisorBridgeError(error: unknown) {
     return {
       message: error.message,
       code: error.code,
+      errors: error.errors,
       requestId: error.errors.find(({ field }) => field === "requestId")?.message,
       retryAfter: error.retryAfter,
     };

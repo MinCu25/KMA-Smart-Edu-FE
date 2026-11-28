@@ -33,5 +33,11 @@
       "path": "src/main/java/com/eduhub/edu_hub/scheduling/api/dto/OpeningSubjectResponse.java",
       "content": "package com.eduhub.edu_hub.scheduling.api.dto;\n\nimport lombok.*;\n\n@Data\n@Builder\npublic class OpeningSubjectResponse {\n    private Long subjectId;\n    private String subjectCode;\n    private String subjectName;\n    private int credits;\n    private int onTimeStudentCount;\n    private int retakeStudentCount;\n    private int missedStudentCount;\n    private int expectedStudentCount;\n    private int recommendedClassCount;\n    private long existingClassCount;\n    private String dataSource;\n    private boolean historyComplete;\n}\n"
     }
-  ]
+  ],
+  "documentation": {
+    "status": "historical",
+    "canonicalSpecification": "API_SPECIFICATION.md",
+    "canonicalContract": "fe-api-contract.ts",
+    "purpose": "Snapshot Java gốc phục vụ tra cứu và hồi quy demo; không dùng làm contract tích hợp API hiện hành."
+  }
 }

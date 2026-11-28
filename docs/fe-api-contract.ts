@@ -1,5 +1,5 @@
 /**
- * EduHub — hợp đồng REST đối chiếu source ngày 19/11/2026.
+ * EduHub — hợp đồng REST; luồng nhập học đối chiếu source ngày 24/11/2026.
  * Đọc API_SPECIFICATION.md về validation, token, nullable và giới hạn nghiệp vụ.
  * Chỉ chứa URL có controller; không chứa facade/endpoint dự kiến.
  * Kiểu dữ liệu không phải runtime validator và không tự gửi request/lưu token.
@@ -14,10 +14,12 @@ export type Nullable<T> = T | null;
 export type RoleName = "STUDENT" | "LECTURER" | "ACADEMIC_ADMIN" | "SYSTEM_ADMIN";
 export type UserStatus = "ACTIVE" | "LOCKED" | "DISABLED";
 export type TrainingType = "CHINH_QUY" | "LIEN_THONG" | "VAN_BANG_2";
+// Tương ứng StudentActivityStatus của People; giữ tên type FE và các giá trị JSON hiện có.
 export type ActivityStatus = "STUDYING" | "DEACTIVATED" | "DELETED";
 export type LecturerStatus = "ACTIVE" | "INACTIVE";
 export type AccountNotificationStatus = "PENDING" | "SENT" | "FAILED" | "SKIPPED";
 export type SubjectStatus = "ACTIVE" | "INACTIVE";
+export type CatalogStatus = "ACTIVE" | "INACTIVE";
 export type SemesterStatus = "UPCOMING" | "ONGOING" | "ENDED";
 export type ModuleClassStatus = "UNSCHEDULED" | "SCHEDULED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELLED";
 export type TimetablePlanState = "QUEUED" | "RUNNING" | "STOP_REQUESTED" | "FEASIBLE" | "NO_FEASIBLE_SOLUTION" | "STOPPED" | "FAILED" | "INTERRUPTED" | "APPLIED";
@@ -58,9 +60,10 @@ export interface PageQuery {
 }
 
 // Cấu hình hệ thống: chỉ SYSTEM_ADMIN hiện tại trong DB được đọc/sửa danh mục quản trị.
-export type SystemConfigGroup = "ADMISSION" | "PEOPLE" | "ENROLLMENT" | "SCHEDULING" | "IDENTITY" | "NOTIFICATION";
-export type SystemConfigDataType = "INTEGER" | "BOOLEAN" | "DURATION" | "STRING";
+export type SystemConfigGroup = "ADMISSION" | "PEOPLE" | "CURRICULUM" | "ENROLLMENT" | "SCHEDULING" | "IDENTITY" | "NOTIFICATION";
+export type SystemConfigDataType = "INTEGER" | "BOOLEAN" | "DURATION" | "STRING" | "STRING_MAP";
 export type SystemConfigKey =
+  | "people.major-code-prefixes" | "people.faculty-code-prefixes" | "curriculum.training-type-code-prefixes"
   | "admission.min-capacity" | "admission.max-capacity" | "admission.reserve-capacity"
   | "admission.maximum-same-name-per-class" | "admission.student-code-format" | "people.lecturer-code-format"
   | "enrollment.registration.minimum-credits" | "enrollment.registration.maximum-credits"
@@ -84,10 +87,11 @@ export interface SystemConfigSearchQuery { group?: SystemConfigGroup; }
 export interface UpdateSystemConfigsRequest {
   configurations: {
     key: SystemConfigKey;
-    value: string; // Không null; chuỗi rỗng chỉ dùng cho URL/email hỗ trợ tùy chọn.
+    value: string; // STRING_MAP dùng JSON.stringify(mapping); không có mapping mặc định. Không null; chuỗi rỗng chỉ dùng cho URL/email hỗ trợ tùy chọn.
     expectedRevision: number; // Số nguyên JSON không âm lấy từ GET của chính key.
-  }[]; // 1..19 khóa khác nhau; cả lô cùng thành công hoặc cùng bị từ chối.
+  }[]; // 1..22 khóa khác nhau; cả lô cùng thành công hoặc cùng bị từ chối.
 }
+// 503/4703: thiếu mapping, errors hướng dẫn SYSTEM_ADMIN; 409/4704: nhiều tên cùng khóa viết tắt.
 // 409/4701: tải lại để người dùng quyết định; 503/4702: cấu hình chưa đủ/hợp lệ, không tự gán quy chế.
 
 // Identity
@@ -113,8 +117,20 @@ export interface LoginResponse {
   requirePasswordChange: boolean; // true: JWT chỉ dùng đổi mật khẩu/đăng xuất; API nghiệp vụ trả 403/4006.
 }
 export interface LogoutRequest {
-  refreshToken: string; // Cùng phiên accessToken ở header; logout chỉ revoke refresh token, access token còn hạn vẫn hợp lệ.
+  refreshToken: string; // Khớp sid của accessToken ở header; logout revoke cả nhóm token đã xoay trong phiên đó.
 }
+export interface RefreshTokenRequest {
+  refreshToken: string; // Gửi không kèm Authorization, kể cả khi access token cũ đã hết hạn.
+}
+export interface RefreshTokenResponse {
+  accessToken: string;
+  refreshToken: string; // Luôn thay cả hai token; token cũ bị vô hiệu hóa và dùng lại sẽ thu hồi phiên.
+  tokenType: "Bearer";
+  expiresIn: number; // Giây, tối đa bằng thời hạn access token hiện hành và không vượt hạn phiên còn lại.
+  requirePasswordChange: boolean; // Đọc firstLogin hiện tại; true vẫn chỉ được đổi mật khẩu/đăng xuất bằng JWT mới.
+}
+// Refresh không gia hạn mốc kết thúc phiên từ lúc login; FE chỉ cho một request refresh đang chạy,
+// đồng bộ token giữa các tab và không tự retry bằng refresh token đã dùng khi mất phản hồi.
 export interface ChangePasswordRequest {
   currentPassword?: Nullable<string>; // Bắt buộc theo nghiệp vụ nếu không first-login.
   newPassword: string; // Đủ policy cả lần đầu; khác username, mật khẩu hiện tại và một mật khẩu chính thức trước đó.
@@ -152,6 +168,25 @@ export interface LockBody {
 // Lock/unlock/reset từ chối DISABLED bằng 409/4010; quyền SYSTEM_ADMIN/permission vẫn chưa được thực thi.
 // Reset gỡ khóa tạm, giữ LOCKED thủ công; revoke mọi refresh token, access token cũ vẫn có thể hợp lệ đến exp.
 
+// Danh mục dùng cho dropdown: danh sách đầy đủ chưa xóa, không phân trang; API yêu cầu JWT ACCESS.
+export interface CohortResponse {
+  id: ID;
+  cohortCode: string;
+  startYear: Nullable<number>;
+  endYear: Nullable<number>; // Giữ null với dữ liệu khóa cũ chưa có niên khóa.
+}
+// Tạo khóa dùng chung cho các ngành; không gửi mã/STT hoặc field khác, kể cả null.
+export interface CreateCohortRequest {
+  startYear: number; // Số nguyên 1–9998, duy nhất kể cả lịch sử đã xóa mềm.
+  endYear: number; // Số nguyên 2–9999 và lớn hơn startYear; không cố định thời gian đào tạo.
+}
+export interface MajorResponse {
+  id: ID;
+  majorCode: string;
+  majorName: string;
+  status: CatalogStatus; // Giữ cả INACTIVE để mở lại phương án cũ; không suy quyền tạo mới từ danh sách.
+}
+
 // People — sinh viên
 export interface StudentSearchRequest extends PageQuery {
   // page/size thuộc request query, mặc định 0/20; service kiểm tra page>=0, size>=1.
@@ -175,6 +210,7 @@ export interface StudentResponse {
   trainingType: Nullable<TrainingType>;
   entranceScore: Nullable<number>;
   targetGpa: Nullable<number>;
+  semesterTargetGpa: Nullable<number>; // Mục tiêu kỳ mặc định của hồ sơ, giữ qua các kỳ đến khi người dùng đổi.
   activityStatus: ActivityStatus;
   academicWarningStatus: Nullable<string>; // Chỉ đọc dữ liệu đã lưu; cơ chế đánh giá đang hoãn.
   academicWarningReason: Nullable<string>;
@@ -217,12 +253,13 @@ export interface UpdateStudentRequest {
 export interface UpdateMyStudentProfileRequest {
   // Tương ứng UpdateMyProfileRequest Java, chỉ dùng cho PATCH /students/me.
   targetGpa?: Nullable<number>; // 0..4, tối đa 2 chữ số thập phân; null xóa; bỏ field giữ nguyên.
+  semesterTargetGpa?: Nullable<number>; // Cùng validation/ý nghĩa null; độc lập mục tiêu tốt nghiệp, không gắn kỳ.
   phone?: Nullable<string>; // <= 255; null xóa; bỏ field giữ nguyên.
   email?: Nullable<string>; // Email <=255 sau chuẩn hóa; lowercase, trống/null xóa tại User, bỏ field giữ nguyên.
   // Bất kỳ key khác đều bị BE từ chối, kể cả key có giá trị null.
 }
 
-// Admission — kiểu REST giữ nguyên; form upload dùng File của trình duyệt.
+// Admission — form upload dùng File của trình duyệt; ba ngưỡng sĩ số chỉ đọc từ BE.
 export type AdmissionPlanStatus =
   | "DRAFT" | "CLASSES_READY" | "PREVIEWED"
   | "CONFIRMING" | "PARTIALLY_CONFIRMED" | "CONFIRMED";
@@ -233,29 +270,37 @@ export type NotificationStatus = "PENDING" | "SENT" | "FAILED" | "SKIPPED";
 
 export interface AdmissionScopeQuery {
   majorId: ID;
-  cohortId: ID; // Khóa được chọn trên hệ thống; mẫu XLSX mới không chứa mã khóa.
+  cohortId: ID; // ID khóa được chọn; BE đối chiếu cohortCode trong metadata của tệp với khóa này.
 }
 export interface CreateAdmissionPlanFromFileForm extends AdmissionScopeQuery {
-  file: File; // Bắt buộc tạo phương án từ file; gửi multipart, convert các số thành chuỗi FormData.
-  minCapacity?: number;
-  maxCapacity?: number;
-  reserveCapacity?: number;
+  file: File; // Mẫu XLSX bắt buộc có mã ngành và mã khóa; gửi multipart, convert các số thành chuỗi FormData.
+  // Mẫu tải hiện tại có header dòng 7, hồ sơ từ dòng 8; bố cục mẫu cũ còn nhận được mô tả tại ADMISSION_WORKFLOW.md.
+  // Sĩ số chỉ đọc từ SystemConfig; không gửi ba ngưỡng hoặc tham số ngoài contract.
 }
 export interface ImportAdmissionApplicantsForm {
   file: File;
-  expectedRevision: number; // Revision mới nhất, scope lấy từ plan.
+  expectedRevision: number; // File chỉ gồm người bổ sung; giữ dữ liệu cũ trước/sau ENROLLED.
 }
-export interface PrepareAdmissionClassesRequest {
-  planId: ID;
-  expectedRevision: number;
-  classCount: number; // 1..99.
-  existingClassIds?: Nullable<ID[]>; // null/bỏ: tự dùng lại; []: tạo toàn bộ; ID[]: chọn rõ.
-  acceptReserve?: boolean;
-  acceptBelowMinimum?: boolean;
-  reason?: Nullable<string>; // <=500, bắt buộc khi chấp nhận dưới tối thiểu.
+export interface AdmissionPlanLookupResponse {
+  majorId: ID;
+  cohortId: ID;
+  plan: Nullable<AdmissionPlanResponse>; // Chưa có: hiển thị upload ban đầu; GET không tạo plan.
 }
-export interface PreviewAdmissionAllocationRequest {
+export interface UpdateAdmissionApplicantRequest {
   expectedRevision: number;
+  applicationCode?: Nullable<string>;
+  citizenId?: Nullable<string>;
+  fullName?: Nullable<string>;
+  dateOfBirth?: Nullable<LocalDate>;
+  gender?: Nullable<string>;
+  email?: Nullable<string>;
+  phone?: Nullable<string>;
+  entranceScore?: Nullable<number>;
+  // Chỉ INVALID/CONFLICT; field vắng giữ nguyên, null xóa tùy chọn. Không nhận field hệ thống.
+}
+export interface DeleteAdmissionApplicantRequest {
+  expectedRevision: number; // Số nguyên không âm, gửi trên query của DELETE; không gửi body.
+  // Chỉ bỏ INVALID/CONFLICT bằng xóa mềm; response là AdmissionPlanResponse mới không chứa dòng đã bỏ.
 }
 export interface AdmissionAssignment {
   applicantId: ID;
@@ -303,7 +348,7 @@ export interface AdmissionClassPreview {
 }
 export interface AdmissionApplicantResponse {
   id: ID;
-  rowNumber: number; // Dòng vật lý Excel, từ 1.
+  rowNumber: number; // Lần đầu là dòng Excel; lần bổ sung nối số dòng trong plan. Sửa theo applicantId.
   applicationCode: Nullable<string>;
   citizenId: Nullable<string>;
   fullName: Nullable<string>;
@@ -334,6 +379,10 @@ export interface AdmissionPlanResponse {
   applicants: AdmissionApplicantResponse[];
   averageScoreDifference: number;
   warnings: string[];
+  canConfirm: boolean;
+  confirmationBlockReasons: string[];
+  canImportApplicants: boolean;
+  canViewEmailProgress: boolean;
 }
 export interface AdmissionConfirmationResponse {
   planId: ID;
@@ -351,18 +400,35 @@ export interface AdmissionNotificationResponse {
   failureCount: number;
   error: Nullable<string>;
 }
-export interface AdministrativeClassResponse {
+export type NotificationDeliveryState = "PENDING" | "WAITING_RETRY" | "SENT" | "PERMANENTLY_FAILED" | "SKIPPED";
+export interface AdmissionNotificationProgressResponse {
+  planId: ID;
+  totalNotifications: number;
+  sentCount: number;
+  pendingCount: number;
+  retryWaitingCount: number;
+  permanentlyFailedCount: number;
+  skippedCount: number;
+  completedCount: number; // SENT + SKIPPED + lỗi hết lượt; khác số gửi thành công.
+  completionPercentage: number;
+  isComplete: boolean; // JSON giữ đúng isComplete.
+  dispatchEnabled: boolean;
+}
+export interface SearchAdmissionNotificationsRequest extends PageQuery {
+  deliveryState?: NotificationDeliveryState;
+  // size tối đa 100, ID tăng; lọc trước phân trang.
+}
+export interface AdmissionNotificationDetailResponse {
   id: ID;
-  className: string;
-  majorCode: string;
-  majorName: string;
-  cohortCode: string;
-  trainingType: TrainingType;
-  currentSize: Nullable<number>;
-  maxCapacity: Nullable<number>;
-  minCapacity: Nullable<number>;
-  reserveCapacity: Nullable<number>;
-  availableForAdmission: boolean;
+  admissionId: ID;
+  studentId: ID;
+  fullName: Nullable<string>;
+  studentCode: Nullable<string>;
+  deliveryState: NotificationDeliveryState;
+  failureCount: number;
+  nextAttemptAt: Nullable<LocalDateTime>; // Chỉ khi còn chờ; giờ Việt Nam.
+  error: Nullable<string>;
+  updatedAt: Nullable<LocalDateTime>; // Metadata UTC.
 }
 
 // People — giảng viên
@@ -394,7 +460,7 @@ export interface CreateLecturerRequest {
   email: string; // Email hợp lệ, <= 255.
   phone?: Nullable<string>; // <= 255.
   citizenId?: Nullable<string>; // <=255 trước chuẩn hóa; nếu có phải đúng 12 chữ số sau bỏ whitespace.
-  facultyId: ID; // Khoa ACTIVE/chưa xóa, có mã khoa chính thức.
+  facultyId: ID; // Khoa ACTIVE/chưa xóa; tên khoa cần có tiền tố trong people.faculty-code-prefixes.
   recruitmentYear: number; // Bắt buộc, năm bốn chữ số 1000..9999; không tự lấy năm hiện tại.
   teachingSubjectIds: ID[]; // Ít nhất một ID dương, không null; trùng ID được gộp, môn phải ACTIVE/chưa xóa.
   reason: string; // Không blank, <= 500.
@@ -444,17 +510,17 @@ export interface SubjectResponse extends SubjectSimpleResponse {
   requiredBy: SubjectSimpleResponse[];
 }
 export interface CreateSubjectRequest {
-  subjectCode: string;
+  // BE tự cấp subjectCode dạng HP000001; FE không gửi mã.
   subjectName: string;
   credits: number; // Số nguyên 1..5.
-  totalTeachingPeriods: number; // Số nguyên dương, không nhận chuỗi/boolean/số thập phân.
+  totalTeachingPeriods: number; // FE gửi số nguyên dương; BE dùng chuyển đổi Integer mặc định trước khi kiểm tra >=1.
   description?: Nullable<string>;
 }
 export interface UpdateSubjectRequest {
   subjectCode?: Nullable<string>; // Bỏ hoặc bằng mã hiện tại; khác mã bị từ chối.
   subjectName: string;
   credits: number; // Số nguyên 1..5.
-  totalTeachingPeriods?: Nullable<number>; // Bỏ/null giữ nguyên; không đổi khi môn còn lịch thuộc kỳ chưa kết thúc.
+  totalTeachingPeriods?: Nullable<number>; // Bỏ/null giữ nguyên; có giá trị chuyển đổi như POST và phải >=1; không đổi khi môn còn lịch thuộc kỳ chưa kết thúc.
   description?: Nullable<string>; // Bỏ/null xóa mô tả cũ.
 }
 export interface SubjectActionRequest {
@@ -490,7 +556,6 @@ export interface SemesterResponse {
   registrationEnd: LocalDate;
   status: SemesterStatus;
   isLocked: boolean; // JSON vẫn là isLocked (Java dùng Boolean).
-  lockedGrade: boolean;
 }
 
 // Scheduling — lớp học phần
@@ -502,7 +567,7 @@ export interface ModuleClassSearchRequest extends PageQuery {
   status?: ModuleClassStatus;
 }
 export interface CreateModuleClassRequest {
-  maxCapacity?: number; // Bỏ dùng defaultCapacity hiện hành; null/string/token thập phân không hợp lệ.
+  maxCapacity?: number; // FE gửi số nguyên dương; bỏ dùng defaultCapacity hiện hành, null không hợp lệ. BE chuyển Integer mặc định.
 }
 export interface ModuleClassCapacityResponse {
   defaultCapacity: number;
@@ -517,7 +582,7 @@ export interface CreateModuleClassesRequest {
   subjects: SubjectClassesRequest[]; // >= 1 phần tử; subjectId không lặp.
 }
 export interface UpdateModuleClassRequest {
-  maxCapacity: number; // JSON integer dương <= maximumCapacity hiện hành và >= currentSize.
+  maxCapacity: number; // FE gửi số nguyên; sau chuyển Integer mặc định phải dương, <= maximumCapacity hiện hành và >= currentSize.
   reason: string;
 }
 export interface CancelModuleClassRequest {
@@ -641,7 +706,32 @@ export interface ImportProcessScoresForm {
 }
 // Import chỉ cập nhật sinh viên có trong tệp, ghi chú trống giữ nguyên; lỗi rows[6].field dùng dòng Excel thực tế.
 // Backend chỉ tính quá trình khi đủ TP1/TP2 sau cập nhật, HALF_UP một chữ số; không thay điểm thi/kết quả lượt học.
-// TODO(GRADE_LOCK), TODO(AUDIT_LOG), TODO(FINAL_EXAM_GRADING): chưa áp cờ khóa, ghi audit hoặc tính tổng kết.
+// Hạn khóa thuộc từng lượt học; API quá trình vẫn chỉ sửa REGISTERED. TODO(AUDIT_LOG): chưa ghi audit.
+
+// Điểm thi học phần: chỉ ACADEMIC_ADMIN; cần điểm quá trình trước khi nhập thi.
+export interface SearchCourseGradesRequest extends PageQuery {
+  keyword?: string; // MSSV/họ tên, trim/không phân biệt hoa thường/escape LIKE; sort Enrollment ID giảm dần.
+  semesterId?: ID;
+  subjectId?: ID;
+  moduleClassId?: ID;
+  // size 1..100; mỗi kết quả là một lượt học, không gộp các lần học lại.
+}
+export interface CourseGradeResponse extends StudentLearningRecordResponse {
+  studentId: ID;
+  studentCode: string;
+  fullName: string;
+}
+export interface UpdateCourseGradeRequest {
+  finalExamScore: number; // Bắt buộc 0..10, tối đa 3 chữ số thập phân; không nhận null/chuỗi/boolean.
+}
+export interface ImportCourseGradesForm {
+  file: File; // XLSX ba cột MSSV, Họ và tên, Điểm thi học phần; một lớp/kỳ, tối đa 5 MB/1000 vị trí dòng.
+}
+// Import trả CourseGradeResponse[] của người có trong tệp; lỗi thì từ chối cả lô, errors dùng số dòng Excel thật.
+// Lần đầu công bố chốt hạn theo cấu hình backend (mặc định 14 ngày); sửa/import hoặc đổi cấu hình không gia hạn.
+// Cấu hình 0 trả gradeLocked=true ngay sau công bố; thời hạn không hợp lệ trả 503/4509.
+// YAML chung khai báo grade-scale, được nạp khi khởi động; thiếu/sai thang khi ghi trả 503/4508.
+// Chưa có API quản trị thang/trọng số; backend vẫn tính quá trình/thi theo 0,3/0,7.
 
 // Công bố và thu hồi: chọn một cách, cả tập cùng thành công hoặc cùng bị từ chối.
 export type ModuleClassPublicationRequest =
@@ -681,6 +771,9 @@ export interface EnrollmentResponse {
   courseScore10: Nullable<number>;
   courseScoreLetter: Nullable<string>;
   courseScore4: Nullable<number>;
+  gradePublishedAt: Nullable<LocalDateTime>;
+  gradeLockAt: Nullable<LocalDateTime>;
+  gradeLocked: boolean;
 }
 export interface RegisterModuleClassRequest { moduleClassId: ID; }
 export interface EnrollmentRegistrationResponse {
@@ -761,7 +854,7 @@ export interface TimetableResponse {
   moduleClasses: ModuleClassResponse[];
 }
 
-// Học vụ cá nhân — chỉ đọc điểm đã lưu; nhập điểm thi/tổng kết thuộc UC khác.
+// Học vụ cá nhân — đọc điểm và hạn khóa đã lưu; GET không tự tính lại tổng kết.
 export interface StudentAcademicProfileResponse {
   studentId: ID;
   studentCode: string;
@@ -775,6 +868,7 @@ export interface StudentAcademicProfileResponse {
   admissionYear: Nullable<number>;
   activityStatus: ActivityStatus;
   targetGpa: Nullable<number>;
+  semesterTargetGpa: Nullable<number>;
   academicWarningStatus: Nullable<string>; // Null không có nghĩa đã được đánh giá bình thường.
   academicWarningReason: Nullable<string>;
 }
@@ -798,6 +892,9 @@ export interface StudentLearningRecordResponse {
   courseScore10: Nullable<number>;
   courseScoreLetter: Nullable<string>;
   courseScore4: Nullable<number>;
+  gradePublishedAt: Nullable<LocalDateTime>;
+  gradeLockAt: Nullable<LocalDateTime>;
+  gradeLocked: boolean; // Suy từ hạn; kết quả cũ thiếu hai mốc giữ true và chỉ đọc.
 }
 export interface StudentAcademicOverviewResponse {
   student: StudentAcademicProfileResponse;
@@ -912,13 +1009,26 @@ export interface RoomSearchRequest extends PageQuery {
   status?: RoomStatus;
   minCapacity?: number; // Số nguyên >= 1.
 }
+export interface FacultyResponse {
+  id: ID;
+  facultyCode: Nullable<string>; // Mã danh mục lịch sử, không phải tiền tố MSGV mới.
+  facultyName: string;
+  active: boolean;
+}
+export interface TrainingTypeResponse {
+  trainingType: TrainingType;
+  label: string;
+  prefix: Nullable<string>;
+  hasPrefixMapping: boolean;
+}
+
 export interface CreateRoomRequest {
-  roomCode: string; // <= 50; <số phòng>-<tòa nhà>, vd 102-TA1.
-  roomName: string; // <= 255, không blank.
-  campus?: Nullable<string>; // <= 100; bỏ/null/blank -> "".
-  buildingCode: string; // <= 50; phải khớp roomCode.
-  roomNumber?: Nullable<string>; // <= 50; bỏ/null suy từ roomCode.
-  capacity: number; // JSON integer 1..2147483647, KHÔNG giới hạn 80.
+  // BE sinh roomCode dạng CS1-TA1-102; tổng độ dài mã sau ghép tối đa 50 ký tự.
+  roomName: string; // <=255, không blank.
+  campus: string; // Bắt buộc <=100, chữ/số; BE trim và IN HOA.
+  buildingCode: string; // Bắt buộc <=50, chữ/số; BE trim và IN HOA.
+  roomNumber: string; // Bắt buộc <=50, chữ số sau trim; giữ số 0 đầu.
+  capacity: number; // FE gửi số nguyên dương; BE chuyển Integer mặc định, không giới hạn 80.
 }
 export type UpdateRoomRequest = CreateRoomRequest; // PUT gửi đủ các field bắt buộc.
 export interface ChangeRoomStatusRequest {
@@ -935,13 +1045,8 @@ export interface RoomResponse {
   status: RoomStatus;
 }
 
-// AI — tra cứu quy chế, lịch sử cá nhân và quản trị nguồn; chưa có streaming/công cụ dữ liệu cá nhân/UC-30.
-export type AiIntent = "KNOWLEDGE" | "OUT_OF_SCOPE";
+// AI — Agent SSE có tool GPA kỳ, tiên quyết, điểm thi; popup What-If độc lập và lịch sử cá nhân.
 export type KnowledgeSourceStatus = "PROCESSING" | "ACTIVE" | "INACTIVE" | "FAILED" | "DELETED";
-export interface ChatRequest {
-  message: string; // Không blank, tối đa 2.000 ký tự.
-  sessionId?: Nullable<string>; // Chuỗi Long; bỏ/null/blank để bắt đầu hội thoại mới.
-}
 export interface CitationResponse {
   referenceCode: Nullable<string>; // Ví dụ K123 tương ứng [K123] trong content; legacy có thể null.
   chunkId: Nullable<ID>;
@@ -955,21 +1060,262 @@ export interface ChatResponse {
   sessionId: string;
   messageId: string;
   content: string;
-  intent: AiIntent;
   citations: CitationResponse[];
+  payload?: Nullable<AdvisorMessagePayloadResponse>; // content vẫn là text; payload khôi phục bảng và ngữ cảnh.
 }
+export interface AdvisorChatRequest {
+  message: string; // Không blank, tối đa 2.000 ký tự.
+  clientRequestId: string; // UUID bắt buộc; giữ nguyên khi cần xác định request gửi trùng.
+  sessionId?: Nullable<string>; // Tối đa 20 ký tự; bỏ/null/blank chỉ tạo phiên khi lưu xong.
+}
+// Quick Tool chỉ điền vào composer; người dùng thay các dấu ... trước khi gửi qua chat thường.
+export const MINIMUM_EXAM_SCORE_PROMPT =
+  "Môn ... có điểm TP1 là ... và điểm TP2 là ... thì muốn đạt điểm ... tôi cần được ít nhất bao nhiêu điểm thi kết thúc học phần ?";
+// Body chỉ nhận ba field trên; không gửi studentId, conversationId hoặc context mô phỏng.
+// Công cụ được BE cấp cho model; thiếu đầu vào có thể hỏi rõ, thiếu capability/kết quả thì nêu giới hạn.
+// Popup What-If độc lập chat: không tạo session/message, không có cờ khóa môn.
+export interface GpaSimulationRequest {
+  // BE tự xác định kỳ hiện tại; không gửi semesterId hoặc mục tiêu từ FE.
+  snapshotRef: string; // 64 ký tự hex từ snapshot; 409/4801 khi dữ liệu ảnh hưởng phép tính đã đổi.
+  assumptions: {
+    enrollmentId: ID; // Số nguyên JSON dương, đúng một phần tử cho mỗi lượt canAdjustGrade=true.
+    grade4: number; // Chỉ nhận điểm trong gradeOptions, không nhận nhãn điểm chữ hoặc chuỗi số.
+  }[]; // Tối đa 1.000; [] khi không còn lượt cần giả định. Không gửi lượt đã công bố.
+}
+export interface GpaSimulationSnapshotResponse {
+  snapshotRef: string;
+  observedAt: LocalDateTime;
+  semester: SemesterResponse;
+  historyComplete: boolean;
+  scopeNotice: string;
+  requiredGraduationCredits: Nullable<number>;
+  graduationTargetGpa: Nullable<number>;
+  semesterTargetGpa: Nullable<number>; // Hai mục tiêu chỉ đọc; muốn đổi quay lại Profile qua PATCH /students/me.
+  defaultGrade4: number; // Option tại floor(gradeOptions.length / 2), dùng khởi tạo mọi slider chưa có kết quả.
+  gradeOptions: { grade4: number; letters: string[] }[]; // Tăng dần, không trùng hệ 4; có thể nhiều nhãn cùng điểm.
+  courses: {
+    enrollmentId: ID;
+    subjectId: ID;
+    subjectCode: string;
+    subjectName: string;
+    credits: number;
+    canAdjustGrade: boolean;
+    actualGrade4: Nullable<number>;
+    actualGradeLetter: Nullable<string>;
+  }[];
+}
+export interface GpaSimulationPreviewResponse {
+  snapshotRef: string;
+  semesterId: ID;
+  calculatedAt: LocalDateTime;
+  semesterGpa: Nullable<number>;
+  cumulativeGpa: Nullable<number>; // Null khi chưa đủ lịch sử; không suy thành 0.
+  accumulatedCredits: Nullable<number>;
+  semesterCredits: number;
+  semesterTargetGpa: Nullable<number>;
+  meetsSemesterTarget: Nullable<boolean>;
+  semesterTargetGap: Nullable<number>;
+  graduationTargetGpa: Nullable<number>;
+  requiredGraduationCredits: Nullable<number>;
+  historyComplete: boolean;
+  scopeNotice: string;
+  courses: {
+    enrollmentId: ID;
+    subjectCode: string;
+    subjectName: string;
+    credits: number;
+    hasPublishedGrade: boolean;
+    grade4: number;
+    gradeLetters: string[];
+  }[];
+}
+export interface GpaSimulationCommentResponse {
+  preview: GpaSimulationPreviewResponse;
+  comment: string; // Lời thoại tạm, render văn bản; không có sessionId/messageId và không lưu vào history.
+}
+export type CourseGradeComparison = "EXACT" | "AT_MOST" | "AT_LEAST" | "REMOVE" | "UNSPECIFIED";
+export interface CourseGradeCondition {
+  courseReference: Nullable<string>;
+  enrollmentId: Nullable<ID>; // Chỉ tham chiếu lượt BE đã cung cấp, không phải Student ID.
+  comparison: CourseGradeComparison;
+  gradeLetter: Nullable<string>; // REMOVE không cần điểm; các nhãn được đối chiếu thang Enrollment.
+}
+export type GpaGoalStatus = "SOLVED" | "INFEASIBLE" | "SEARCH_LIMIT_REACHED" | "NEEDS_CLARIFICATION" | "TARGET_NOT_SET" | "NO_COURSES";
+export interface GpaGoalResponse {
+  status: GpaGoalStatus;
+  snapshot: GpaSimulationSnapshotResponse; // Giữ môn, tín chỉ, thang, kỳ và mục tiêu đã dùng; không phải dữ liệu hiện hành khi đọc lịch sử.
+  conditions: CourseGradeCondition[]; // Điều kiện người dùng đã xác nhận; không lấy điểm solver đề xuất làm điều kiện.
+  pendingConditions: CourseGradeCondition[]; // Cần giải quyết trước khi tính; giữ qua câu hỏi làm rõ.
+  preview: Nullable<GpaSimulationPreviewResponse>; // Chỉ có khi SOLVED, đã tính lại bằng cùng policy preview.
+  maximumPossibleSemesterGpa: Nullable<number>; // Cận trên theo toàn bộ điều kiện và điểm đã công bố.
+  optimal: boolean; // SOLVED nhưng false: có phương án hợp lệ, chưa chứng minh tối ưu trong ngân sách.
+  evaluatedAssignments: number;
+  calculatedAt: LocalDateTime;
+  message: string; // Giải thích/trạng thái từ BE; không suy kết luận chỉ từ HTTP 200.
+}
+export type PrerequisiteAnalysisScope = "SEMESTER_OVERVIEW" | "COURSE_IMPACT";
+export type PrerequisiteAnalysisStatus = "COMPLETED" | "NEEDS_CLARIFICATION" | "DATA_INCOMPLETE" | "SEARCH_LIMIT_REACHED";
+export type AcademicRequirementStatus = "SATISFIED" | "BLOCKED" | "INSUFFICIENT_DATA";
+export interface PrerequisiteSubjectReferenceResponse {
+  subjectId: ID;
+  subjectCode: Nullable<string>;
+  subjectName: string;
+}
+export interface PrerequisiteDependencyImpactResponse {
+  subject: PrerequisiteSubjectReferenceResponse;
+  path: PrerequisiteSubjectReferenceResponse[]; // Từ môn đang xét đến môn phụ thuộc; một đường ngắn nhất mỗi đích.
+  status: AcademicRequirementStatus;
+}
+export interface PrerequisiteCourseImpactResponse {
+  enrollmentId: Nullable<ID>; // Null khi phân tích môn CTĐT chưa đăng ký kỳ này.
+  subject: PrerequisiteSubjectReferenceResponse;
+  registeredInCurrentSemester: boolean;
+  hasPublishedGrade: boolean;
+  hasPassingResult: boolean; // Đã có kết quả đạt không muộn hơn kỳ hiện tại, kể cả lượt học đã ẩn.
+  prerequisiteStatus: AcademicRequirementStatus; // Điều kiện đầu vào trước kỳ, khác impactStatus.
+  prerequisites: { subject: PrerequisiteSubjectReferenceResponse; passedBeforeSemester: Nullable<boolean> }[];
+  failureAssumptionApplicable: boolean; // False nếu đã có kết quả đạt; không xóa thành tích đã hoàn thành.
+  impactStatus: AcademicRequirementStatus;
+  directImpacts: PrerequisiteDependencyImpactResponse[];
+  indirectImpacts: PrerequisiteDependencyImpactResponse[];
+}
+export interface PrerequisiteImpactResponse {
+  status: PrerequisiteAnalysisStatus;
+  scope: PrerequisiteAnalysisScope;
+  semester: Nullable<SemesterResponse>;
+  historyComplete: boolean;
+  graphComplete: boolean;
+  prerequisiteStatus: AcademicRequirementStatus;
+  impactStatus: AcademicRequirementStatus;
+  courseReferences: string[];
+  pendingCourseReferences: string[];
+  courses: PrerequisiteCourseImpactResponse[]; // Mỗi hàng là một giả định độc lập, không gán F cả kỳ.
+  calculatedAt: LocalDateTime;
+  scopeNotice: Nullable<string>;
+  message: string;
+}
+export type MinimumExamScoreStatus = "SOLVED" | "UNREACHABLE" | "NEEDS_CLARIFICATION";
+export interface CourseGradeScaleResponse {
+  bands: { minimumScore: number; letter: string; grade4: number }[];
+}
+export interface MinimumExamScoreResponse {
+  status: MinimumExamScoreStatus;
+  subjectName: Nullable<string>; // Nhãn do người dùng nhập, không yêu cầu đang đăng ký môn hoặc có kỳ hiện tại.
+  componentScore1: Nullable<number>;
+  componentScore2: Nullable<number>; // Điểm nhập thử từ message; 0 khác chưa nhập.
+  processScore: Nullable<number>;
+  targetGradeLetter: Nullable<string>; // Từ mức này trở lên, không phải đúng một khoảng điểm chữ.
+  targetMinimumScore10: Nullable<number>;
+  minimumExamScore: Nullable<number>; // Bước 0,001; chỉ có khi SOLVED.
+  minimumExamScoreTwoDecimals: Nullable<number>; // Làm tròn lên an toàn nếu UI chỉ nhập hai chữ số.
+  achievedCourseScore10: Nullable<number>;
+  achievedGradeLetter: Nullable<string>;
+  maximumCourseScore10: Nullable<number>; // Tổng kết khi thi 10; chứng minh UNREACHABLE nếu vẫn dưới mục tiêu.
+  maximumGradeLetter: Nullable<string>;
+  gradeScale: Nullable<CourseGradeScaleResponse>; // Thang thực dùng khi tính; không đồng nhất A/A+ chỉ vì cùng hệ 4.
+  calculatedAt: LocalDateTime;
+  message: string;
+}
+export interface AdvisorMessagePayloadResponse {
+  schemaVersion: 1 | 2; // BE ghi phiên bản 2; vẫn đọc phiên bản 1 và text cũ.
+  type: "eduhub.advisor.message";
+  text: string;
+  clarification: boolean;
+  academicProfile: Nullable<AdvisorAcademicProfileResponse>;
+  gpaGoal: Nullable<GpaGoalResponse>;
+  prerequisiteImpact?: Nullable<PrerequisiteImpactResponse>;
+  examScore?: Nullable<MinimumExamScoreResponse>;
+}
+export interface AdvisorAcademicProfileResponse {
+  currentSemesterId: Nullable<ID>;
+  currentSemesterName: Nullable<string>;
+  cumulativeGpa: Nullable<number>;
+  currentSemesterGpa: Nullable<number>;
+  accumulatedCredits: Nullable<number>;
+  requiredGraduationCredits: Nullable<number>;
+  currentRegisteredCredits: Nullable<number>;
+  graduationTargetGpa: Nullable<number>;
+  semesterTargetGpa: Nullable<number>;
+  currentSemesterCourseCount: number;
+  currentSemesterGradedCourseCount: number;
+  historyComplete: boolean;
+  scopeNotice: Nullable<string>;
+  observedAt: LocalDateTime; // Thời điểm đọc theo giờ Việt Nam, chưa phải revision mô phỏng.
+}
+export type AdvisorRequestState = "RUNNING" | "COMPLETED" | "CANCELLED" | "FAILED" | "LIMIT_REACHED";
+export interface AdvisorRequestStatusResponse {
+  requestId: string; // UUID do BE cấp.
+  clientRequestId: string;
+  sessionId: Nullable<string>;
+  state: AdvisorRequestState;
+  startedAt: LocalDateTime;
+  finishedAt: Nullable<LocalDateTime>;
+  lastSequence: number;
+  modelCalls: number;
+  toolCalls: number;
+  reservedTokens: number; // Ước lượng bảo thủ; không phải số token thực tế tính phí.
+  stopReason: Nullable<string>;
+  errorCode: Nullable<number>;
+  response: Nullable<ChatResponse>; // Chỉ có khi COMPLETED.
+  academicProfile: Nullable<AdvisorAcademicProfileResponse>; // Có thể là kết quả đọc tạm ở lượt chưa hoàn tất.
+}
+export type AdvisorToolName = "getAcademicProfile" | "searchAcademicKnowledge" | "solveGpaGoal" | "analyzePrerequisiteImpact" | "solveExamScore";
+export interface AdvisorToolEventResponse {
+  toolCallId: string;
+  toolName: AdvisorToolName;
+}
+export type AdvisorUiComponentResponse =
+  | { type: "academic_profile"; schemaVersion: 1; payload: AdvisorAcademicProfileResponse }
+  | { type: "gpa_goal"; schemaVersion: 1; payload: GpaGoalResponse }
+  | { type: "prerequisite_impact"; schemaVersion: 1; payload: PrerequisiteImpactResponse }
+  | { type: "exam_score"; schemaVersion: 1; payload: MinimumExamScoreResponse }
+  | { type: "knowledge_sources"; schemaVersion: 1; payload: CitationResponse[] };
+export interface AdvisorEventResponse<TPayload> {
+  requestId: string;
+  sessionId: Nullable<string>; // Có thể null đến lúc lưu thành công phiên mới.
+  sequence: number; // Tăng từ 1; SSE id bằng sequence dạng chuỗi.
+  data: TPayload;
+}
+export interface AdvisorEventPayloads {
+  "agent.started": { clientRequestId: string };
+  "agent.heartbeat": Record<string, never>;
+  "tool.started": AdvisorToolEventResponse & { displayMessage: string };
+  "tool.completed": AdvisorToolEventResponse;
+  "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
+  "ui.component": AdvisorUiComponentResponse;
+  "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }
+    | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse };
+  "text.delta": { delta: string };
+  "agent.completed": ChatResponse;
+  "agent.cancelled": { reason: string };
+  "agent.limit_reached": { reason: string };
+  "agent.error": { reason: "ERROR"; code: number; message: string };
+}
+// "event" lấy từ dòng event:; "data" là JSON của dòng data:, không bọc ApiResponse.
+export type AdvisorSseEvent = {
+  [TEventName in keyof AdvisorEventPayloads]: {
+    event: TEventName;
+    data: AdvisorEventResponse<AdvisorEventPayloads[TEventName]>;
+  };
+}[keyof AdvisorEventPayloads];
+// fetch POST + Bearer; text đã buffer/hậu kiểm, trace tool phát thật; không có replay Last-Event-ID.
+// 409/4612 có field error requestId để GET status. Registry runtime retention 10 phút, mất khi restart.
+// GET status/POST cancel trả ApiResponse và no-store; request không có/của người khác cùng 404/4611.
+// 503/4613 + Retry-After:10 khi hết suất; 429/4606 + Retry-After:60 theo quota User ID.
+// CORS expose Retry-After để fetch khác origin đọc được thời gian chờ.
 export interface ChatHistoryMessageResponse {
   messageId: string;
   role: "USER" | "ASSISTANT";
   content: string;
-  intent: Nullable<AiIntent>; // Tin nhắn người dùng cũ có thể chưa lưu intent.
   sentAt: Nullable<LocalDateTime>;
   citations: CitationResponse[];
+  payload?: Nullable<AdvisorMessagePayloadResponse>; // Text cũ trả null/vắng; phiên bản chưa hiểu vẫn hiển thị content.
 }
 export interface ChatSessionSummaryResponse {
   sessionId: string;
   title: string;
   topicType: "KNOWLEDGE";
+  pinned: boolean; // Ưu tiên nhóm đã ghim trước phân trang, rồi startedAt/ID giảm dần trong mỗi nhóm.
   startedAt: Nullable<LocalDateTime>;
   lastMessageAt: Nullable<LocalDateTime>;
   lastMessage: Nullable<string>;
@@ -978,14 +1324,24 @@ export interface ChatSessionDetailResponse {
   sessionId: string;
   title: string;
   topicType: "KNOWLEDGE";
+  pinned: boolean;
   startedAt: Nullable<LocalDateTime>;
   messages: ChatHistoryMessageResponse[];
 }
 export interface SearchChatSessionsRequest extends PageQuery {
-  keyword?: string; // Tìm tiêu đề; phiên tạo mới nhất trước.
+  keyword?: string; // Chỉ tìm tiêu đề; nhóm ghim đứng trước, mọi bộ lọc vẫn áp dụng cho cả hai nhóm.
   fromDate?: LocalDate;
   toDate?: LocalDate; // Gồm cả ngày cuối, không trước fromDate và trước năm 9999.
 }
+export interface UpdateChatSessionPinRequest {
+  pinned: boolean; // Bắt buộc true/false; không nhận null/chuỗi/số hoặc field khác. Gửi lại cùng trạng thái không đổi metadata.
+}
+export interface RenameChatSessionRequest {
+  title: string; // Chuỗi bắt buộc; NFC, trim/gộp khoảng trắng trước validation, 1..255 đơn vị UTF-16. Không nhận key khác.
+}
+// PATCH đổi tên/ghim trả ChatSessionSummaryResponse; DELETE trả ApiResponse<void>, đều no-store và chỉ cho chủ sở hữu STUDENT.
+// Phiên không có/đã xóa/thuộc người khác cùng 404/4602. Xóa mềm giữ tin nhắn/trích dẫn, không tự cancel Agent.
+// Sau đổi tên/ghim/xóa tải lại danh sách theo bộ lọc hiện tại; xóa phiên đang mở thì bỏ lựa chọn/event muộn, status runtime vẫn theo retention.
 export interface UploadKnowledgeSourceForm {
   file: File; // PDF có văn bản/DOCX/TXT UTF-8; mặc định tối đa 20 MB. Chưa OCR PDF scan.
   title: string; // Không blank, <=255.
@@ -1015,26 +1371,45 @@ export interface KnowledgeSourceResponse {
   chunkCount: number;
 }
 // POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
-// 429/4606 và lỗi/quá hạn 503/4605 không lưu lượt hỏi; 409/4609 cần tải lại hội thoại rồi gửi lại.
+// Lỗi sau khi mở SSE đi qua terminal event; agent.error có code 4609 yêu cầu tải lại hội thoại trước khi gửi lại.
 
 // URL đã gồm /api/v1; query và HTTP method theo API_SPECIFICATION.md.
 const API_BASE_PATH = "/api/v1";
 const encodePathId = (id: ID): string => encodeURIComponent(String(id));
 export const API_URLS = {
+  cohorts: {
+    list: API_BASE_PATH + "/cohorts", // GET trả CohortResponse[], ID giảm dần; có cả khóa cũ.
+    create: API_BASE_PATH + "/cohorts", // POST CreateCohortRequest, 201 trả CohortResponse trong ApiResponse.
+  },
+  majors: {
+    list: API_BASE_PATH + "/majors", // GET trả MajorResponse[], mã ngành tăng dần; gồm ACTIVE/INACTIVE.
+  },
+  faculties: { list: API_BASE_PATH + "/faculties" },
+  trainingTypes: { list: API_BASE_PATH + "/training-types" },
   systemConfigs: {
     list: API_BASE_PATH + "/admin/system-configs",
     update: API_BASE_PATH + "/admin/system-configs", // PATCH theo lô, không có API thêm/xóa khóa tùy ý.
   },
   ai: {
-    chat: API_BASE_PATH + "/ai/chat",
+    whatIfSnapshot: API_BASE_PATH + "/ai/what-if/snapshot", // GET kỳ hiện tại, không có query chọn kỳ.
+    whatIfPreview: API_BASE_PATH + "/ai/what-if/preview", // POST GpaSimulationRequest, không gọi model.
+    whatIfAnalyze: API_BASE_PATH + "/ai/what-if/analyze", // POST cùng request, một nhận xét AI tạm; không dùng SSE.
+    streamChat: API_BASE_PATH + "/ai/chat/stream",
+    chatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId),
+    cancelChatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId) + "/cancel",
+    // AiChatSessionController đọc/tìm, đổi tên, ghim và xóa hội thoại; gửi tiếp qua streamChat với cùng sessionId.
     sessions: API_BASE_PATH + "/ai/sessions",
     session: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
+    renameSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/title", // PATCH.
+    updateSessionPin: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/pin", // PATCH.
+    deleteSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId), // DELETE, không body.
     knowledgeSources: API_BASE_PATH + "/ai/documents",
     knowledgeSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId),
     deactivateSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/deactivate",
     activateSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/activate",
     reprocessSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/reprocess",
     deleteSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId),
+    downloadSource: (sourceId: ID) => API_BASE_PATH + "/ai/documents/" + encodePathId(sourceId) + "/download", // GET bytes, ACADEMIC_ADMIN; lỗi 404/4610 khi thiếu tệp gốc.
   },
   studentAcademics: {
     overview: API_BASE_PATH + "/students/me/academic",
@@ -1044,6 +1419,7 @@ export const API_URLS = {
   },
   auth: {
     login: API_BASE_PATH + "/auth/login",
+    refresh: API_BASE_PATH + "/auth/refresh",
     logout: API_BASE_PATH + "/auth/logout",
     changePassword: API_BASE_PATH + "/auth/change-password",
   },
@@ -1065,18 +1441,17 @@ export const API_URLS = {
   admissions: {
     configuration: API_BASE_PATH + "/student-admissions/configuration",
     template: API_BASE_PATH + "/student-admissions/template",
+    planByScope: API_BASE_PATH + "/student-admissions/plans/by-scope", // GET majorId/cohortId.
     createPlanFromFile: API_BASE_PATH + "/student-admissions/plans/import",
     planDetail: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId),
     importApplicants: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/applicants",
-    previewAllocation: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/allocation/preview",
     adjustAssignments: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/allocation",
     confirmEnrollment: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/confirm",
+    updateApplicant: (planId: ID, applicantId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/applicants/" + encodePathId(applicantId),
+    deleteApplicant: (planId: ID, applicantId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/applicants/" + encodePathId(applicantId), // DELETE, expectedRevision trên query.
     notifications: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/notifications",
-  },
-  administrativeClasses: {
-    // Cùng StudentAdmissionController với luồng file; giữ URL để FE tiếp tục chọn và chuẩn bị lớp.
-    list: API_BASE_PATH + "/administrative-classes",
-    prepareFromAdmissionPlan: API_BASE_PATH + "/administrative-classes/from-admission-plan",
+    notificationProgress: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/notifications/progress",
+    notificationDetails: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/notifications/details",
   },
   lecturers: {
     list: API_BASE_PATH + "/lecturers",
@@ -1125,6 +1500,12 @@ export const API_URLS = {
     update: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/process-scores",
     template: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/process-scores/template",
     import: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/process-scores/import",
+  },
+  courseGrades: {
+    search: API_BASE_PATH + "/course-grades",
+    update: (enrollmentId: ID) => API_BASE_PATH + "/enrollments/" + encodePathId(enrollmentId) + "/course-grade",
+    template: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/course-grades/template",
+    import: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/course-grades/import",
   },
   timetables: {
     studentWeekly: (semesterId: ID) => API_BASE_PATH + "/students/me/semesters/" + encodePathId(semesterId) + "/timetable",
