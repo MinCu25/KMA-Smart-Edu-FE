@@ -78,7 +78,8 @@ export function Toast() {
     return () => observer.disconnect();
   }, [hasToasts]);
   useLayoutEffect(() => {
-    if (hasToasts) stack.current?.showPopover?.();
+    const popover = stack.current;
+    if (hasToasts && popover?.isConnected) popover.showPopover?.();
   }, [hasToasts, host]);
 
   if (!hasToasts || !host?.isConnected) return null;

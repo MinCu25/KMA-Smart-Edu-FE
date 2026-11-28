@@ -351,7 +351,7 @@ export default function SubjectsPage() {
       (c) => c.subjectCode === s.subjectCode,
     );
     setDialog({
-      title: `${remove ? "Xóa mềm" : "Ngừng sử dụng"} ${s.subjectCode}`,
+      title: `${remove ? "Xóa" : "Ngừng sử dụng"} ${s.subjectCode}`,
       content: (
         <EditForm
           fields={[
@@ -366,7 +366,7 @@ export default function SubjectsPage() {
             },
           ]}
           close={close}
-          submit={remove ? "Xóa mềm học phần" : "Ngừng sử dụng"}
+          submit={remove ? "Xóa học phần" : "Ngừng sử dụng"}
           validate={(f, e) => {
             if (dependents.length)
               e.reason = [
@@ -393,12 +393,12 @@ export default function SubjectsPage() {
               }));
             log(
               "Admin học vụ",
-              remove ? "Xóa mềm học phần" : "Ngừng sử dụng học phần",
+              remove ? "Xóa học phần" : "Ngừng sử dụng học phần",
               `${s.subjectCode} · ${request.reason}`,
             );
             close();
             notify(
-              `Đã ${remove ? "xóa mềm" : "ngừng sử dụng"} học phần ${s.subjectCode}.`,
+              `Đã ${remove ? "xóa" : "ngừng sử dụng"} học phần ${s.subjectCode}.`,
             );
           }}
         />
@@ -570,7 +570,7 @@ export default function SubjectsPage() {
                         </>
                       )}
                       <button className="btn" onClick={() => action(s, true)}>
-                        Xóa mềm
+                        Xóa
                       </button>
                     </div>
                   </td>

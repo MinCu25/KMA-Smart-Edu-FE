@@ -176,7 +176,11 @@ export default function StudentsPage() {
                                     ["MSSV", s.id],
                                     ["Họ tên", s.name],
                                     ["Ngày sinh", s.dto.dateOfBirth],
-                                    ["CCCD", s.dto.citizenId ?? a.people[s.id]?.citizenId],
+                                    [
+                                      "CCCD",
+                                      s.dto.citizenId ??
+                                        a.people[s.id]?.citizenId,
+                                    ],
                                     ["Email", s.dto.email],
                                     ["Số điện thoại", s.dto.phone],
                                     ["Ngành", s.major],
@@ -219,80 +223,75 @@ export default function StudentsPage() {
                       >
                         Sửa
                       </button>
-                      <button
-                        className="btn"
-                        disabled={s.dto.activityStatus === "DELETED"}
-                        onClick={() => {
-                          const activate = s.dto.activityStatus !== "STUDYING";
-                          setDialog({
-                            title: `${activate ? "Tái kích hoạt" : "Vô hiệu hóa"} ${s.id}`,
-                            content: (
-                              <EditForm
-                                fields={[
-                                  {
-                                    key: "reason",
-                                    label: "Lý do",
-                                    required: true,
-                                  },
-                                  {
-                                    key: "confirmed",
-                                    label:
-                                      "Xác nhận đồng bộ trạng thái tài khoản",
-                                    required: true,
-                                    options: [
-                                      {
-                                        value: "yes",
-                                        label: activate
-                                          ? "Kích hoạt hồ sơ và mở khóa tài khoản"
-                                          : "Vô hiệu hóa hồ sơ và khóa đăng nhập",
-                                      },
-                                    ],
-                                  },
-                                ]}
-                                close={() => setDialog(null)}
-                                submit="Xác nhận"
-                                save={(f) => {
-                                  const next = transitionStudent(
-                                    s.dto,
-                                    auth.users,
-                                    activate,
-                                    str(f, "reason"),
-                                  );
-                                  updateStudents(
-                                    studentData.map((t) =>
-                                      t.id === s.id
-                                        ? studentView(next.student)
-                                        : t,
-                                    ),
-                                  );
-                                  auth.setUsers(next.users);
-                                  log(
-                                    "Admin học vụ",
-                                    activate
-                                      ? "Tái kích hoạt sinh viên"
-                                      : "Vô hiệu hóa sinh viên",
-                                    `${s.id} · ${str(f, "reason")}`,
-                                  );
-                                  setDialog(null);
-                                  notify(
-                                    `Đã ${activate ? "tái kích hoạt" : "vô hiệu hóa"} sinh viên ${s.id} và đồng bộ tài khoản liên kết.`,
-                                  );
-                                }}
-                              >
-                                <p>
-                                  Hồ sơ, điểm và lịch sử học tập được giữ
-                                  nguyên. Cảnh báo hiện tại:{" "}
-                                  {s.dto.academicWarningStatus || "Không có"}.
-                                </p>
-                              </EditForm>
-                            ),
-                          });
-                        }}
-                      >
-                        {s.dto.activityStatus === "STUDYING"
-                          ? "Vô hiệu hóa"
-                          : "Tái kích hoạt"}
-                      </button>
+                      {s.dto.activityStatus === "STUDYING" && (
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            setDialog({
+                              title: `Vô hiệu hóa ${s.id}`,
+                              content: (
+                                <EditForm
+                                  fields={[
+                                    {
+                                      key: "reason",
+                                      label: "Lý do",
+                                      required: true,
+                                    },
+                                    {
+                                      key: "confirmed",
+                                      label:
+                                        "Xác nhận đồng bộ trạng thái tài khoản",
+                                      required: true,
+                                      options: [
+                                        {
+                                          value: "yes",
+                                          label:
+                                            "Vô hiệu hóa hồ sơ và khóa đăng nhập",
+                                        },
+                                      ],
+                                    },
+                                  ]}
+                                  close={() => setDialog(null)}
+                                  submit="Xác nhận"
+                                  save={(f) => {
+                                    const next = transitionStudent(
+                                      s.dto,
+                                      auth.users,
+                                      false,
+                                      str(f, "reason"),
+                                    );
+                                    updateStudents(
+                                      studentData.map((t) =>
+                                        t.id === s.id
+                                          ? studentView(next.student)
+                                          : t,
+                                      ),
+                                    );
+                                    auth.setUsers(next.users);
+                                    log(
+                                      "Admin học vụ",
+                                      "Vô hiệu hóa sinh viên",
+                                      `${s.id} · ${str(f, "reason")}`,
+                                    );
+                                    setDialog(null);
+                                    notify(
+                                      `Đã vô hiệu hóa sinh viên ${s.id} và đồng bộ tài khoản liên kết.`,
+                                    );
+                                  }}
+                                >
+                                  <p>
+                                    Hồ sơ, điểm và lịch sử học tập được giữ
+                                    nguyên. Cảnh báo hiện tại:{" "}
+                                    {s.dto.academicWarningStatus || "Không có"}.
+                                  </p>
+                                </EditForm>
+                              ),
+                            });
+                          }}
+                        >
+                          Vô hiệu hóa
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

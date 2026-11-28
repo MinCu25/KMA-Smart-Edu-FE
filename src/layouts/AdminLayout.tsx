@@ -64,23 +64,118 @@ export default function AdminLayout({
     ClipboardList,
     Settings,
   ];
-  if (role === "lecturer") return <StudentLayout page={page} onNavigate={onNavigate} onLogout={onLogout}>{children}</StudentLayout>;
+  if (role === "lecturer")
+    return (
+      <StudentLayout page={page} onNavigate={onNavigate} onLogout={onLogout}>
+        {children}
+      </StudentLayout>
+    );
   if (role === "academic-admin" || role === "system-admin") {
     const system = role === "system-admin";
-    const labels: Record<string, string> = { admissions: "Nhập học", admin: "Sinh viên", teachers: "Giảng viên", subjects: "Học phần", classes: "Lớp học phần", rooms: "Phòng học", terms: "Kỳ học & đăng ký", "academic-timetable": "Thời khóa biểu", knowledge: "Tri thức AI" };
+    const labels: Record<string, string> = {
+      admissions: "Nhập học",
+      admin: "Sinh viên",
+      teachers: "Giảng viên",
+      subjects: "Học phần",
+      classes: "Lớp học phần",
+      rooms: "Phòng học",
+      terms: "Kỳ học & đăng ký",
+      "academic-timetable": "Thời khóa biểu",
+      knowledge: "Tri thức AI",
+    };
     return (
-      <div className={"academic-portal management-app" + (system ? " system-portal" : "")}>
-        <a className="academic-skip" href="#academic-content">Bỏ qua điều hướng</a>
-        <div className="academic-utility"><div className="academic-container"><span>{brandName} / {system ? "QUẢN TRỊ HỆ THỐNG" : "QUẢN TRỊ HỌC VỤ"}</span><span>Không gian quản lý đào tạo</span></div></div>
-        <header className="academic-masthead academic-container">
-          <button className="academic-identity" onClick={() => onNavigate(system ? "accounts" : "admissions")}>
-            <AcademicBrand />
-          </button>
-          <div className="academic-account"><span className="academic-avatar">{system ? "HT" : "HV"}</span><div><strong>{session?.user.fullName || session?.user.username || roleNames[role]}</strong><small>{roleNames[role]}</small>{!system && <div><button onClick={() => onNavigate("academic-password")}>Đổi mật khẩu</button><span>·</span><button onClick={onLogout}>Đăng xuất</button></div>}</div></div>
+      <div
+        className={
+          "academic-portal management-app" + (system ? " system-portal" : "")
+        }
+      >
+        <a
+          className="academic-skip"
+          href="#academic-content"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("academic-content")?.focus();
+          }}
+        >
+          Bỏ qua điều hướng
+        </a>
+        <header className="academic-header">
+          <div className="academic-utility">
+            <div className="academic-container">
+              <span>
+                {brandName} / {system ? "QUẢN TRỊ HỆ THỐNG" : "QUẢN TRỊ HỌC VỤ"}
+              </span>
+              <span>Không gian quản lý đào tạo</span>
+            </div>
+          </div>
+          <div className="academic-masthead academic-container">
+            <button
+              className="academic-identity"
+              onClick={() => onNavigate(system ? "accounts" : "admissions")}
+            >
+              <AcademicBrand />
+            </button>
+            <div className="academic-account">
+              <span className="academic-avatar">{system ? "HT" : "HV"}</span>
+              <div>
+                <strong>
+                  {session?.user.fullName ||
+                    session?.user.username ||
+                    roleNames[role]}
+                </strong>
+                <small>{roleNames[role]}</small>
+                {!system && (
+                  <div>
+                    <button onClick={() => onNavigate("academic-password")}>
+                      Đổi mật khẩu
+                    </button>
+                    <span>·</span>
+                    <button onClick={onLogout}>Đăng xuất</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <nav
+            className="academic-nav"
+            aria-label={system ? "Quản trị hệ thống" : "Các chức năng học vụ"}
+          >
+            <div className="academic-container">
+              {menu
+                .filter((item) => item.id !== "academic-password")
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    aria-current={page === item.id ? "page" : undefined}
+                    onClick={() => onNavigate(item.id)}
+                  >
+                    {labels[item.id] || item.label}
+                  </button>
+                ))}
+              {system && <button onClick={onLogout}>Đăng xuất</button>}
+            </div>
+          </nav>
         </header>
-        <nav className="academic-nav" aria-label={system ? "Quản trị hệ thống" : "Các chức năng học vụ"}><div className="academic-container">{menu.filter(item => item.id !== "academic-password").map(item => <button key={item.id} aria-current={page === item.id ? "page" : undefined} onClick={() => onNavigate(item.id)}>{labels[item.id] || item.label}</button>)}{system && <button onClick={onLogout}>Đăng xuất</button>}</div></nav>
-        <main id="academic-content" className="academic-container" tabIndex={-1}><div className="academic-breadcrumb"><span>{system ? "Admin hệ thống" : "Học vụ"}</span><span>/</span><span>{menu.find(item => item.id === page)?.label}</span></div>{children}</main>
-        <footer className="academic-footer"><div className="academic-container"><span>© 2026 {brandName}</span><span>{system ? "Quản trị hệ thống" : "Quản trị đào tạo"}</span></div></footer>
+        <div className="academic-body">
+          <main
+            id="academic-content"
+            className="academic-container"
+            tabIndex={-1}
+          >
+            <div className="academic-breadcrumb">
+              <span>{system ? "Admin hệ thống" : "Học vụ"}</span>
+              <span>/</span>
+              <span>{menu.find((item) => item.id === page)?.label}</span>
+            </div>
+            {children}
+          </main>
+          <footer className="academic-footer">
+            <div className="academic-container">
+              <span>© 2026 {brandName}</span>
+              <span>{system ? "Quản trị hệ thống" : "Quản trị đào tạo"}</span>
+            </div>
+          </footer>
+        </div>
       </div>
     );
   }
@@ -142,9 +237,7 @@ export default function AdminLayout({
             <b>{menu.find((m) => m.id === page)?.label}</b>
           </div>
           <div className="staff-account">
-            <span className="staff-avatar">
-              HV
-            </span>
+            <span className="staff-avatar">HV</span>
             <span>
               <b>{session?.user.fullName || session?.user.username}</b>
               <small>{session?.user.username}</small>

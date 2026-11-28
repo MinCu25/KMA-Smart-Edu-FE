@@ -60,10 +60,6 @@ export const ENDPOINTS = {
     method: "POST",
     url: API_URLS.admissions.createPlanFromFile,
   },
-  admissionPlanGet: {
-    method: "GET",
-    url: API_URLS.admissions.planDetail,
-  },
   admissionApplicants: {
     method: "POST",
     url: API_URLS.admissions.importApplicants,
@@ -75,10 +71,6 @@ export const ENDPOINTS = {
   admissionPlanConfirm: {
     method: "POST",
     url: API_URLS.admissions.confirmEnrollment,
-  },
-  admissionNotifications: {
-    method: "GET",
-    url: API_URLS.admissions.notifications,
   },
   admissionByScope: { method: "GET", url: API_URLS.admissions.planByScope },
   admissionApplicantUpdate: { method: "PATCH", url: (ids: string) => { const [planId, , applicantId] = ids.split("/"); return API_URLS.admissions.updateApplicant(Number(planId), Number(applicantId)); } },
