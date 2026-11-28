@@ -200,7 +200,7 @@ const modes = {
   detail: "Chi tiết phòng",
   off: "Ngừng sử dụng",
   on: "Đưa vào sử dụng lại",
-  delete: "Xóa mềm",
+  delete: "Xóa",
 };
 type Selection = { mode: keyof typeof modes; id?: number };
 const statusText = (status: RoomStatus) =>
@@ -478,7 +478,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                           className="btn"
                           onClick={() => open("delete", r.id)}
                         >
-                          Xóa mềm
+                          Xóa
                         </button>
                       </div>
                     </td>
@@ -568,7 +568,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                     {
                       create: "Đã thêm phòng học.",
                       edit: "Đã cập nhật phòng học.",
-                      delete: "Đã xóa mềm phòng học.",
+                      delete: "Đã xóa phòng học.",
                       off: "Đã ngừng sử dụng phòng học.",
                       on: "Đã đưa phòng học vào sử dụng lại.",
                       detail: "",

@@ -209,7 +209,7 @@ export const catalog: Record<string, Screen> = {
         "prerequisiteSubjectIds",
       ),
       act("subjectDeactivate", "Ngừng sử dụng", "reason! confirmed!"),
-      act("subjectDelete", "Xóa mềm học phần", "reason! confirmed!"),
+      act("subjectDelete", "Xóa học phần", "reason! confirmed!"),
     ],
   },
   terms: {

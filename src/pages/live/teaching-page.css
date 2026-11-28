@@ -136,7 +136,7 @@
   min-width: 38rem;
 }
 
-.teaching-roster .management-table input[type="number"] {
+.teaching-score-fields .management-table input[type="number"] {
   width: 5.25rem;
   min-width: 0;
   min-height: 2.25rem;
@@ -153,11 +153,16 @@
 }
 
 .teaching-score-actions,
-.teaching-score-file-tools {
+.teaching-score-file-tools,
+.teaching-score-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 0.55rem 0.75rem;
+}
+
+.teaching-score-tools {
+  margin-bottom: 0.75rem;
 }
 
 .teaching-score-actions {
@@ -172,7 +177,7 @@
 }
 
 .teaching-score-fields .table-scroll {
-  max-height: min(30rem, 58dvh);
+  max-height: min(30rem, 47dvh);
   overflow: auto;
   scrollbar-gutter: stable;
 }
@@ -212,18 +217,11 @@
 }
 
 .teaching-score-import {
-  margin-top: 0.9rem;
+  margin-bottom: 0.9rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--teaching-line);
   border-radius: 8px;
   background: #fcf8fa;
-}
-
-.teaching-score-file-tools legend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  color: #591b2e;
-  font-weight: 650;
 }
 
 .teaching-score-file-tools label {

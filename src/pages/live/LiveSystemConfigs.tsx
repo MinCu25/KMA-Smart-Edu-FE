@@ -1,4 +1,8 @@
 import { announce } from "../../utils/notifications";
+import {
+  formatConfigDuration,
+  parseConfigDuration,
+} from "../../utils/configDuration";
 import { useCallback, useState } from "react";
 import type {
   SystemConfigResponse,
@@ -17,6 +21,12 @@ const groupLabels: Record<string, string> = {
   IDENTITY: "Tài khoản và phiên đăng nhập",
   NOTIFICATION: "Thông báo",
 };
+
+function fieldValue({ dataType, value }: SystemConfigResponse) {
+  return dataType === "DURATION" && value != null
+    ? formatConfigDuration(value)
+    : (value ?? "");
+}
 
 export function LiveSystemConfigs() {
   const request = useLiveRequest();
@@ -73,26 +83,31 @@ function ConfigForm({
     group.push(row);
     groups.set(row.group, group);
   }
-  const configurations = rows.flatMap((row) =>
-    draft[row.key] !== undefined && draft[row.key] !== row.value
-      ? [
-          {
-            key: row.key,
-            value: draft[row.key],
-            expectedRevision: row.revision,
-          },
-        ]
-      : [],
+  const changedRows = rows.filter(
+    (row) => draft[row.key] !== undefined && draft[row.key] !== fieldValue(row),
   );
   const activeGroup =
     selectedGroup && groups.has(selectedGroup)
       ? selectedGroup
       : groups.keys().next().value;
   async function save() {
-    if (!configurations.length || busy) return;
+    if (!changedRows.length || busy) return;
     setBusy(true);
 
     try {
+      const configurations = changedRows.map((row) => {
+        const value =
+          row.dataType === "DURATION"
+            ? parseConfigDuration(draft[row.key])
+            : draft[row.key];
+        if (value === undefined) {
+          onSelectGroup(row.group);
+          throw Error(
+            `Nhập “${row.label}” kèm đơn vị và theo thứ tự ngày, giờ, phút, giây. Ví dụ 1 giờ 30 phút. Thời hạn tối thiểu là 1 giây.`,
+          );
+        }
+        return { key: row.key, value, expectedRevision: row.revision };
+      });
       const body: UpdateSystemConfigsRequest = { configurations };
       await request<SystemConfigResponse[]>(
         "updateSystemConfigs",
@@ -132,16 +147,18 @@ function ConfigForm({
             {[...groups]
               .filter(([group]) => group === activeGroup)
               .map(([group, entries]) => (
-                <section className="system-config-group portal-result-enter" key={group}>
+                <section
+                  className="system-config-group portal-result-enter"
+                  key={group}
+                >
                   <h2>{groupLabels[group] ?? group}</h2>
                   {entries.map((row) => {
-                    const value = draft[row.key] ?? row.value ?? "";
+                    const originalValue = fieldValue(row);
+                    const value = draft[row.key] ?? originalValue;
                     const update = (next: string) =>
                       setDraft((old) => ({ ...old, [row.key]: next }));
                     const inputId = `system-config-${row.key}`;
-                    const changed =
-                      draft[row.key] !== undefined &&
-                      draft[row.key] !== row.value;
+                    const changed = value !== originalValue;
                     return (
                       <div className="system-config-row" key={row.key}>
                         <label htmlFor={inputId}>{row.label}</label>
@@ -162,6 +179,14 @@ function ConfigForm({
                             onChange={(e) => update(e.target.value)}
                             spellCheck={false}
                             rows={3}
+                          />
+                        ) : row.dataType === "DURATION" ? (
+                          <input
+                            id={inputId}
+                            type="text"
+                            value={value}
+                            placeholder="Ví dụ 1 giờ 30 phút"
+                            onChange={(e) => update(e.target.value)}
                           />
                         ) : (
                           <input
@@ -196,14 +221,14 @@ function ConfigForm({
         )}
         <div className="system-config-actions">
           <span aria-live="polite">
-            {configurations.length
-              ? `${configurations.length} thay đổi chưa lưu`
+            {changedRows.length
+              ? `${changedRows.length} thay đổi chưa lưu`
               : ""}
           </span>
           <button type="button" className="btn" onClick={onSaved}>
             Tải giá trị hiện tại
           </button>
-          <button className="btn primary" disabled={!configurations.length}>
+          <button className="btn primary" disabled={!changedRows.length}>
             {busy ? "Đang lưu…" : "Lưu thay đổi"}
           </button>
         </div>

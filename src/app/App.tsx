@@ -2,7 +2,7 @@ import { PageErrorBoundary } from "../components/common/PageErrorBoundary";
 import { backendEnabled } from "../services/api/httpClient";
 import { LiveAccountPage } from "../pages/auth/LiveAccountPage";
 import { roleHome, passwordPage } from "../config/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
 import { AppDialog } from "../components/common/AppDialog";
@@ -30,6 +30,7 @@ export default function App() {
   const { logged, logout, role, session } = useAuth();
   const [page, setPage] = useState<Page>(readPage);
   const [showHome, setShowHome] = useState(!logged);
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const change = () => setPage(readPage());
     window.addEventListener("hashchange", change);
@@ -47,7 +48,6 @@ export default function App() {
     dismissToast();
     window.location.hash = next;
     setPage(next);
-    if (atHome || next !== activePage) window.scrollTo({ top: 0 });
   }
   function confirmLogout() {
     setDialog({
@@ -72,6 +72,11 @@ export default function App() {
         ? roleHome[role]
         : page;
   const atHome = !logged || (showHome && !session?.requirePasswordChange);
+  useLayoutEffect(() => {
+    if (atHome) return;
+    const viewport = root.current?.querySelector(".academic-body");
+    (viewport ?? window).scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [activePage, atHome]);
   useEffect(() => {
     if (!logged) setShowHome(true);
   }, [logged]);
@@ -98,6 +103,7 @@ export default function App() {
   );
   return (
     <div
+      ref={root}
       onSubmitCapture={dismissToast}
       onInvalidCapture={(event) => {
         const field = event.target;

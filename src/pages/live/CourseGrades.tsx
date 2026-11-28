@@ -16,7 +16,8 @@ import {
 } from "./LiveData";
 import "./course-grades.css";
 
-const formatNumber = new Intl.NumberFormat("vi-VN", {
+const formatCount = new Intl.NumberFormat("vi-VN");
+const formatScore = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
 });
 
@@ -155,7 +156,7 @@ export function CourseGrades() {
             </div>
             {grades && (
               <span className="course-grade-count">
-                {formatNumber.format(grades.totalElements)} sinh viên
+                {formatCount.format(grades.totalElements)} sinh viên
               </span>
             )}
           </header>
@@ -220,7 +221,7 @@ export function CourseGrades() {
                       <span className="course-grade-score">
                         {row.finalExamScore == null
                           ? "—"
-                          : formatNumber.format(row.finalExamScore)}
+                          : formatScore.format(row.finalExamScore)}
                       </span>,
                       row.gradeLocked ? (
                         <span className="course-grade-locked">
@@ -234,6 +235,14 @@ export function CourseGrades() {
                             const score = Number(
                               new FormData(event.currentTarget).get("score"),
                             );
+                            if (
+                              !Number.isFinite(score) ||
+                              score < 0 ||
+                              score > 10
+                            ) {
+                              announce("Điểm thi phải từ 0 đến 10.", "error");
+                              return;
+                            }
                             void run(
                               () =>
                                 request("courseGradeUpdate", row.enrollmentId, {
@@ -246,14 +255,26 @@ export function CourseGrades() {
                           <input
                             aria-label={`Điểm thi của ${row.studentCode}`}
                             name="score"
-                            type="number"
-                            min="0"
-                            max="10"
-                            step="0.001"
-                            placeholder="0–10"
+                            type="text"
+                            inputMode="decimal"
+                            pattern={String.raw`(?:[0-9]+(?:\.[0-9]{0,3}0*)?|\.[0-9]{1,3}0*)`}
+                            placeholder="Ví dụ 7.5"
+                            title="Nhập điểm từ 0 đến 10 với tối đa 3 chữ số thập phân, ví dụ 7.5."
+                            onChange={({ currentTarget }) => {
+                              if (currentTarget.value.includes(",")) {
+                                const caret = currentTarget.selectionStart;
+                                currentTarget.value =
+                                  currentTarget.value.replaceAll(",", ".");
+                                currentTarget.setSelectionRange(caret, caret);
+                              }
+                            }}
                             required
                             disabled={busy}
-                            defaultValue={row.finalExamScore ?? ""}
+                            defaultValue={
+                              row.finalExamScore == null
+                                ? ""
+                                : formatScore.format(row.finalExamScore)
+                            }
                           />
                           <button className="btn" disabled={busy}>
                             Lưu

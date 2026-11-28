@@ -76,11 +76,9 @@
 | GET | `/api/v1/semesters/{id}/weekly-timetable` |
 | GET | `/api/v1/student-admissions/configuration` |
 | POST | `/api/v1/student-admissions/plans/import` |
-| GET | `/api/v1/student-admissions/plans/{id}` |
 | PATCH | `/api/v1/student-admissions/plans/{id}/allocation` |
 | POST | `/api/v1/student-admissions/plans/{id}/applicants` |
 | POST | `/api/v1/student-admissions/plans/{id}/confirm` |
-| GET | `/api/v1/student-admissions/plans/{id}/notifications` |
 | GET | `/api/v1/students` |
 | POST | `/api/v1/students` |
 | GET | `/api/v1/students/me` |

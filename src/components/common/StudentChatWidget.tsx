@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import "./student-chat-widget.css";
 
 const greetingKey = "kma-advisor-robot-greeting-dismissed";
-const greetingInterval = 2000;
+const greetingInterval = 8000;
 const greetings = [
   "Hello, bạn nhớ mình không?",
   "Chào bạn, hôm nay học thế nào rồi?",
@@ -42,17 +42,15 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
   const greeting = greetingsDismissed ? undefined : greetings[greetingIndex];
   const pose = ["hop", "tilt", "nod"][Math.max(greetingIndex, 0) % 3];
 
-  const greet = useCallback(() => {
-    setGreetingIndex((index) => (index + 1) % greetings.length);
-  }, []);
-
   useEffect(() => {
     if (greetingsDismissed) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden) greet();
+      if (!document.hidden) {
+        setGreetingIndex((index) => (index + 1) % greetings.length);
+      }
     }, greetingInterval);
     return () => window.clearInterval(timer);
-  }, [greet, greetingsDismissed]);
+  }, [greetingsDismissed]);
 
   function dismissGreetings() {
     rememberDismissal();
@@ -86,7 +84,6 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
         aria-label="Mở Trợ lý AI trong tab mới"
         data-greeting={Boolean(greeting)}
         data-pose={pose}
-        onPointerEnter={() => { if (!greetingsDismissed) greet(); }}
         onPointerMove={(event) => {
           const button = event.currentTarget;
           const bounds = button.getBoundingClientRect();
@@ -94,7 +91,6 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
           button.style.setProperty("--robot-gaze", `${gaze}px`);
         }}
         onPointerLeave={(event) => event.currentTarget.style.removeProperty("--robot-gaze")}
-        onFocus={() => { if (!greetingsDismissed) greet(); }}
         onClick={openAdvisor}
       >
         <span className="student-chat-launcher-icon">

@@ -34,7 +34,7 @@ const short: Record<string, string> = {
   studentUpdate: "Sửa",
   subjectUpdate: "Sửa",
   subjectSetPrerequisites: "Tiên quyết",
-  subjectDelete: "Xóa mềm",
+  subjectDelete: "Xóa",
   semesterUpdate: "Cập nhật",
   moduleClassUpdate: "Đổi sức chứa",
 };
@@ -472,15 +472,13 @@ export function ListPage({ page }: { page: string }) {
                               {short[a.op] ?? a.title}
                             </button>
                           ))}
-                          {page === "admin" && (
+                          {page === "admin" && r.activityStatus === "STUDYING" && (
                             <button
                               className="btn"
                               disabled
                               title="Chờ API thay đổi trạng thái sinh viên"
                             >
-                              {r.activityStatus === "DEACTIVATED"
-                                ? "Tái kích hoạt"
-                                : "Vô hiệu hóa"}
+                              Vô hiệu hóa
                             </button>
                           )}
                         </div>
