@@ -1,5 +1,5 @@
 import { announce } from "../../utils/notifications";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Card } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import type {
@@ -77,10 +77,6 @@ export function TeachingPage({
     [request, classId],
   );
   const roster = useLiveData(!grading && classId ? loadRoster : undefined);
-  const rosterHeading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    if (!grading && classId != null) rosterHeading.current?.focus();
-  }, [classId, grading]);
   return (
     <div className="teaching-workspace">
       <h1>{grading ? "Quản lý điểm quá trình" : "Lớp học phần của tôi"}</h1>
@@ -139,7 +135,7 @@ export function TeachingPage({
                         r.status !== "CLOSED" &&
                         r.status !== "COMPLETED"
                       }
-                      aria-haspopup={grading ? "dialog" : undefined}
+                      aria-haspopup="dialog"
                       onClick={() => setClass(r)}
                     >
                       {grading ? "Nhập điểm" : "Xem danh sách"}
@@ -190,25 +186,24 @@ export function TeachingPage({
           onClose={() => setClass(undefined)}
         />
       )}
-      {!grading && classId != null && (
-        <Card className="teaching-roster teaching-student-roster">
-          <h2 ref={rosterHeading} tabIndex={-1}>
-            Danh sách sinh viên
-            {roster?.data && (
-              <span>{roster.data.moduleClass.moduleClassCode}</span>
-            )}
-          </h2>
+      {!grading && selectedClass && (
+        <PortalDialog
+          key={selectedClass.id}
+          title="Danh sách sinh viên"
+          subtitle={selectedClass.moduleClassCode}
+          className="teaching-student-roster"
+          onClose={() => setClass(undefined)}
+        >
           {roster?.data ? (
             <RosterTable
-              key={classId}
-              classId={classId}
+              classId={selectedClass.id}
               students={roster.data.students}
               subjectName={roster.data.moduleClass.subjectName}
             />
           ) : (
             <DataStatus error={roster?.error} />
           )}
-        </Card>
+        </PortalDialog>
       )}
     </div>
   );

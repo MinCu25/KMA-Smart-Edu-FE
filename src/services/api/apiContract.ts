@@ -727,7 +727,8 @@ export interface ImportCourseGradesForm {
 // Import trả CourseGradeResponse[] của người có trong tệp; lỗi thì từ chối cả lô, errors dùng số dòng Excel thật.
 // Lần đầu công bố chốt hạn theo cấu hình backend (mặc định 14 ngày); sửa/import hoặc đổi cấu hình không gia hạn.
 // Cấu hình 0 trả gradeLocked=true ngay sau công bố; thời hạn không hợp lệ trả 503/4509.
-// Profile chưa cấu hình thang quy đổi: ghi trả 503/4508; dev có thang demo được mô tả tại DATABASE_DESIGN.md.
+// GET giữ nguyên điểm đã lưu; PATCH/import tính lại theo thang hiện hành, kể cả khi điểm thi không đổi.
+// Thiếu hoặc sai cấu hình thang quy đổi: ghi trả 503/4508.
 
 // Công bố và thu hồi: chọn một cách, cả tập cùng thành công hoặc cùng bị từ chối.
 export type ModuleClassPublicationRequest =

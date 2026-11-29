@@ -183,19 +183,19 @@ export default function AcademicPage({ onNavigate }: PageProps) {
                         <td>{g.credits}</td>
                         <td>
                           <TranscriptScore
-                            value={g.processScore?.toFixed(1) ?? null}
+                            value={g.processScore}
                             band={score10Band(g.processScore)}
                           />
                         </td>
                         <td>
                           <TranscriptScore
-                            value={g.courseScore10?.toFixed(1) ?? null}
+                            value={g.courseScore10}
                             band={courseBand}
                           />
                         </td>
                         <td>
                           <TranscriptScore
-                            value={g.courseScore4?.toFixed(1) ?? null}
+                            value={g.courseScore4}
                             band={courseBand}
                           />
                         </td>

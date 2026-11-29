@@ -90,6 +90,14 @@
   font-weight: 600;
 }
 
+.system-config-row[data-config-key="scheduling.module-class.maximum-capacity"] {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+
+.system-config-row[data-config-key="scheduling.module-class.maximum-capacity"] label {
+  white-space: nowrap;
+}
+
 .system-config-row :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
@@ -174,5 +182,18 @@
   .system-config-row :is(input, select, textarea) {
     grid-row: 2;
     grid-column: 1 / -1;
+  }
+
+  .system-config-row[data-config-key="scheduling.module-class.maximum-capacity"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .system-config-row[data-config-key="scheduling.module-class.maximum-capacity"] label {
+    grid-column: 1 / -1;
+    font-size: clamp(0.7rem, 3.3vw, 0.9rem);
+  }
+
+  .system-config-row[data-config-key="scheduling.module-class.maximum-capacity"] input {
+    grid-column: 1;
   }
 }

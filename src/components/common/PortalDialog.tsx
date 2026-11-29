@@ -10,6 +10,7 @@ export function PortalDialog({
   onClose,
   busy = false,
   wide = false,
+  className = "",
 }: {
   title: string;
   subtitle?: string;
@@ -17,6 +18,7 @@ export function PortalDialog({
   onClose: () => void;
   busy?: boolean;
   wide?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -33,11 +35,9 @@ export function PortalDialog({
   return (
     <dialog
       ref={ref}
-      className={
-        wide
-          ? "dialog portal-dialog portal-dialog-wide"
-          : "dialog portal-dialog"
-      }
+      className={["dialog portal-dialog", wide && "portal-dialog-wide", className]
+        .filter(Boolean)
+        .join(" ")}
       aria-labelledby={titleId}
       aria-busy={busy}
       onCancel={(event) => {

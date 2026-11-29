@@ -2,6 +2,7 @@ import { announce } from "../../utils/notifications";
 import { RegistrationSummary } from "./SemesterSummaries";
 import { TranscriptStatistics } from "./TranscriptStatistics";
 import { useCallback, useState } from "react";
+import { Info } from "lucide-react";
 import { useTabIndicator } from "../../hooks/useTabIndicator";
 import { Card } from "../../components/common";
 import {
@@ -114,14 +115,15 @@ export function StudentAcademics() {
                 </dd>
               </div>
             </dl>
-            {summary.scopeNotice && (
-              <p className="personal-academic-scope">{summary.scopeNotice}</p>
-            )}
           </>
         ) : (
           <DataStatus error={overview?.error} />
         )}
       </section>
+      <p className="personal-academic-gpa-note">
+        <Info size={21} aria-hidden="true" />
+        <strong>GDTC và GDQPAN không tính vào GPA</strong>
+      </p>
       <section
         className="personal-academic-records"
         aria-label="Kết quả và chương trình đào tạo"
@@ -201,18 +203,17 @@ export function StudentAcademics() {
                     headers={[
                       "Mã môn",
                       "Học phần",
-                      "TC",
-                      "TP1",
-                      "TP2",
+                      "Tín chỉ",
+                      "GK (TP1)",
+                      "CC (TP2)",
+                      "Điểm CK",
+                      "Điểm TK",
+                      "Chữ",
                       "Quá trình",
-                      "Thi",
-                      "Thang 10",
                       "Thang 4",
-                      "Điểm chữ",
                     ]}
                     rows={term.courses.map(({ enrollment: r }) => {
-                      const courseBand =
-                        r.courseScoreLetter ?? score10Band(r.courseScore10);
+                      const courseBand = r.courseScoreLetter;
                       return {
                         id: r.enrollmentId,
                         cells: [
@@ -228,10 +229,6 @@ export function StudentAcademics() {
                             band={score10Band(r.componentScore2)}
                           />,
                           <TranscriptScore
-                            value={r.processScore}
-                            band={score10Band(r.processScore)}
-                          />,
-                          <TranscriptScore
                             value={r.finalExamScore}
                             band={score10Band(r.finalExamScore)}
                           />,
@@ -240,11 +237,15 @@ export function StudentAcademics() {
                             band={courseBand}
                           />,
                           <TranscriptScore
-                            value={r.courseScore4}
+                            value={r.courseScoreLetter}
                             band={courseBand}
                           />,
                           <TranscriptScore
-                            value={r.courseScoreLetter}
+                            value={r.processScore}
+                            band={score10Band(r.processScore)}
+                          />,
+                          <TranscriptScore
+                            value={r.courseScore4}
                             band={courseBand}
                           />,
                         ],
@@ -499,16 +500,13 @@ export function StudentRegistration() {
             )}
           </>
         )}
-        {data && (
+        {!!data?.warnings?.length && (
           <div className="registration-overview-notes">
-            {data.scope.notice && <p>{data.scope.notice}</p>}
-            {!!data.warnings?.length && (
-              <ul>
-                {data.warnings.map((warning, index) => (
-                  <li key={index}>{warning}</li>
-                ))}
-              </ul>
-            )}
+            <ul>
+              {data.warnings.map((warning, index) => (
+                <li key={index}>{warning}</li>
+              ))}
+            </ul>
           </div>
         )}
       </Card>

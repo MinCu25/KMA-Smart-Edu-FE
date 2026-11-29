@@ -39,8 +39,7 @@
 
 .personal-academic-identity span,
 .personal-academic-identity p,
-.personal-academic-metrics dt,
-.personal-academic-scope {
+.personal-academic-metrics dt {
   margin: 0;
   color: var(--overview-muted);
   font-size: 0.85rem;
@@ -123,11 +122,22 @@
   background: #f4bd9a;
 }
 
-.personal-academic-scope {
-  grid-column: 1 / -1;
-  padding-top: 12px;
-  border-top: 1px solid #a35970;
-  line-height: 1.5;
+.personal-academic-gpa-note {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 20px;
+  padding: 14px clamp(14px, 2.5vw, 22px);
+  border: 1px solid #e6cea0;
+  border-radius: 9px;
+  background: #fff7e6;
+  color: #64400a;
+  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  line-height: 1.4;
+}
+
+.personal-academic-gpa-note svg {
+  flex: none;
 }
 
 .personal-academic-records {
@@ -246,8 +256,25 @@
 }
 
 .personal-academic-transcript table {
-  min-width: 45rem;
+  min-width: 54rem;
   font-variant-numeric: tabular-nums;
+}
+
+.personal-academic-transcript thead th {
+  background: #f7f6f9;
+  color: var(--record-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.personal-academic-transcript tbody td {
+  padding-block: 0.95rem;
+  border-bottom: 0;
+}
+
+.personal-academic-transcript tbody tr:nth-child(even) {
+  background: #faf9fc;
 }
 
 .personal-academic-transcript :is(th, td):nth-child(n + 3) {
@@ -255,8 +282,34 @@
   white-space: nowrap;
 }
 
+.personal-academic-transcript td:nth-child(n + 3) {
+  font-size: 0.95rem;
+}
+
 .personal-academic-transcript :is(th, td):nth-child(2) {
   min-width: 10rem;
+}
+
+.personal-academic-transcript .transcript-score {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.personal-academic-transcript .transcript-score:is([data-grade="A+"], [data-grade="A"]) {
+  --score-ink: #147a4a;
+}
+
+.personal-academic-transcript .transcript-score:is([data-grade="B+"], [data-grade="B"]) {
+  --score-ink: #245bb2;
+}
+
+.personal-academic-transcript .transcript-score:is([data-grade="C+"], [data-grade="C"]) {
+  --score-ink: #87600d;
+}
+
+.personal-academic-transcript .transcript-score:is([data-grade="D+"], [data-grade="D"]) {
+  --score-ink: #a54a1d;
 }
 
 .personal-academic-curriculum-heading {

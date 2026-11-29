@@ -1,6 +1,6 @@
 import { announce } from "../../utils/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleAlert, FileText } from "lucide-react";
 import { Card } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { API_URLS } from "../../services/api/backendContract";
@@ -259,36 +259,68 @@ export function LiveKnowledge() {
             title={detail.title}
             subtitle={`Chi tiết tài liệu #${detail.id}`}
             onClose={() => setDetail(undefined)}
-            wide
+            className="knowledge-detail-dialog"
           >
-            <dl>
-              {[
-                ["ID tài liệu", detail.id],
-                ["Tệp gốc", detail.originalFilename],
-                ["Loại tài liệu", detail.documentType],
-                ["Trạng thái", labels[detail.status] ?? detail.status],
-                ["Hiệu lực", formatDate(detail.effectiveDate)],
-                ["Hết hạn", formatDate(detail.expiryDate)],
-                ["Ngày tải lên", formatDate(detail.uploadedAt)],
-                ["ID người tải", detail.uploadedBy],
-                ["ID phiên bản trước", detail.prevSourceId],
-                [
-                  "Mô hình embedding",
-                  [detail.embeddingModel, detail.embeddingModelVersion]
-                    .filter(Boolean)
-                    .join(" · "),
-                ],
-                ["Số đoạn", detail.chunkCount],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value === "" || value == null ? "—" : value}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="knowledge-detail-file">
+              <span className="knowledge-detail-file-icon">
+                <FileText size={21} aria-hidden="true" />
+              </span>
+              <div className="knowledge-detail-filename">
+                <span>Tệp gốc</span>
+                <strong>{detail.originalFilename || "—"}</strong>
+              </div>
+              <span className="knowledge-status" data-status={detail.status}>
+                {labels[detail.status] ?? detail.status}
+              </span>
+            </div>
             {detail.errorMessage && (
-              <p className="knowledge-error">{detail.errorMessage}</p>
+              <div className="knowledge-error">
+                <CircleAlert size={18} aria-hidden="true" />
+                <div>
+                  <strong>Chi tiết lỗi xử lý</strong>
+                  <p>{detail.errorMessage}</p>
+                </div>
+              </div>
             )}
+            <div className="knowledge-detail-sections">
+              {[
+                {
+                  title: "Thông tin tài liệu",
+                  fields: [
+                    ["Loại tài liệu", detail.documentType],
+                    ["Ngày tải lên", formatDate(detail.uploadedAt)],
+                    ["Hiệu lực", formatDate(detail.effectiveDate)],
+                    ["Hết hạn", formatDate(detail.expiryDate)],
+                    ["ID người tải", detail.uploadedBy],
+                    ["ID phiên bản trước", detail.prevSourceId],
+                  ],
+                },
+                {
+                  title: "Thông tin lập chỉ mục",
+                  fields: [
+                    ["Số đoạn", detail.chunkCount],
+                    [
+                      "Mô hình embedding",
+                      [detail.embeddingModel, detail.embeddingModelVersion]
+                        .filter(Boolean)
+                        .join(" · "),
+                    ],
+                  ],
+                },
+              ].map(({ title, fields }) => (
+                <section key={title} className="knowledge-detail-section">
+                  <h3>{title}</h3>
+                  <dl>
+                    {fields.map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value === "" || value == null ? "—" : value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
           </PortalDialog>
         )}
         <div

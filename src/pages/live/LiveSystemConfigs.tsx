@@ -160,7 +160,11 @@ function ConfigForm({
                     const inputId = `system-config-${row.key}`;
                     const changed = value !== originalValue;
                     return (
-                      <div className="system-config-row" key={row.key}>
+                      <div
+                        className="system-config-row"
+                        data-config-key={row.key}
+                        key={row.key}
+                      >
                         <label htmlFor={inputId}>{row.label}</label>
                         {row.dataType === "BOOLEAN" ? (
                           <select

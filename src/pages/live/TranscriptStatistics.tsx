@@ -7,11 +7,11 @@ import {
   X,
 } from "lucide-react";
 import { useId, useRef } from "react";
-import {
-  score10Band,
-  TranscriptScore,
-} from "../../components/common/TranscriptScore";
-import type { StudentTranscriptResponse } from "../../services/api/backendContract";
+import { TranscriptScore } from "../../components/common/TranscriptScore";
+import type {
+  StudentLearningRecordResponse,
+  StudentTranscriptResponse,
+} from "../../services/api/backendContract";
 import "./transcript-statistics.css";
 
 const gradeScale = [
@@ -26,6 +26,18 @@ const gradeScale = [
   { letter: "F", label: "Không đạt", color: "#b12440" },
 ];
 
+function compareAttempts(
+  a: StudentLearningRecordResponse,
+  b: StudentLearningRecordResponse,
+) {
+  return (
+    a.academicYearStart - b.academicYearStart ||
+    a.semesterNumber - b.semesterNumber ||
+    a.registeredAt.localeCompare(b.registeredAt) ||
+    a.enrollmentId - b.enrollmentId
+  );
+}
+
 function summarizeTranscript(transcript: StudentTranscriptResponse) {
   const grades = gradeScale.map((grade) => ({
     ...grade,
@@ -34,39 +46,49 @@ function summarizeTranscript(transcript: StudentTranscriptResponse) {
   }));
   const other = {
     letter: "Khác",
-    label: "Ngoài thang điểm hiển thị",
+    label: "Thiếu điểm chữ hoặc ngoài danh mục",
     color: "#546073",
     count: 0,
     credits: 0,
   };
-  let total = 0;
+  const subjects = new Set<number>();
+  const latestResults = new Map<number, StudentLearningRecordResponse>();
+
+  for (const term of transcript.semesters) {
+    for (const { enrollment } of term.courses) {
+      const { subjectId, status, courseScore4 } = enrollment;
+      subjects.add(subjectId);
+      if (courseScore4 == null || (status !== "COMPLETED" && status !== "FAILED")) {
+        continue;
+      }
+
+      const previous = latestResults.get(subjectId);
+      if (!previous || compareAttempts(enrollment, previous) > 0) {
+        latestResults.set(subjectId, enrollment);
+      }
+    }
+  }
+
   let passed = 0;
   let failed = 0;
   let passedCredits = 0;
 
-  for (const term of transcript.semesters) {
-    for (const { enrollment } of term.courses) {
-      total += 1;
-      const { status, credits, courseScoreLetter, courseScore10 } = enrollment;
-      if (status !== "COMPLETED" && status !== "FAILED") continue;
-
-      if (status === "COMPLETED") {
-        passed += 1;
-        passedCredits += credits;
-      } else {
-        failed += 1;
-      }
-
-      const letter =
-        courseScoreLetter?.trim().toUpperCase() || score10Band(courseScore10);
-      const grade = grades.find((item) => item.letter === letter) ?? other;
-      grade.count += 1;
-      grade.credits += credits;
+  for (const { status, credits, courseScoreLetter } of latestResults.values()) {
+    if (status === "COMPLETED") {
+      passed += 1;
+      passedCredits += credits;
+    } else {
+      failed += 1;
     }
+
+    const letter = courseScoreLetter?.trim().toUpperCase();
+    const grade = grades.find((item) => item.letter === letter) ?? other;
+    grade.count += 1;
+    grade.credits += credits;
   }
   if (other.count) grades.push(other);
 
-  return { total, passed, failed, passedCredits, grades };
+  return { total: subjects.size, passed, failed, passedCredits, grades };
 }
 
 function GradeDistribution({
@@ -193,14 +215,14 @@ export function TranscriptStatistics({
           <div className="grade-statistics-body">
             <dl className="grade-statistics-metrics">
               {[
-                { label: "Lượt học", value: stats.total, Icon: BookOpen },
+                { label: "Môn học", value: stats.total, Icon: BookOpen },
                 {
                   label: "Tín chỉ đạt",
                   value: stats.passedCredits,
                   Icon: Layers,
                 },
-                { label: "Lượt đạt", value: stats.passed, Icon: CircleCheck },
-                { label: "Lượt không đạt", value: stats.failed, Icon: CircleX },
+                { label: "Môn đạt", value: stats.passed, Icon: CircleCheck },
+                { label: "Môn không đạt", value: stats.failed, Icon: CircleX },
               ].map(({ label, value, Icon }) => (
                 <div key={label}>
                   <dt>{label}</dt>
@@ -273,7 +295,7 @@ export function TranscriptStatistics({
                             />
                           </span>
                           <span className="grade-statistics-count">
-                            <strong>{grade.count} lượt</strong>
+                            <strong>{grade.count} môn</strong>
                             <small>{grade.credits} tín chỉ</small>
                           </span>
                         </li>
@@ -287,7 +309,7 @@ export function TranscriptStatistics({
               )}
             </section>
             <p className="grade-statistics-note">
-              Thống kê tính theo từng lượt học, kể cả lượt học lại.
+              Mỗi môn được tính một lần theo kết quả mới nhất trong phạm vi đã chọn.
             </p>
             {transcript &&
               !transcript.historyComplete &&

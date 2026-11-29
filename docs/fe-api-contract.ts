@@ -739,6 +739,8 @@ export interface ImportCourseGradesForm {
 // Lần đầu công bố chốt hạn theo cấu hình backend (mặc định 14 ngày); sửa/import hoặc đổi cấu hình không gia hạn.
 // Cấu hình 0 trả gradeLocked=true ngay sau công bố; thời hạn không hợp lệ trả 503/4509.
 // YAML chung khai báo grade-scale, được nạp khi khởi động; thiếu/sai thang khi ghi trả 503/4508.
+// Thang và cách áp dụng khi cấu hình đổi xem API_SPECIFICATION.md mục 7.8; GET giữ hệ 4 đã lưu.
+// PATCH/import còn được phép tính lại theo thang hiện hành, kể cả gửi lại đúng điểm thi cũ.
 // Chưa có API quản trị thang/trọng số; backend vẫn tính quá trình/thi theo 0,3/0,7.
 
 // Công bố và thu hồi: chọn một cách, cả tập cùng thành công hoặc cùng bị từ chối.
@@ -1104,7 +1106,7 @@ export interface GpaSimulationSnapshotResponse {
   graduationTargetGpa: Nullable<number>;
   semesterTargetGpa: Nullable<number>; // Hai mục tiêu chỉ đọc; muốn đổi quay lại Profile qua PATCH /students/me.
   defaultGrade4: number; // Option tại floor(gradeOptions.length / 2), dùng khởi tạo mọi slider chưa có kết quả.
-  gradeOptions: { grade4: number; letters: string[] }[]; // Tăng dần, không trùng hệ 4; có thể nhiều nhãn cùng điểm.
+  gradeOptions: { grade4: number; letters: string[] }[]; // Tăng dần, không trùng hệ 4; A/A+ tách riêng theo thang hiện hành tại mục 7.8 API specification.
   courses: {
     enrollmentId: ID;
     subjectId: ID;
@@ -1151,6 +1153,7 @@ export interface CourseGradeCondition {
   enrollmentId: Nullable<ID>; // Chỉ tham chiếu lượt BE đã cung cấp, không phải Student ID.
   comparison: CourseGradeComparison;
   gradeLetter: Nullable<string>; // REMOVE không cần điểm; các nhãn được đối chiếu thang Enrollment.
+  // Môn đã công bố ưu tiên nhãn khi xét điều kiện; giữ hệ 4 lịch sử để tính GPA, không coi A cũ là A+.
 }
 export type GpaGoalStatus = "SOLVED" | "INFEASIBLE" | "SEARCH_LIMIT_REACHED" | "NEEDS_CLARIFICATION" | "TARGET_NOT_SET" | "NO_COURSES";
 export interface GpaGoalResponse {
@@ -1224,7 +1227,7 @@ export interface MinimumExamScoreResponse {
   achievedGradeLetter: Nullable<string>;
   maximumCourseScore10: Nullable<number>; // Tổng kết khi thi 10; chứng minh UNREACHABLE nếu vẫn dưới mục tiêu.
   maximumGradeLetter: Nullable<string>;
-  gradeScale: Nullable<CourseGradeScaleResponse>; // Thang thực dùng khi tính; không đồng nhất A/A+ chỉ vì cùng hệ 4.
+  gradeScale: Nullable<CourseGradeScaleResponse>; // Thang thực dùng khi tính; mục tiêu điểm chữ tra ngưỡng minimumScore của từng nhãn.
   calculatedAt: LocalDateTime;
   message: string;
 }

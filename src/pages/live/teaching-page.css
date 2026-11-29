@@ -17,8 +17,7 @@
   background: #faf1f4;
 }
 
-.teaching-toolbar h2,
-.teaching-roster > h2 {
+.teaching-toolbar h2 {
   margin: 0;
   color: #591b2e;
   font-size: 1.15rem;
@@ -115,25 +114,6 @@
   margin-top: 12px;
   color: var(--teaching-muted);
   font-size: 0.85rem;
-}
-
-.teaching-roster > h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 16px;
-  margin-bottom: 14px;
-  scroll-margin-top: 20px;
-}
-
-.teaching-roster > h2 span {
-  color: var(--teaching-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.teaching-roster .management-table {
-  min-width: 38rem;
 }
 
 .teaching-score-fields .management-table input[type="number"] {
@@ -275,11 +255,8 @@
   color: var(--teaching-muted);
 }
 
-.teaching-student-roster > h2 span {
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: #faf1f4;
-  color: var(--teaching-accent);
+.academic-portal .teaching-student-roster {
+  width: min(60rem, calc(100% - 1.5rem));
 }
 
 .teaching-roster-tools {

@@ -1,5 +1,11 @@
 import "./transcript-score.css";
 
+const scoreFormat = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20,
+  useGrouping: false,
+});
+
 // The default enrollment.grading.grade-scale in application.yaml.
 const score10Bands = [
   { minimum: 9, letter: "A+" },
@@ -26,10 +32,12 @@ export function TranscriptScore({
   band?: string | null;
 }) {
   if (value == null) return <>—</>;
-  if (!band) return <>{value}</>;
+  const numeric = typeof value === "number" || /^\d+(?:\.\d+)?$/.test(value);
+  const display = numeric ? scoreFormat.format(Number(value)) : value;
+  if (!band) return <>{display}</>;
   return (
     <span className="transcript-score" data-grade={band}>
-      {value}
+      {display}
     </span>
   );
 }

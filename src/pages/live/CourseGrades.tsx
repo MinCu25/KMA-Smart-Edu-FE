@@ -153,6 +153,7 @@ export function CourseGrades() {
                   "Bảng điểm thi"}
               </h2>
               <p>Mã lớp · {selectedClass.moduleClassCode}</p>
+              <p>Lưu hoặc nhập lại điểm thi sẽ tính lại tổng kết theo thang điểm hiện hành.</p>
             </div>
             {grades && (
               <span className="course-grade-count">
@@ -208,7 +209,10 @@ export function CourseGrades() {
                   headers={[
                     "MSSV",
                     "Họ và tên",
-                    "Điểm hiện tại",
+                    "Điểm thi",
+                    "Tổng kết hệ 10",
+                    "Điểm chữ",
+                    "Hệ 4",
                     "Cập nhật điểm",
                   ]}
                   rows={grades.content.map((row) => ({
@@ -223,6 +227,13 @@ export function CourseGrades() {
                           ? "—"
                           : formatScore.format(row.finalExamScore)}
                       </span>,
+                      row.courseScore10 == null
+                        ? "—"
+                        : formatScore.format(row.courseScore10),
+                      row.courseScoreLetter,
+                      row.courseScore4 == null
+                        ? "—"
+                        : row.courseScore4.toFixed(1),
                       row.gradeLocked ? (
                         <span className="course-grade-locked">
                           Đã khóa điểm

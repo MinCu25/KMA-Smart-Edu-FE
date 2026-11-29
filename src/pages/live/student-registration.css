@@ -60,18 +60,10 @@
   border-top: 1px solid var(--registration-line);
 }
 
-.registration-overview-notes p,
 .registration-overview-notes ul {
   margin: 0;
-}
-
-.registration-overview-notes ul {
   padding-left: 1.1rem;
   color: #795326;
-}
-
-.registration-overview-notes p + ul {
-  margin-top: 5px;
 }
 
 .registration-credit-total,

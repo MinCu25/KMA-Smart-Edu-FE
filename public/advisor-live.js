@@ -602,13 +602,17 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
   }
 
   function examCard(exam) {
+    const courseResult = (score, letter) =>
+      [number(score, 1), letter].filter(Boolean).join(" · ");
     const result = exam.minimumExamScore == null
-      ? exam.maximumCourseScore10 == null ? "" : `<p>Tổng kết cao nhất: ${number(exam.maximumCourseScore10)}</p>`
+      ? exam.maximumCourseScore10 == null ? "" : `<p>Tổng kết cao nhất: ${esc(courseResult(exam.maximumCourseScore10, exam.maximumGradeLetter))}</p>`
       : `<p><strong>Điểm thi tối thiểu: ${number(exam.minimumExamScore, 3)}</strong>
-          ${exam.minimumExamScoreTwoDecimals == null ? "" : `· Nhập hai chữ số: ${number(exam.minimumExamScoreTwoDecimals)}`}</p>`;
+          ${exam.minimumExamScoreTwoDecimals == null ? "" : `· Nhập hai chữ số: ${number(exam.minimumExamScoreTwoDecimals)}`}</p>
+        ${exam.achievedCourseScore10 == null ? "" : `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>`}`;
     return resultCard("Điểm thi tối thiểu", "calc", `<div class="result-body"><p>${esc(exam.message)}</p>${result}
-      ${table(["TP1", "TP2", "Điểm quá trình", "Điểm chữ mục tiêu"], [[
+      ${table(["TP1", "TP2", "Điểm quá trình", "Điểm chữ mục tiêu", "Ngưỡng tổng kết hệ 10"], [[
         number(exam.componentScore1, 3), number(exam.componentScore2, 3), number(exam.processScore, 1), exam.targetGradeLetter ?? "—",
+        number(exam.targetMinimumScore10, 1),
       ]])}</div>`);
   }
 
