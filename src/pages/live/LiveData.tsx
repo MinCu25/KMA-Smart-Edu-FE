@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { announce } from "../../utils/notifications";
 import type { SemesterResponse } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
+import { LoadingStatus } from "../../components/common/Skeleton";
 
 type LiveDataResult<T> = { data?: T; error?: string; pending?: boolean };
 
@@ -41,9 +42,7 @@ export function DataStatus({ error }: { error?: string }) {
   return error ? (
     <p>{error}</p>
   ) : (
-    <p className="portal-loading" role="status">
-      Đang tải dữ liệu…
-    </p>
+    <LoadingStatus />
   );
 }
 

@@ -98,6 +98,8 @@ export const labels: Record<string, string> = {
   UNSCHEDULED: "Chưa xếp lịch",
   SCHEDULED: "Đã xếp lịch",
   OPEN: "Đã mở",
+  CLOSED: "Đã đóng đăng ký",
+  COMPLETED: "Đã kết thúc",
   CANCELLED: "Đã hủy",
   FAILED: "Thất bại",
   SENT: "Đã gửi",
@@ -149,18 +151,17 @@ export const catalog: Record<string, Screen> = {
     detail: "studentGet",
     columns:
       "studentCode fullName className majorName cohortCode activityStatus",
-    filters:
-      "keyword majorId cohortId classId activityStatus academicWarningStatus",
+    filters: "keyword majorId cohortId classId activityStatus",
     create: act(
       "studentCreate",
       "Thêm sinh viên",
-      "fullName! dateOfBirth gender email! phone citizenId! majorId! cohortId! administrativeClassId! trainingType! entranceScore reason!",
+      "fullName! dateOfBirth gender email phone citizenId! majorId! cohortId! administrativeClassId! trainingType! entranceScore reason!",
     ),
     actions: [
       act(
         "studentUpdate",
         "Cập nhật sinh viên",
-        "fullName dateOfBirth email phone citizenId administrativeClassId targetGpa academicWarningStatus academicWarningReason statusReason",
+        "fullName dateOfBirth email phone citizenId targetGpa statusReason",
       ),
     ],
   },
@@ -195,7 +196,7 @@ export const catalog: Record<string, Screen> = {
     create: act(
       "subjectCreate",
       "Thêm học phần",
-      "subjectCode! subjectName! credits! totalTeachingPeriods! description",
+      "subjectName! credits! totalTeachingPeriods! description",
     ),
     actions: [
       act(
@@ -213,7 +214,7 @@ export const catalog: Record<string, Screen> = {
     ],
   },
   terms: {
-    title: "Kỳ học & đăng ký",
+    title: "Kỳ học",
     list: "semestersSearch",
     detail: "semesterGet",
     columns: "semesterCode studyRange registrationRange status",
@@ -231,7 +232,7 @@ export const catalog: Record<string, Screen> = {
     columns:
       "moduleClassCode subjectName semesterCode lecturerName size status",
     filters: "keyword semesterId subjectId lecturerId status",
-    status: "UNSCHEDULED SCHEDULED OPEN CANCELLED",
+    status: "UNSCHEDULED SCHEDULED OPEN CLOSED COMPLETED CANCELLED",
     actions: [
       act("moduleClassUpdate", "Đổi sức chứa", "maxCapacity! reason!"),
       act("moduleClassCancel", "Hủy lớp", "reason!"),

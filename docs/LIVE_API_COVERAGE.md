@@ -10,7 +10,7 @@ Nguồn chuẩn: [API_SPECIFICATION.md](./API_SPECIFICATION.md) và [fe-api-cont
 | Tài khoản | [AccountsPage.tsx](../src/pages/system-admin/AccountsPage.tsx): danh sách, GET detail trước thao tác, lock/unlock/reset |
 | Sinh viên/GV/học phần/kỳ/lớp | [ListPage.tsx](../src/pages/live/ListPage.tsx), [catalog.ts](../src/pages/live/catalog.ts), [ActionForm.tsx](../src/pages/live/ActionForm.tsx); [Opening.tsx](../src/pages/live/Opening.tsx) mở lớp |
 | Danh mục và nhập học | [Admission.tsx](../src/pages/live/Admission.tsx), [AdministrativeClassSelect.tsx](../src/pages/live/AdministrativeClassSelect.tsx), [AdmissionDelivery.tsx](../src/pages/live/AdmissionDelivery.tsx): lookup, tạo khóa, by-scope, import, chỉnh/bỏ applicant, phân bổ, confirm và mail |
-| Phòng | [RoomsPage.tsx](../src/pages/academic-admin/RoomsPage.tsx); payload và validation còn cần đồng bộ |
+| Phòng | [RoomsPage.tsx](../src/pages/academic-admin/RoomsPage.tsx): form và payload tạo/sửa theo mã phòng BE tự sinh; chưa nghiệm thu end-to-end |
 | Học vụ/đăng ký | [StudentAcademics.tsx](../src/pages/live/StudentAcademics.tsx), [SemesterSummaries.tsx](../src/pages/live/SemesterSummaries.tsx): overview/transcript/curriculum, đăng ký/hủy và bảng đăng ký riêng theo kỳ |
 | Lịch và xếp lịch | [WeeklyPage.tsx](../src/pages/live/WeeklyPage.tsx), [TimetablePlanning.tsx](../src/pages/live/TimetablePlanning.tsx): lịch tuần/chính thức, tạo/xem/dừng/áp dụng phương án, công bố/thu hồi |
 | Roster/điểm | [TeachingPage.tsx](../src/pages/live/TeachingPage.tsx), [CourseGrades.tsx](../src/pages/live/CourseGrades.tsx): roster, xuất Excel, điểm quá trình/thi và import/template |
@@ -76,6 +76,7 @@ Bảng kiểm tra khai báo của [backendContract.ts](../src/services/api/backe
 | GET | `/api/v1/semesters/{id}/weekly-timetable` |
 | GET | `/api/v1/student-admissions/configuration` |
 | POST | `/api/v1/student-admissions/plans/import` |
+| POST | `/api/v1/student-admissions/plans/{id}/scenario` |
 | PATCH | `/api/v1/student-admissions/plans/{id}/allocation` |
 | POST | `/api/v1/student-admissions/plans/{id}/applicants` |
 | POST | `/api/v1/student-admissions/plans/{id}/confirm` |

@@ -6,16 +6,17 @@ export const studentNavigation: NavigationItem[] = [
   { id: "schedule", label: "Thời khóa biểu" },
 ];
 export const academicAdminNavigation: NavigationItem[] = [
-  { id: "course-grades", label: "Điểm thi học phần" },
-  { id: "admissions", label: "Phân luồng nhập học" },
-  { id: "admin", label: "Quản lý sinh viên" },
-  { id: "teachers", label: "Quản lý giảng viên" },
-  { id: "subjects", label: "Danh mục học phần" },
-  { id: "classes", label: "Lớp học phần & lịch học" },
-  { id: "rooms", label: "Quản lý phòng học" },
-  { id: "terms", label: "Kỳ học & đăng ký" },
+  { id: "admissions", label: "Phân luồng nhập học", shortLabel: "Nhập học" },
+  { id: "admin", label: "Quản lý sinh viên", shortLabel: "Sinh viên" },
+  { id: "teachers", label: "Quản lý giảng viên", shortLabel: "Giảng viên" },
+  { id: "subjects", label: "Danh mục học phần", shortLabel: "Học phần" },
+  { id: "rooms", label: "Quản lý phòng học", shortLabel: "Phòng học" },
+  { id: "terms", label: "Kỳ học" },
+  { id: "classes", label: "Lớp học phần" },
+  { id: "class-planning", label: "Xếp lịch" },
   { id: "academic-timetable", label: "Thời khóa biểu" },
-  { id: "knowledge", label: "Nguồn tri thức AI" },
+  { id: "course-grades", label: "Điểm thi học phần", shortLabel: "Điểm thi" },
+  { id: "knowledge", label: "Nguồn tri thức AI", shortLabel: "Tri thức AI" },
   { id: "academic-password", label: "Đổi mật khẩu" },
 ];
 export const lecturerNavigation: NavigationItem[] = [
@@ -44,9 +45,9 @@ export const roleNames = {
   "system-admin": "Admin hệ thống",
 };
 export const roleHome = {
-  student: "register",
+  student: "schedule",
   "academic-admin": "admin",
-  lecturer: "teaching-classes",
+  lecturer: "teaching-schedule",
   "system-admin": "accounts",
 } as const;
 

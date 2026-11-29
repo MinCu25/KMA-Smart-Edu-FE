@@ -107,12 +107,11 @@ export function AdministrativeClassSelect({
       >
         <option value="">
           {hint ||
-            (required ? "Chọn lớp hành chính" : "Tất cả / giữ nguyên lớp")}
+            (required ? "Chọn lớp hành chính" : "Tất cả lớp")}
         </option>
         {items?.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.className} · {c.currentSize ?? 0}/{c.maxCapacity ?? "—"} sinh
-            viên
+            {c.className} · {c.currentSize ?? 0} sinh viên
           </option>
         ))}
       </select>

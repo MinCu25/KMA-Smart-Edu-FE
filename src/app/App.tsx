@@ -13,6 +13,7 @@ import AdminLayout from "../layouts/AdminLayout";
 import HomePage from "../pages/home/HomePage";
 import { AppRoutes, pageRoles } from "../routes/AppRoutes";
 import type { Page } from "../types/navigation";
+import { PageSkeleton } from "../components/common/Skeleton";
 export default function App() {
   const readPage = (): Page => {
     const hash = window.location.hash.slice(1);
@@ -29,6 +30,7 @@ export default function App() {
   };
   const { logged, logout, role, session } = useAuth();
   const [page, setPage] = useState<Page>(readPage);
+  const [pageLoading, setPageLoading] = useState(true);
   const [showHome, setShowHome] = useState(!logged);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -78,6 +80,15 @@ export default function App() {
     (viewport ?? window).scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [activePage, atHome]);
   useEffect(() => {
+    if (atHome) {
+      setPageLoading(false);
+      return;
+    }
+    setPageLoading(true);
+    const timer = window.setTimeout(() => setPageLoading(false), 240);
+    return () => window.clearTimeout(timer);
+  }, [activePage, atHome]);
+  useEffect(() => {
     if (!logged) setShowHome(true);
   }, [logged]);
   useEffect(() => {
@@ -98,7 +109,11 @@ export default function App() {
     );
   const portalContent = (
     <div key={activePage} className="portal-page-enter">
-      <PageErrorBoundary>{content}</PageErrorBoundary>
+      {pageLoading ? (
+        <PageSkeleton role={pageRoles[activePage] === "student" ? "student" : pageRoles[activePage] === "lecturer" ? "lecturer" : "admin"} />
+      ) : (
+        <PageErrorBoundary>{content}</PageErrorBoundary>
+      )}
     </div>
   );
   return (

@@ -5,6 +5,7 @@ import { PasswordForm } from "../components/common/PasswordForm";
 import TeachersPage from "../pages/academic-admin/TeachersPage";
 import SubjectsPage from "../pages/academic-admin/SubjectsPage";
 import ClassesPage from "../pages/academic-admin/ClassesPage";
+import CourseGradesPage from "../pages/academic-admin/CourseGradesPage";
 import RoomsPage from "../pages/academic-admin/RoomsPage";
 import TermsPage from "../pages/academic-admin/TermsPage";
 import TeachingClasses from "../pages/lecturer/ClassesPage";
@@ -38,6 +39,7 @@ export const pageRoles: Record<Page, Role> = {
   teachers: "academic-admin",
   subjects: "academic-admin",
   classes: "academic-admin",
+  "class-planning": "academic-admin",
   rooms: "academic-admin",
   terms: "academic-admin",
   "lecturer-dashboard": "lecturer",
@@ -60,6 +62,8 @@ export function AppRoutes({ page, onNavigate }: PageProps & { page: Page }) {
       return <StudentsPage />;
     case "admissions":
       return <AdmissionsPage />;
+    case "course-grades":
+      return <CourseGradesPage />;
     case "knowledge":
       return <KnowledgePage />;
     case "academic-timetable":
@@ -69,7 +73,9 @@ export function AppRoutes({ page, onNavigate }: PageProps & { page: Page }) {
     case "subjects":
       return <SubjectsPage />;
     case "classes":
-      return <ClassesPage />;
+      return <ClassesPage onNavigate={onNavigate} />;
+    case "class-planning":
+      return <ClassesPage view="planning" onNavigate={onNavigate} />;
     case "rooms":
       return <RoomsPage />;
     case "terms":

@@ -13,6 +13,8 @@ import { useState, useEffect } from "react";
 import { useAcademic, today } from "../../context/AcademicContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
+import { ClassWorkflow } from "../../components/academic-admin/ClassWorkflow";
+import type { PageProps } from "../../types/navigation";
 import {
   EditForm,
   Pager,
@@ -34,7 +36,15 @@ const labels: Record<string, string> = {
   OPEN: "Mở đăng ký",
   CANCELLED: "Đã hủy",
 };
-function Opening({ termId, close }: { termId: number; close: () => void }) {
+function Opening({
+  termId,
+  close,
+  onCreated,
+}: {
+  termId: number;
+  close: () => void;
+  onCreated: () => void;
+}) {
   const a = useAcademic(),
     { log } = useManagement(),
     { notify, notifyError } = useUI();
@@ -154,6 +164,7 @@ function Opening({ termId, close }: { termId: number; close: () => void }) {
           created.map((p) => p.moduleClassCode).join(", "),
         );
         close();
+        onCreated();
         notify(
           `Đã tạo ${created.length} lớp học phần. Các lớp cần được xếp lịch và công bố trước khi đăng ký.`,
         );
@@ -788,18 +799,29 @@ function ScheduleEditor({
     </>
   );
 }
-export default function ClassesPage() {
+export default function ClassesPage({
+  onNavigate,
+  view = "classes",
+}: PageProps & { view?: "classes" | "planning" }) {
   const a = useAcademic(),
     m = useManagement(),
-    { setDialog, notify, notifyError, scheduleTarget, setScheduleTarget } =
-      useUI();
-  const [tab, setTab] = useState<"list" | "schedule" | "publish">("list");
-  const [termId, setTermId] = useState(m.semester.id),
+    {
+      setDialog,
+      notify,
+      notifyError,
+      scheduleTarget,
+      setScheduleTarget,
+      planningSemesterId,
+      setPlanningSemesterId,
+    } = useUI();
+  const [tab, setTab] = useState<"list" | "opening" | "schedule" | "publish">(
+    view === "planning" ? "opening" : "list",
+  );
+  const [termId, setTermId] = useState(planningSemesterId ?? m.semester.id),
     [q, setQ] = useState(""),
     [teacher, setTeacher] = useState(""),
     [subjectFilter, setSubjectFilter] = useState(""),
     [status, setStatus] = useState(""),
-    [opening, setOpening] = useState(false),
     [selected, setSelected] = useState<number[]>([]),
     [page, setPage] = useState(0);
   const term = a.terms.find((t) => t.id === termId) ?? a.terms[0];
@@ -823,7 +845,7 @@ export default function ClassesPage() {
     });
   }
   useEffect(() => {
-    if (scheduleTarget === null) return;
+    if (view !== "planning" || scheduleTarget === null) return;
     const target = a.data.classes.find((c) => c.id === scheduleTarget);
     setScheduleTarget(null);
     if (!target || !a.editable(target)) {
@@ -841,7 +863,7 @@ export default function ClassesPage() {
     setSelected([]);
     openSchedule(target);
   }, [scheduleTarget]);
-  function changeTab(next: "list" | "schedule" | "publish") {
+  function changeTab(next: "list" | "opening" | "schedule" | "publish") {
     setTab(next);
     setStatus("");
     setQ("");
@@ -849,7 +871,52 @@ export default function ClassesPage() {
     setSubjectFilter("");
     setPage(0);
     setSelected([]);
-    setOpening(false);
+  }
+  function goSchedule() {
+    if (
+      !a.data.classes.some(
+        (item) =>
+          item.semesterCode === term?.semesterCode &&
+          item.status !== "CANCELLED",
+      )
+    ) {
+      notifyError(
+        "Kỳ học này chưa có lớp. Hãy xem gợi ý và chốt số lớp trước.",
+      );
+      return;
+    }
+    changeTab("schedule");
+  }
+  function goPublication() {
+    if (
+      !a.data.classes.some(
+        (item) =>
+          item.semesterCode === term?.semesterCode &&
+          ["SCHEDULED", "OPEN"].includes(item.status),
+      )
+    ) {
+      notifyError(
+        "Chưa có lớp nào được xếp lịch trong kỳ. Hãy xếp và kiểm tra lịch trước khi công bố.",
+      );
+      return;
+    }
+    changeTab("publish");
+  }
+  function openOpening() {
+    if (!term) return;
+    setDialog({
+      title: `Mở lớp học phần · ${term.semesterName}`,
+      content: (
+        <Opening
+          key={term.id}
+          termId={term.id}
+          close={() => {
+            close();
+          }}
+          onCreated={() => setTab("schedule")}
+        />
+      ),
+    });
   }
   function edit(c: ModuleClassResponse) {
     setDialog({
@@ -1063,374 +1130,442 @@ export default function ClassesPage() {
     <>
       <div className="page-title">
         <div>
-          <h1>Lớp học phần & lịch học</h1>
+          <h1>{view === "planning" ? "Xếp lịch học phần" : "Lớp học phần"}</h1>
           <p>
-            Thực hiện lần lượt: tạo lớp, xếp lịch, rồi công bố cho sinh viên
-            đăng ký.
+            {view === "planning"
+              ? "Chọn kỳ, xem gợi ý môn, chốt lớp cần mở, xếp lịch rồi công bố đăng ký."
+              : "Tra cứu, điều chỉnh và hủy lớp. Mở lớp và công bố đăng ký tại tab Xếp lịch."}
           </p>
         </div>
-        {tab === "list" && (
+        {view === "planning" ? (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onNavigate("terms")}
+          >
+            Quản lý kỳ học
+          </button>
+        ) : (
           <button
             className="btn primary"
-            disabled={!term || !!term.isLocked || term.endDate! < today()}
-            onClick={() => setOpening(true)}
+            onClick={() => {
+              setPlanningSemesterId(termId);
+              onNavigate("class-planning");
+            }}
           >
-            Tạo lớp học phần
+            Đến quy trình xếp lịch
           </button>
         )}
       </div>
-      <div
-        className="class-tabs"
-        role="tablist"
-        aria-label="Quản lý lớp học phần"
-      >
-        {(
-          [
-            ["list", "1. Danh sách lớp"],
-            ["schedule", "2. Xếp lịch"],
-            ["publish", "3. Công bố đăng ký"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            id={`class-tab-${key}`}
-            role="tab"
-            aria-selected={tab === key}
-            aria-controls="class-tab-panel"
-            className={tab === key ? "active" : ""}
-            onClick={() => changeTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {view === "planning" && (
+        <ClassWorkflow
+          stage={
+            tab === "schedule"
+              ? "planning"
+              : tab === "publish"
+                ? "publication"
+                : "classes"
+          }
+          onClasses={() => changeTab("opening")}
+          onPlanning={goSchedule}
+          onPublication={goPublication}
+        />
+      )}
       <p className="class-tab-help">
         {tab === "list"
-          ? "Tạo lớp học phần, chọn giảng viên phụ trách và điều chỉnh sức chứa tại đây."
-          : tab === "schedule"
-            ? "Chọn lớp rồi bấm Xếp lịch để thêm thứ, tiết, phòng và khoảng tuần học."
-            : "Chọn các lớp đủ điều kiện rồi bấm Công bố. Sinh viên chỉ đăng ký được trong thời gian đăng ký của kỳ."}
+          ? "Phân công giảng viên, đổi sức chứa hoặc hủy lớp tại đây."
+          : tab === "opening"
+            ? "Lấy gợi ý nhu cầu mở môn, chốt số lớp và sức chứa trong cửa sổ bên dưới."
+            : tab === "schedule"
+              ? "Chọn lớp rồi bấm Xếp lịch để thêm thời gian và phòng. Kiểm tra kết quả trước khi công bố."
+              : "Chọn các lớp đủ điều kiện rồi bấm Công bố. Sinh viên chỉ đăng ký được trong thời gian đăng ký của kỳ."}
       </p>
-      {opening && tab === "list" && term && (
-        <section className="card admissions-card">
-          <h2>Gán học phần mở trong kỳ · {term.semesterName}</h2>
-          <Opening
-            key={term.id}
-            termId={term.id}
-            close={() => setOpening(false)}
-          />
-        </section>
-      )}
-      <section
-        className="card"
-        id="class-tab-panel"
-        role="tabpanel"
-        aria-labelledby={`class-tab-${tab}`}
-      >
-        <div className="admin-filter">
+      {view === "planning" && tab === "opening" && (
+        <section className="card demo-opening-step">
+          <div>
+            <h2>Gợi ý môn cần mở · {term?.semesterName}</h2>
+            <p>
+              {a.openingDemand[termId]?.length
+                ? `Có ${a.openingDemand[termId].length} học phần được gợi ý. Xem nhu cầu rồi quyết định số lớp và sức chứa.`
+                : "Chưa có gợi ý cho kỳ này. Bạn vẫn có thể tự chọn học phần, số lớp và sức chứa."}
+            </p>
+          </div>
           <label>
             Kỳ học
             <select
               value={termId}
               onChange={(e) => {
                 setTermId(+e.target.value);
-                setOpening(false);
-                setSelected([]);
-                setPage(0);
+                setPlanningSemesterId(+e.target.value);
               }}
             >
-              {a.terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.semesterName}
+              {a.terms.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.semesterName}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            Mã lớp / học phần
-            <input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
-          <label>
-            Giảng viên
-            <select
-              value={teacher}
-              onChange={(e) => {
-                setTeacher(e.target.value);
-                setPage(0);
-              }}
+          <div className="demo-opening-actions">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={!term || !!term.isLocked || term.endDate! < today()}
+              onClick={openOpening}
             >
-              <option value="">Tất cả</option>
-              {a.data.teachers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.lecturerCode} · {t.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Học phần
-            <select
-              value={subjectFilter}
-              onChange={(e) => {
-                setSubjectFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">Tất cả học phần</option>
-              {a.data.subjects.map((s) => (
-                <option key={s.id} value={s.subjectCode}>
-                  {s.subjectCode} · {s.subjectName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Trạng thái
-            <select
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">Tất cả</option>
-              {Object.entries(labels).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {term && (term.isLocked || term.endDate! < today()) && (
-          <p className="timetable-summary">
-            Kỳ học đã khóa hoặc kết thúc. Bạn chỉ có thể tra cứu và xuất danh
-            sách.
-          </p>
-        )}
-        <div className="academic-toolbar">
-          {tab === "publish" && (
-            <>
+              Xem gợi ý và chốt lớp
+            </button>
+            <button type="button" className="btn" onClick={goSchedule}>
+              Kỳ này đã mở lớp → Xếp lịch
+            </button>
+          </div>
+        </section>
+      )}
+      {tab !== "opening" && (
+        <>
+          <section className="card">
+            <div className="admin-filter">
+              <label>
+                Kỳ học
+                <select
+                  value={termId}
+                  onChange={(e) => {
+                    setTermId(+e.target.value);
+                    setPlanningSemesterId(+e.target.value);
+                    setSelected([]);
+                    setPage(0);
+                  }}
+                >
+                  {a.terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.semesterName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Mã lớp / học phần
+                <input
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setPage(0);
+                  }}
+                />
+              </label>
+              <label>
+                Giảng viên
+                <select
+                  value={teacher}
+                  onChange={(e) => {
+                    setTeacher(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">Tất cả</option>
+                  {a.data.teachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.lecturerCode} · {t.fullName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Học phần
+                <select
+                  value={subjectFilter}
+                  onChange={(e) => {
+                    setSubjectFilter(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">Tất cả học phần</option>
+                  {a.data.subjects.map((s) => (
+                    <option key={s.id} value={s.subjectCode}>
+                      {s.subjectCode} · {s.subjectName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Trạng thái
+                <select
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="">Tất cả</option>
+                  {Object.entries(labels).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {term && (term.isLocked || term.endDate! < today()) && (
+              <p className="timetable-summary">
+                Kỳ học đã khóa hoặc kết thúc. Bạn chỉ có thể tra cứu và xuất
+                danh sách.
+              </p>
+            )}
+            <div className="academic-toolbar">
+              {tab === "schedule" && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={goPublication}
+                >
+                  Đã kiểm tra lịch → Công bố đăng ký
+                </button>
+              )}
+              {tab === "publish" && (
+                <>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      setSelected(
+                        rows
+                          .filter((c) => readiness(c).length === 0)
+                          .map((c) => c.id),
+                      )
+                    }
+                  >
+                    Chọn tất cả lớp đủ điều kiện
+                  </button>
+                  <button className="btn primary" onClick={publish}>
+                    Công bố (
+                    {rows.filter((c) => selected.includes(c.id)).length})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => onNavigate("academic-timetable")}
+                  >
+                    Xem thời khóa biểu
+                  </button>
+                </>
+              )}
               <button
                 className="btn"
                 onClick={() =>
-                  setSelected(
-                    rows
-                      .filter((c) => readiness(c).length === 0)
-                      .map((c) => c.id),
-                  )
+                  exportCsv("danh-sach-lop-hoc-phan.csv", [
+                    [
+                      "Mã lớp",
+                      "Học phần",
+                      "Giảng viên",
+                      "Kỳ",
+                      "Sĩ số",
+                      "Sức chứa",
+                      "Trạng thái",
+                      "Lịch học",
+                    ],
+                    ...rows.map((c) => [
+                      c.moduleClassCode,
+                      c.subjectName,
+                      c.lecturerName ?? "Chưa phân công",
+                      c.semesterCode,
+                      c.currentSize,
+                      c.maxCapacity,
+                      labels[c.status],
+                      c.schedules
+                        .map(
+                          (s) =>
+                            `T${s.dayOfWeek} tiết ${s.lessonOrderStart}-${s.lessonOrderEnd} ${s.roomCode} ${s.startDate}-${s.endDate}`,
+                        )
+                        .join("; "),
+                    ]),
+                  ])
                 }
               >
-                Chọn tất cả lớp đủ điều kiện
+                Xuất danh sách CSV
               </button>
-              <button className="btn primary" onClick={publish}>
-                Công bố ({rows.filter((c) => selected.includes(c.id)).length})
-              </button>
-            </>
-          )}
-          <button
-            className="btn"
-            onClick={() =>
-              exportCsv("danh-sach-lop-hoc-phan.csv", [
-                [
-                  "Mã lớp",
-                  "Học phần",
-                  "Giảng viên",
-                  "Kỳ",
-                  "Sĩ số",
-                  "Sức chứa",
-                  "Trạng thái",
-                  "Lịch học",
-                ],
-                ...rows.map((c) => [
-                  c.moduleClassCode,
-                  c.subjectName,
-                  c.lecturerName ?? "Chưa phân công",
-                  c.semesterCode,
-                  c.currentSize,
-                  c.maxCapacity,
-                  labels[c.status],
-                  c.schedules
-                    .map(
-                      (s) =>
-                        `T${s.dayOfWeek} tiết ${s.lessonOrderStart}-${s.lessonOrderEnd} ${s.roomCode} ${s.startDate}-${s.endDate}`,
-                    )
-                    .join("; "),
-                ]),
-              ])
-            }
-          >
-            Xuất danh sách CSV
-          </button>
-        </div>
-        <div className="table-scroll">
-          <table className="management-table">
-            <thead>
-              <tr>
-                {[
-                  ...(tab === "publish" ? ["Chọn"] : []),
-                  "Lớp học phần",
-                  "Giảng viên",
-                  "Sĩ số",
-                  "Lịch học",
-                  "Trạng thái",
-                  "Thao tác",
-                ].map((t) => (
-                  <th key={t}>
-                    {t === "Chọn" ? (
-                      <input
-                        type="checkbox"
-                        aria-label="Chọn tất cả lớp đủ điều kiện trong bộ lọc"
-                        checked={
-                          rows.some((c) => readiness(c).length === 0) &&
-                          rows
-                            .filter((c) => readiness(c).length === 0)
-                            .every((c) => selected.includes(c.id))
-                        }
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked
-                              ? rows
-                                  .filter((c) => readiness(c).length === 0)
-                                  .map((c) => c.id)
-                              : [],
-                          )
-                        }
-                      />
-                    ) : (
-                      t
-                    )}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(page * 10, page * 10 + 10).map((c) => (
-                <tr key={c.id}>
-                  {tab === "publish" && (
-                    <td>
-                      <input
-                        aria-label={`Chọn ${c.moduleClassCode}`}
-                        type="checkbox"
-                        disabled={c.status !== "SCHEDULED" || !a.editable(c)}
-                        checked={selected.includes(c.id)}
-                        onChange={(e) =>
-                          setSelected((old) =>
-                            e.target.checked
-                              ? [...old, c.id]
-                              : old.filter((id) => id !== c.id),
-                          )
-                        }
-                      />
-                    </td>
-                  )}
-                  <td>
-                    <b>{c.moduleClassCode}</b>
-                    <br />
-                    {c.subjectName}
-                  </td>
-                  <td>{c.lecturerName || "Chưa phân công"}</td>
-                  <td>
-                    {c.currentSize}/{c.maxCapacity}
-                  </td>
-                  <td>
-                    {!c.schedules.length && (
-                      <span className="muted">Chưa xếp lịch</span>
-                    )}
-                    {c.schedules.map((s) => (
-                      <div key={s.id}>
-                        {s.dayOfWeek === 8 ? "Chủ nhật" : `Thứ ${s.dayOfWeek}`}{" "}
-                        · Tiết {s.lessonOrderStart}–{s.lessonOrderEnd} ·{" "}
-                        {s.roomCode}
-                        <small style={{ display: "block" }}>
-                          {s.startDate} → {s.endDate}
-                        </small>
-                      </div>
+            </div>
+            <div className="table-scroll">
+              <table className="management-table">
+                <thead>
+                  <tr>
+                    {[
+                      ...(tab === "publish" ? ["Chọn"] : []),
+                      "Lớp học phần",
+                      "Giảng viên",
+                      "Sĩ số",
+                      "Lịch học",
+                      "Trạng thái",
+                      "Thao tác",
+                    ].map((t) => (
+                      <th key={t}>
+                        {t === "Chọn" ? (
+                          <input
+                            type="checkbox"
+                            aria-label="Chọn tất cả lớp đủ điều kiện trong bộ lọc"
+                            checked={
+                              rows.some((c) => readiness(c).length === 0) &&
+                              rows
+                                .filter((c) => readiness(c).length === 0)
+                                .every((c) => selected.includes(c.id))
+                            }
+                            onChange={(e) =>
+                              setSelected(
+                                e.target.checked
+                                  ? rows
+                                      .filter((c) => readiness(c).length === 0)
+                                      .map((c) => c.id)
+                                  : [],
+                              )
+                            }
+                          />
+                        ) : (
+                          t
+                        )}
+                      </th>
                     ))}
-                  </td>
-                  <td>
-                    <span
-                      className={`academic-status ${c.status.toLowerCase()}`}
-                    >
-                      {labels[c.status]}
-                    </span>
-                    {tab === "publish" && c.status === "SCHEDULED" && (
-                      <div className="class-readiness">
-                        {readiness(c).length
-                          ? readiness(c).join("; ")
-                          : "Đủ điều kiện công bố"}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    {a.editable(c) ? (
-                      <div className="management-actions">
-                        {tab === "list" && (
-                          <>
-                            <button className="btn" onClick={() => edit(c)}>
-                              Phân công / cập nhật
-                            </button>
-                            <button
-                              className="btn"
-                              onClick={() => transition(c, "CANCELLED")}
-                            >
-                              Hủy lớp
-                            </button>
-                          </>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(page * 10, page * 10 + 10).map((c) => (
+                    <tr key={c.id}>
+                      {tab === "publish" && (
+                        <td>
+                          <input
+                            aria-label={`Chọn ${c.moduleClassCode}`}
+                            type="checkbox"
+                            disabled={
+                              c.status !== "SCHEDULED" || !a.editable(c)
+                            }
+                            checked={selected.includes(c.id)}
+                            onChange={(e) =>
+                              setSelected((old) =>
+                                e.target.checked
+                                  ? [...old, c.id]
+                                  : old.filter((id) => id !== c.id),
+                              )
+                            }
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <b>{c.moduleClassCode}</b>
+                        <br />
+                        {c.subjectName}
+                      </td>
+                      <td>{c.lecturerName || "Chưa phân công"}</td>
+                      <td>
+                        {c.currentSize}/{c.maxCapacity}
+                      </td>
+                      <td>
+                        {!c.schedules.length && (
+                          <span className="muted">Chưa xếp lịch</span>
                         )}
-                        {tab === "schedule" && (
-                          <button
-                            className="btn primary"
-                            onClick={() => openSchedule(c)}
-                          >
-                            {c.schedules.length
-                              ? "Điều chỉnh lịch"
-                              : "Xếp lịch"}
-                          </button>
+                        {c.schedules.map((s) => (
+                          <div key={s.id}>
+                            {s.dayOfWeek === 8
+                              ? "Chủ nhật"
+                              : `Thứ ${s.dayOfWeek}`}{" "}
+                            · Tiết {s.lessonOrderStart}–{s.lessonOrderEnd} ·{" "}
+                            {s.roomCode}
+                            <small style={{ display: "block" }}>
+                              {s.startDate} → {s.endDate}
+                            </small>
+                          </div>
+                        ))}
+                      </td>
+                      <td>
+                        <span
+                          className={`academic-status ${c.status.toLowerCase()}`}
+                        >
+                          {labels[c.status]}
+                        </span>
+                        {tab === "publish" && c.status === "SCHEDULED" && (
+                          <div className="class-readiness">
+                            {readiness(c).length
+                              ? readiness(c).join("; ")
+                              : "Đủ điều kiện công bố"}
+                          </div>
                         )}
-                        {tab === "publish" &&
-                          (c.status === "OPEN" ? (
-                            <button
-                              className="btn"
-                              onClick={() => transition(c, "SCHEDULED")}
-                            >
-                              Thu hồi công bố
-                            </button>
-                          ) : c.status === "UNSCHEDULED" ? (
-                            <button
-                              className="btn"
-                              onClick={() => {
-                                changeTab("schedule");
-                                setQ(c.moduleClassCode);
-                                openSchedule(c);
-                              }}
-                            >
-                              Đi đến xếp lịch
-                            </button>
-                          ) : (
-                            <span className="muted">Chọn lớp để công bố</span>
-                          ))}
-                      </div>
-                    ) : (
-                      <span>Chỉ xem</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!rows.length && (
-            <p className="empty-state">Không tìm thấy lớp học phần phù hợp.</p>
-          )}
-        </div>
-        <Pager total={rows.length} page={page} setPage={setPage} />
-      </section>
+                      </td>
+                      <td>
+                        {a.editable(c) ? (
+                          <div className="management-actions">
+                            {tab === "list" && (
+                              <>
+                                <button className="btn" onClick={() => edit(c)}>
+                                  Phân công / cập nhật
+                                </button>
+                                <button
+                                  className="btn"
+                                  onClick={() => transition(c, "CANCELLED")}
+                                >
+                                  Hủy lớp
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn"
+                                  onClick={() => {
+                                    setScheduleTarget(c.id);
+                                    setPlanningSemesterId(termId);
+                                    onNavigate("class-planning");
+                                  }}
+                                >
+                                  Đi đến xếp lịch
+                                </button>
+                              </>
+                            )}
+                            {tab === "schedule" && (
+                              <button
+                                className="btn primary"
+                                onClick={() => openSchedule(c)}
+                              >
+                                {c.schedules.length
+                                  ? "Điều chỉnh lịch"
+                                  : "Xếp lịch"}
+                              </button>
+                            )}
+                            {tab === "publish" &&
+                              (c.status === "OPEN" ? (
+                                <button
+                                  className="btn"
+                                  onClick={() => transition(c, "SCHEDULED")}
+                                >
+                                  Thu hồi công bố
+                                </button>
+                              ) : c.status === "UNSCHEDULED" ? (
+                                <button
+                                  className="btn"
+                                  onClick={() => {
+                                    setScheduleTarget(c.id);
+                                    setPlanningSemesterId(termId);
+                                    onNavigate("class-planning");
+                                  }}
+                                >
+                                  Đi đến xếp lịch
+                                </button>
+                              ) : (
+                                <span className="muted">
+                                  Chọn lớp để công bố
+                                </span>
+                              ))}
+                          </div>
+                        ) : (
+                          <span>Chỉ xem</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!rows.length && (
+                <p className="empty-state">
+                  Không tìm thấy lớp học phần phù hợp.
+                </p>
+              )}
+            </div>
+            <Pager total={rows.length} page={page} setPage={setPage} />
+          </section>
+        </>
+      )}
     </>
   );
 }

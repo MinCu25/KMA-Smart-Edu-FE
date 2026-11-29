@@ -4,12 +4,7 @@ import { Megaphone, RotateCcw, Info, CheckCircle2 } from "lucide-react";
 import { useUI } from "../../context/UIContext";
 import { CalendarPlus, FolderOpen, Pin, ChevronDown } from "lucide-react";
 import "./planning-actions.css";
-import {
-  DataTable,
-  DataStatus,
-  SemesterPicker,
-  useSemesters,
-} from "./LiveData";
+import { DataTable } from "./LiveData";
 import { useEffect, useState } from "react";
 import { Card } from "../../components/common";
 import type {
@@ -20,48 +15,18 @@ import { useLiveRequest } from "./client";
 
 const activeStates = new Set(["QUEUED", "RUNNING", "STOP_REQUESTED"]);
 
-export function ClassPlanningTab({
-  mode,
-  onChanged,
-}: {
-  mode: "planning" | "publication";
-  onChanged: () => void;
-}) {
-  const terms = useSemesters();
-  const [selected, setSelected] = useState("");
-  return (
-    <>
-      <Card title="Chọn kỳ học">
-        {terms?.data ? (
-          <SemesterPicker
-            semesters={terms.data}
-            value={selected}
-            onChange={setSelected}
-          />
-        ) : (
-          <DataStatus error={terms?.error} />
-        )}
-      </Card>
-      {selected && (
-        <TimetablePlanning
-          key={selected}
-          mode={mode}
-          semesterId={Number(selected)}
-          onChanged={onChanged}
-        />
-      )}
-    </>
-  );
-}
-
 export function TimetablePlanning({
   semesterId,
   onChanged,
+  onContinue,
+  onPlanReady,
   mode = "both",
 }: {
   semesterId: number;
   mode?: "planning" | "publication" | "both";
-  onChanged: () => void;
+  onChanged?: () => void;
+  onContinue?: () => void;
+  onPlanReady?: () => void;
 }) {
   const request = useLiveRequest();
   const { setDialog } = useUI();
@@ -148,6 +113,7 @@ export function TimetablePlanning({
       throw Error("Phương án thuộc kỳ học khác.");
     setPlan(result);
     setPlanId(String(result.id));
+    onPlanReady?.();
   }
   function publication(withdraw: boolean) {
     setDialog({
@@ -173,7 +139,7 @@ export function TimetablePlanning({
                 ? "Kỳ này không có lớp đang mở để thu hồi công bố."
                 : "Kỳ này không có lớp ở trạng thái đã xếp lịch để công bố.",
           );
-          onChanged();
+          onChanged?.();
         }),
     });
   }
@@ -367,28 +333,43 @@ export function TimetablePlanning({
                                 { expectedRevision: plan.revision },
                               ),
                             );
-                            onChanged();
+                            onChanged?.();
                           }),
                       });
                     }}
                   >
                     Áp dụng
                   </button>
+                  {plan.state === "APPLIED" && onContinue && (
+                    <button
+                      className="btn primary"
+                      type="button"
+                      onClick={onContinue}
+                    >
+                      Tiếp tục công bố đăng ký →
+                    </button>
+                  )}
                 </div>
                 {plan.allocation && (
-                  <DataTable
-                    headers={["Mã lớp", "Ngày", "Ca", "Giảng viên", "Phòng"]}
-                    rows={plan.allocation.sessions.map((row) => ({
-                      id: `${row.moduleClassId}-${row.sessionIndex}`,
-                      cells: [
-                        row.moduleClassCode,
-                        row.date,
-                        row.shift,
-                        row.lecturerName,
-                        row.roomCode,
-                      ],
-                    }))}
-                  />
+                  <details className="plan-allocation">
+                    <summary>
+                      Xem {plan.allocation.sessions.length} buổi trong phương án
+                      để duyệt
+                    </summary>
+                    <DataTable
+                      headers={["Mã lớp", "Ngày", "Ca", "Giảng viên", "Phòng"]}
+                      rows={plan.allocation.sessions.map((row) => ({
+                        id: `${row.moduleClassId}-${row.sessionIndex}`,
+                        cells: [
+                          row.moduleClassCode,
+                          row.date,
+                          row.shift,
+                          row.lecturerName,
+                          row.roomCode,
+                        ],
+                      }))}
+                    />
+                  </details>
                 )}
               </>
             )}

@@ -17,12 +17,14 @@ import type { Dialog } from "../types/ui";
 function useUIState() {
   const { session } = useAuth();
   const [scheduleTarget, setScheduleTarget] = useState<number | null>(null);
+  const [planningSemesterId, setPlanningSemesterId] = useState<number | null>(null);
   const [dialog, setDialogState] = useState<Dialog | null>(null);
   const [toasts, setToasts] = useState<(Notification & { id: number })[]>([]);
   const nextToastId = useRef(0);
   useEffect(() => {
     setDialogState(null);
     setScheduleTarget(null);
+    setPlanningSemesterId(null);
   }, [session]);
   const dismissToast = useCallback(() => setToasts([]), []);
   const removeToast = useCallback((id: number) => {
@@ -65,6 +67,8 @@ function useUIState() {
   return {
     scheduleTarget,
     setScheduleTarget,
+    planningSemesterId,
+    setPlanningSemesterId,
     dialog,
     setDialog,
     toasts,

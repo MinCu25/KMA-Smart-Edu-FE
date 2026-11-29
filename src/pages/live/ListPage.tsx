@@ -1,6 +1,5 @@
 import { useErrorToast } from "../../hooks/useErrorToast";
-import { ClassPlanningTab } from "./TimetablePlanning";
-import { exportCsv } from "../../utils/exportCsv";
+import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
 import { useEffect, useRef, useState } from "react";
 import { catalog, names, labels, type Row, type Action } from "./catalog";
@@ -8,11 +7,12 @@ import { readAllPages, useLiveRequest } from "./client";
 import { ActionForm, fieldType, show, message } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import type { PageResponse } from "../../services/api/backendContract";
-import { Opening } from "./Opening";
-import { useTabIndicator } from "../../hooks/useTabIndicator";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./directory-filters.css";
-import { AdministrativeClassSelect, useAdministrativeClassScopes } from "./AdministrativeClassSelect";
+import {
+  AdministrativeClassSelect,
+  useAdministrativeClassScopes,
+} from "./AdministrativeClassSelect";
 
 const headings: Record<string, [string, string]> = {
   admin: ["Quản lý sinh viên", ""],
@@ -23,11 +23,11 @@ const headings: Record<string, [string, string]> = {
   subjects: ["Danh mục học phần", "Quản lý học phần và điều kiện tiên quyết."],
   terms: [
     "Quản lý kỳ học",
-    "Thời gian đăng ký của kỳ và công bố từng lớp là hai điều kiện riêng.",
+    "Tạo kỳ học và thiết lập thời gian học, thời gian đăng ký.",
   ],
   classes: [
-    "Lớp học phần & lịch học",
-    "Tạo lớp, xếp lịch, rồi công bố cho sinh viên đăng ký.",
+    "Lớp học phần",
+    "Tra cứu lớp, điều chỉnh sức chứa hoặc hủy lớp. Quy trình mở lớp nằm ở tab Xếp lịch.",
   ],
 };
 const short: Record<string, string> = {
@@ -39,7 +39,10 @@ const short: Record<string, string> = {
   moduleClassUpdate: "Đổi sức chứa",
 };
 function enabled(a: Action, row: Row) {
-  if (a.op.startsWith("moduleClass") && row.status === "CANCELLED")
+  if (
+    a.op.startsWith("moduleClass") &&
+    ["CANCELLED", "COMPLETED"].includes(String(row.status))
+  )
     return false;
   if (a.op === "semesterUpdate" && (row.isLocked || row.status === "ENDED"))
     return false;
@@ -50,9 +53,10 @@ function enabled(a: Action, row: Row) {
     )
   );
 }
-export function ListPage({ page }: { page: string }) {
+export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   const s = catalog[page],
     request = useLiveRequest();
+  const { notifyError, setPlanningSemesterId } = useUI();
   const [query, setQuery] = useState(""),
     [index, setIndex] = useState(0),
     [revision, refresh] = useState(0),
@@ -61,17 +65,12 @@ export function ListPage({ page }: { page: string }) {
     [row, setRow] = useState<Row>(),
     [action, setAction] = useState<Action>(),
     [id, select] = useState<number>(),
-    [detailError, setDetailError] = useState(""),
-    [tab, setTab] = useState(0),
-    [opening, setOpening] = useState(false);
+    [detailError, setDetailError] = useState("");
   useErrorToast(error);
   useErrorToast(detailError);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
-  const classTabs = useTabIndicator(tab);
   const scopes = useAdministrativeClassScopes(page === "admin");
-  const [lookups, setLookups] = useState<Record<string, Row[]>>({}),
-    [exporting, setExporting] = useState(false);
-  const { notifyError } = useUI();
+  const [lookups, setLookups] = useState<Record<string, Row[]>>({});
   useEffect(() => {
     if (page !== "classes") return;
     let active = true;
@@ -187,329 +186,275 @@ export function ListPage({ page }: { page: string }) {
                 : s.create.title}
           </button>
         )}
-        {page === "classes" && !tab && (
-          <button className="btn primary" onClick={() => setOpening(true)}>
-            Tạo lớp học phần
+        {page === "classes" && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              const semesterId = Number(applied.get("semesterId"));
+              if (semesterId > 0) setPlanningSemesterId(semesterId);
+              onNavigate("class-planning");
+            }}
+          >
+            Đến quy trình xếp lịch
           </button>
         )}
       </div>
-      {page === "classes" && (
-        <div
-          className="class-tabs"
-          ref={classTabs}
-          data-slide-tabs
-          role="tablist"
-          aria-label="Quản lý lớp học phần"
-        >
-          {["1. Danh sách lớp", "2. Xếp lịch", "3. Công bố đăng ký"].map(
-            (name, i) => (
-              <button
-                key={name}
-                role="tab"
-                aria-selected={tab === i}
-                className={tab === i ? "active" : ""}
-                onClick={() => {
-                  setTab(i);
-                  setOpening(false);
-                }}
-              >
-                {name}
-              </button>
-            ),
-          )}
-          <span className="portal-tab-indicator" aria-hidden="true" />
-        </div>
-      )}
-      {opening && (
-        <Opening
-          back={() => {
-            setOpening(false);
-            refresh((n) => n + 1);
+      <section
+        className={
+          page === "admin"
+            ? "card admin-card student-workspace"
+            : ["teachers", "subjects"].includes(page)
+              ? "card student-workspace"
+              : "card"
+        }
+      >
+        {page === "admin" && scopes.error && (
+          <p role="alert">
+            {scopes.error}{" "}
+            <button type="button" className="btn" onClick={scopes.retry}>
+              Tải lại ngành và khóa
+            </button>
+          </p>
+        )}
+        <form
+          className="admin-filter directory-filters"
+          data-compact={page === "terms"}
+          data-subjects={page === "subjects"}
+          aria-label="Bộ lọc danh sách"
+          key={query}
+          onChange={(e) => {
+            if (page !== "admin") return;
+            const data = new FormData(e.currentTarget);
+            setClassScope({
+              majorId: String(data.get("majorId") ?? ""),
+              cohortId: String(data.get("cohortId") ?? ""),
+            });
           }}
-        />
-      )}
-      {tab > 0 ? (
-        <section className="portal-result-enter" key={tab}>
-          <ClassPlanningTab
-            mode={tab === 1 ? "planning" : "publication"}
-            onChanged={() => refresh((n) => n + 1)}
-          />
-        </section>
-      ) : (
-        <section
-          className={
-            page === "admin"
-              ? "card admin-card student-workspace"
-              : ["teachers", "subjects"].includes(page)
-                ? "card student-workspace"
-                : "card"
-          }
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = new URLSearchParams();
+            for (const [k, v] of new FormData(e.currentTarget))
+              if (String(v).trim()) q.set(k, String(v).trim());
+            setQuery(q.toString());
+            setIndex(0);
+          }}
         >
-          {page === "admin" && scopes.error && (
-            <p role="alert">
-              {scopes.error}{" "}
-              <button type="button" className="btn" onClick={scopes.retry}>Tải lại ngành và khóa</button>
-            </p>
-          )}
-          <form
-            className="admin-filter directory-filters"
-            data-compact={page === "terms"}
-            aria-label="Bộ lọc danh sách"
-            key={query}
-            onChange={(e) => {
-              if (page !== "admin") return;
-              const data = new FormData(e.currentTarget);
-              setClassScope({
-                majorId: String(data.get("majorId") ?? ""),
-                cohortId: String(data.get("cohortId") ?? ""),
-              });
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const q = new URLSearchParams();
-              for (const [k, v] of new FormData(e.currentTarget))
-                if (String(v).trim()) q.set(k, String(v).trim());
-              setQuery(q.toString());
-              setIndex(0);
-            }}
-          >
-            {s.filters.split(" ").map((k) => {
-              const scopeOptions = page === "admin"
-                ? k === "majorId" ? scopes.majorOptions : k === "cohortId" ? scopes.cohortOptions : undefined
+          {s.filters.split(" ").map((k) => {
+            const scopeOptions =
+              page === "admin"
+                ? k === "majorId"
+                  ? scopes.majorOptions
+                  : k === "cohortId"
+                    ? scopes.cohortOptions
+                    : undefined
                 : undefined;
-              const options =
-                k === "status"
-                  ? s.status
-                  : k === "activityStatus"
-                    ? "STUDYING DEACTIVATED DELETED"
-                    : k === "withoutPrerequisites"
-                      ? "true"
-                      : k === "credits"
-                        ? "1 2 3 4 5"
-                        : "";
-              return (
-                <label
-                  key={k}
-                  className={k === "keyword" ? "directory-keyword" : undefined}
-                >
-                  {k === "keyword" && page === "admin"
-                    ? "Từ khóa (MSSV hoặc họ tên)"
-                    : scopeOptions
-                    ? k === "majorId" ? "Ngành" : "Khóa"
+            const options =
+              k === "status"
+                ? s.status
+                : k === "activityStatus"
+                  ? "STUDYING DEACTIVATED DELETED"
+                  : k === "withoutPrerequisites"
+                    ? "true"
+                    : k === "credits"
+                      ? "1 2 3 4 5"
+                      : "";
+            return (
+              <label
+                key={k}
+                className={k === "keyword" ? "directory-keyword" : undefined}
+              >
+                {k === "keyword" && page === "admin"
+                  ? "Từ khóa (MSSV hoặc họ tên)"
+                  : scopeOptions
+                    ? k === "majorId"
+                      ? "Ngành"
+                      : "Khóa"
                     : page === "admin" && k === "classId"
                       ? "Lớp hành chính"
                       : lookups[k]
-                        ? ({ semesterId: "Kỳ học", subjectId: "Học phần", lecturerId: "Giảng viên" } as Record<string, string>)[k] ?? names[k]
+                        ? ((
+                            {
+                              semesterId: "Kỳ học",
+                              subjectId: "Học phần",
+                              lecturerId: "Giảng viên",
+                            } as Record<string, string>
+                          )[k] ?? names[k])
                         : names[k]}
-                  {scopeOptions ? (
-                    <select name={k} defaultValue={applied.get(k) ?? ""}>
-                      <option value="">{scopes.loading && !scopes.error ? "Đang tải…" : "Tất cả"}</option>
-                      {scopeOptions.map(({ value, label }) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </select>
-                  ) : page === "admin" && k === "classId" ? (
-                    <AdministrativeClassSelect
-                      key={`${classScope.majorId}:${classScope.cohortId}`}
-                      majorId={classScope.majorId}
-                      cohortId={classScope.cohortId}
-                      name="classId"
-                      compact
-                      initialValue={
-                        classScope.majorId === applied.get("majorId") &&
-                        classScope.cohortId === applied.get("cohortId")
-                          ? (applied.get("classId") ?? "")
-                          : ""
-                      }
-                    />
-                  ) : lookups[k] ? (
-                    <select name={k} defaultValue={applied.get(k) ?? ""}>
-                      <option value="">Tất cả</option>
-                      {lookups[k].map((r) => (
-                        <option key={Number(r.id)} value={Number(r.id)}>
-                          {k === "semesterId"
-                            ? show("semesterName", r.semesterName)
-                            : k === "subjectId"
-                              ? r.subjectCode + " · " + r.subjectName
-                              : r.lecturerCode + " · " + r.fullName}
-                        </option>
-                      ))}
-                    </select>
-                  ) : options ? (
-                    <select name={k} defaultValue={applied.get(k) ?? ""}>
-                      <option value="">Tất cả</option>
-                      {options.split(" ").map((o) => (
-                        <option key={o} value={o}>
-                          {labels[o] ?? (o === "true" ? "Có" : o)}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      name={k}
-                      defaultValue={applied.get(k) ?? ""}
-                      type={fieldType(k)}
-                      min="1"
-                      placeholder={
-                        k === "keyword"
-                          ? page === "admin"
-                            ? "Nhập MSSV hoặc họ tên…"
-                            : page === "teachers"
-                              ? "Nhập mã hoặc tên giảng viên…"
-                              : page === "terms"
-                                ? "Nhập mã hoặc tên kỳ học…"
-                                : page === "classes"
-                                  ? "Nhập mã lớp hoặc tên học phần…"
-                                  : "Nhập mã hoặc tên học phần…"
-                          : undefined
-                      }
-                    />
-                  )}
-                </label>
-              );
-            })}
-            <div className="directory-filter-actions">
-              <button className="btn primary">Tìm kiếm</button>
-              <button
-                className="btn"
-                type="reset"
-                onClick={() => {
-                  setQuery("");
-                  setClassScope({ majorId: "", cohortId: "" });
-                  setIndex(0);
-                }}
-              >
-                Xóa bộ lọc
-              </button>
-            </div>
-          </form>
-          {page === "classes" && (
-            <div className="academic-toolbar">
-              <button
-                className="btn"
-                disabled={exporting || !result?.totalElements}
-                onClick={async () => {
-                  setExporting(true);
-                  try {
-                    const rows = await readAllPages<Row>(
-                      request,
-                      s.list,
-                      new URLSearchParams(query),
-                    );
-                    exportCsv("danh-sach-lop-hoc-phan.csv", [
-                      cols.map((k) => names[k]),
-                      ...rows.map((r) => cols.map((k) => cell(k, r))),
-                    ]);
-                  } catch (e) {
-                    notifyError(message(e));
-                  } finally {
-                    setExporting(false);
-                  }
-                }}
-              >
-                {exporting ? "Đang xuất…" : "Xuất danh sách CSV"}
-              </button>
-            </div>
-          )}
-          <div className="table-scroll">
-            <table
-              className={page === "admin" ? "admin-table" : "management-table"}
-            >
-              <thead>
-                <tr>
-                  {cols.map((k) => (
-                    <th key={k}>
-                      {page === "admin" && k === "activityStatus"
-                        ? "Trạng thái"
-                        : names[k]}
-                    </th>
-                  ))}
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className={result ? "portal-result-enter" : undefined}>
-                {result?.content.map((r) => (
-                  <tr key={Number(r.id)}>
-                    {cols.map((k) => (
-                      <td key={k}>
-                        {k === linkColumn ? (
-                          <button className="text-link" onClick={() => open(r)}>
-                            {cell(k, r)}
-                          </button>
-                        ) : k === "activityStatus" || k === "status" ? (
-                          <span
-                            className={
-                              "badge " +
-                              (["ACTIVE", "STUDYING", "OPEN"].includes(
-                                String(r[k]),
-                              )
-                                ? "green"
-                                : "gray")
-                            }
-                          >
-                            {cell(k, r)}
-                          </span>
-                        ) : (
-                          cell(k, r)
-                        )}
-                      </td>
+                {scopeOptions ? (
+                  <select name={k} defaultValue={applied.get(k) ?? ""}>
+                    <option value="">
+                      {scopes.loading && !scopes.error ? "Đang tải…" : "Tất cả"}
+                    </option>
+                    {scopeOptions.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
                     ))}
-                    {
-                      <td>
-                        <div className="management-actions">
-                          {["admin", "teachers"].includes(page) && (
-                            <button className="btn" onClick={() => open(r)}>
-                              Xem
-                            </button>
-                          )}
-                          {rowActions.map((a) => (
-                            <button
-                              className="btn"
-                              key={a.op}
-                              disabled={!enabled(a, r)}
-                              onClick={() => open(r, a)}
-                            >
-                              {short[a.op] ?? a.title}
-                            </button>
-                          ))}
-                          {page === "admin" && r.activityStatus === "STUDYING" && (
-                            <button
-                              className="btn"
-                              disabled
-                              title="Chờ API thay đổi trạng thái sinh viên"
-                            >
-                              Vô hiệu hóa
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                  </select>
+                ) : page === "admin" && k === "classId" ? (
+                  <AdministrativeClassSelect
+                    key={`${classScope.majorId}:${classScope.cohortId}`}
+                    majorId={classScope.majorId}
+                    cohortId={classScope.cohortId}
+                    name="classId"
+                    compact
+                    initialValue={
+                      classScope.majorId === applied.get("majorId") &&
+                      classScope.cohortId === applied.get("cohortId")
+                        ? (applied.get("classId") ?? "")
+                        : ""
                     }
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                  />
+                ) : lookups[k] ? (
+                  <select name={k} defaultValue={applied.get(k) ?? ""}>
+                    <option value="">Tất cả</option>
+                    {lookups[k].map((r) => (
+                      <option key={Number(r.id)} value={Number(r.id)}>
+                        {k === "semesterId"
+                          ? show("semesterName", r.semesterName)
+                          : k === "subjectId"
+                            ? r.subjectCode + " · " + r.subjectName
+                            : r.lecturerCode + " · " + r.fullName}
+                      </option>
+                    ))}
+                  </select>
+                ) : options ? (
+                  <select name={k} defaultValue={applied.get(k) ?? ""}>
+                    <option value="">Tất cả</option>
+                    {options.split(" ").map((o) => (
+                      <option key={o} value={o}>
+                        {labels[o] ?? (o === "true" ? "Có" : o)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    name={k}
+                    defaultValue={applied.get(k) ?? ""}
+                    type={fieldType(k)}
+                    min="1"
+                    placeholder={
+                      k === "keyword"
+                        ? page === "admin"
+                          ? "Nhập MSSV hoặc họ tên…"
+                          : page === "teachers"
+                            ? "Nhập mã hoặc tên giảng viên…"
+                            : page === "terms"
+                              ? "Nhập mã hoặc tên kỳ học…"
+                              : page === "classes"
+                                ? "Nhập mã lớp hoặc tên học phần…"
+                                : "Nhập mã hoặc tên học phần…"
+                        : undefined
+                    }
+                  />
+                )}
+              </label>
+            );
+          })}
+          <div className="directory-filter-actions">
+            <button className="btn primary">Tìm kiếm</button>
+            <button
+              className="btn"
+              type="reset"
+              onClick={() => {
+                setQuery("");
+                setClassScope({ majorId: "", cohortId: "" });
+                setIndex(0);
+              }}
+            >
+              Xóa bộ lọc
+            </button>
           </div>
-          {error ? (
-            <p className="empty-state" role="alert">
-              {error}{" "}
-              <button className="btn" onClick={() => refresh((n) => n + 1)}>
-                Thử lại
-              </button>
-            </p>
-          ) : !result ? (
-            <p className="empty-state">Đang tải…</p>
-          ) : !result.content.length ? (
-            <p className="empty-state">Không tìm thấy kết quả phù hợp.</p>
-          ) : null}
-          {result && (
-            <Pager
-              total={result.totalElements}
-              page={index}
-              setPage={setIndex}
-            />
-          )}
-        </section>
-      )}
+        </form>
+        <div className="table-scroll">
+          <table
+            className={
+              page === "admin"
+                ? "admin-table"
+                : `management-table${page === "classes" ? " module-class-table" : ""}`
+            }
+          >
+            <thead>
+              <tr>
+                {cols.map((k) => (
+                  <th key={k}>
+                    {page === "admin" && k === "activityStatus"
+                      ? "Trạng thái"
+                      : names[k]}
+                  </th>
+                ))}
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className={result ? "portal-result-enter" : undefined}>
+              {result?.content.map((r) => (
+                <tr key={Number(r.id)}>
+                  {cols.map((k) => (
+                    <td key={k}>
+                      {k === linkColumn ? (
+                        <button className="text-link" onClick={() => open(r)}>
+                          {cell(k, r)}
+                        </button>
+                      ) : k === "activityStatus" || k === "status" ? (
+                        <span
+                          className={
+                            "badge " +
+                            (["ACTIVE", "STUDYING", "OPEN"].includes(
+                              String(r[k]),
+                            )
+                              ? "green"
+                              : "gray")
+                          }
+                        >
+                          {cell(k, r)}
+                        </span>
+                      ) : (
+                        cell(k, r)
+                      )}
+                    </td>
+                  ))}
+                  {
+                    <td>
+                      <div className="management-actions">
+                        {["admin", "teachers"].includes(page) && (
+                          <button className="btn" onClick={() => open(r)}>
+                            Xem
+                          </button>
+                        )}
+                        {rowActions.map((a) => (
+                          <button
+                            className="btn"
+                            key={a.op}
+                            disabled={!enabled(a, r)}
+                            onClick={() => open(r, a)}
+                          >
+                            {short[a.op] ?? a.title}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                  }
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {error ? (
+          <p className="empty-state" role="alert">
+            {error}{" "}
+            <button className="btn" onClick={() => refresh((n) => n + 1)}>
+              Thử lại
+            </button>
+          </p>
+        ) : !result ? (
+          <p className="empty-state">Đang tải…</p>
+        ) : !result.content.length ? (
+          <p className="empty-state">Không tìm thấy kết quả phù hợp.</p>
+        ) : null}
+        {result && (
+          <Pager total={result.totalElements} page={index} setPage={setIndex} />
+        )}
+      </section>
       {modal && (
         <dialog
           className={`dialog record-dialog live-dialog${action && action.op === s.create?.op ? " academic-create-dialog" : ""}`}

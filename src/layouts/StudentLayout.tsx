@@ -1,11 +1,17 @@
 import { StudentChatWidget } from "../components/common/StudentChatWidget";
 import { AcademicBrand } from "../components/common/Brand";
+import { PortalAccount } from "../components/common/PortalAccount";
 import { brandName } from "../config/branding";
 import { useAuth } from "../context/AuthContext";
 import { openAdvisorTab } from "../context/sessionStore";
 import { useUI } from "../context/UIContext";
 import type { ReactNode } from "react";
-import { studentNavigation, lecturerNavigation } from "../config/navigation";
+import {
+  studentNavigation,
+  lecturerNavigation,
+  passwordPage,
+  roleHome,
+} from "../config/navigation";
 import type { Page, PageProps } from "../types/navigation";
 import "./academic-portal.css";
 import "./student-portal.css";
@@ -25,11 +31,10 @@ export default function StudentLayout({
   const lecturer = role === "lecturer";
   const label = lecturer ? "Giảng viên" : "Sinh viên";
   const menu = lecturer
-    ? lecturerNavigation
+    ? lecturerNavigation.filter((item) => !item.id.endsWith("-password"))
     : [
         ...studentNavigation,
         { id: "profile" as const, label: "Hồ sơ cá nhân" },
-        { id: "student-password" as const, label: "Đổi mật khẩu" },
       ];
   const firstLogin = !!session?.requirePasswordChange;
   const advisorPage = ["chat", "chat-history", "chat-graduation"].includes(
@@ -72,30 +77,17 @@ export default function StudentLayout({
           <button
             className="academic-identity"
             onClick={() =>
-              onNavigate(
-                firstLogin
-                  ? lecturer
-                    ? "lecturer-password"
-                    : "student-password"
-                  : lecturer
-                    ? "teaching-classes"
-                    : "academic",
-              )
+              onNavigate(firstLogin ? passwordPage[role] : roleHome[role])
             }
           >
             <AcademicBrand />
           </button>
-          <div className="academic-account">
-            <span className="academic-avatar">{lecturer ? "GV" : "SV"}</span>
-            <div>
-              <strong>
-                {session?.user.fullName || session?.user.username}
-              </strong>
-              <small>
-                {session?.user.username} · {label}
-              </small>
-            </div>
-          </div>
+          <PortalAccount
+            role={role}
+            name={session?.user.fullName || session?.user.username}
+            onChangePassword={() => onNavigate(passwordPage[role])}
+            onLogout={onLogout}
+          />
         </div>
         <nav
           className="academic-nav"
@@ -105,14 +97,12 @@ export default function StudentLayout({
             {menu.map((item) => (
               <button
                 key={item.id}
-                disabled={firstLogin && !item.id.endsWith("-password")}
                 aria-current={page === item.id ? "page" : undefined}
                 onClick={() => onNavigate(item.id)}
               >
                 {item.label}
               </button>
             ))}
-            <button onClick={onLogout}>Đăng xuất</button>
           </div>
         </nav>
       </header>
@@ -127,7 +117,9 @@ export default function StudentLayout({
             <span>{label}</span>
             <span>/</span>
             <span>
-              {menu.find((item) => item.id === page)?.label || "Trợ lý AI"}
+              {page === passwordPage[role]
+                ? "Đổi mật khẩu"
+                : menu.find((item) => item.id === page)?.label || "Trợ lý AI"}
             </span>
           </div>
           {children}

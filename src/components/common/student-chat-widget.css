@@ -20,15 +20,42 @@
   box-shadow: 0 5px 18px #40112329;
   margin-left: auto;
 }
+.student-chat-launcher-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.student-chat-launcher-label {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.student-chat-launcher-stack .student-chat-launcher {
+  width: 104px;
+  height: 104px;
+  margin-left: 0;
+  padding: 0;
+  border-radius: 50%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  touch-action: none;
+  user-select: none;
+}
 .student-chat-launcher-icon {
   display: grid;
   flex: none;
-  width: 48px;
-  height: 48px;
+  width: 72px;
+  height: 72px;
+  margin-top: -3px;
   place-items: center;
 }
 .student-chat-mascot {
   display: block;
+  width: 62px;
+  height: 62px;
   transform-origin: 50% 85%;
 }
 .student-chat-mascot-eye {
@@ -52,7 +79,7 @@
 }
 .student-chat-greeting::after {
   position: absolute;
-  right: 109px;
+  right: 58px;
   bottom: -6px;
   width: 10px;
   height: 10px;

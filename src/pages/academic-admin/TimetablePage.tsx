@@ -14,7 +14,7 @@ const displayDate = (day: string) => day.split("-").reverse().join("/");
 export default function TimetablePage({ onNavigate }: Partial<PageProps> = {}) {
   const a = useAcademic(),
     m = useManagement(),
-    { setScheduleTarget } = useUI();
+    { setScheduleTarget, setPlanningSemesterId } = useUI();
   const [termId, setTermId] = useState(m.semester.id),
     [teacher, setTeacher] = useState(""),
     [room, setRoom] = useState(""),
@@ -252,7 +252,8 @@ export default function TimetablePage({ onNavigate }: Partial<PageProps> = {}) {
                         disabled={!a.editable(c) || !onNavigate}
                         onClick={() => {
                           setScheduleTarget(c.id);
-                          onNavigate?.("classes");
+                          setPlanningSemesterId(term.id);
+                          onNavigate?.("class-planning");
                         }}
                       >
                         {a.editable(c)

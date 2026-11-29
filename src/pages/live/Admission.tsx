@@ -15,6 +15,7 @@ import {
   type AdmissionPlanLookupResponse,
   type AdmissionPlanResponse,
   type AdmissionPlanStatus,
+  type AdmissionScenario,
   type CohortResponse,
   type ConfirmAdmissionEnrollmentRequest,
   type CreateCohortRequest,
@@ -186,15 +187,31 @@ export function Admission() {
   return (
     <section className="admission-workspace">
       <header className="page-title admission-heading">
-        <h1>Phân luồng nhập học</h1>
-        {shownCapacity && (
-          <p className="admission-capacity">
-            Sĩ số phân lớp{" "}
-            <strong>
-              {shownCapacity.minimum}–{shownCapacity.maximum} SV/lớp
-            </strong>
-            <span> · {shownCapacity.reserve} suất dự bị/lớp</span>
+        <div>
+          <h1>Phân luồng nhập học</h1>
+          <p>
+            Chọn phương án phân lớp phù hợp trước khi xác nhận sinh viên nhập
+            học.
           </p>
+        </div>
+        {shownCapacity && (
+          <div
+            className="admission-capacity"
+            aria-label="Quy tắc sĩ số phân lớp"
+          >
+            <span>
+              <small>Tối thiểu mỗi lớp</small>
+              <strong>{shownCapacity.minimum} sinh viên</strong>
+            </span>
+            <span>
+              <small>Tối đa mỗi lớp</small>
+              <strong>{shownCapacity.maximum} sinh viên</strong>
+            </span>
+            <span>
+              <small>Suất dự bị mỗi lớp</small>
+              <strong>{shownCapacity.reserve} suất</strong>
+            </span>
+          </div>
         )}
       </header>
 
@@ -321,6 +338,25 @@ export function Admission() {
               báo
             </button>
           </div>
+          {plan.canSelectScenario && plan.scenarios.length > 0 && (
+            <ScenarioPicker
+              scenarios={plan.scenarios}
+              selected={plan.selectedClassCount}
+              busy={busy}
+              onSelect={(classCount) =>
+                void run(async () => {
+                  const updated = await request<AdmissionPlanResponse>(
+                    "admissionApplyScenario",
+                    plan.id,
+                    { expectedRevision: plan.revision, classCount },
+                  );
+                  setSavedPlan(updated);
+                  setConfirmation(undefined);
+                  notify(`Đã áp dụng phương án ${classCount} lớp.`);
+                })
+              }
+            />
+          )}
           <div className="admission-actions admission-plan-tools">
             {plan.canImportApplicants && (
               <button
@@ -533,6 +569,67 @@ export function Admission() {
           </fieldset>
         </PortalDialog>
       )}
+    </section>
+  );
+}
+
+function ScenarioPicker({
+  scenarios,
+  selected,
+  busy,
+  onSelect,
+}: {
+  scenarios: AdmissionScenario[];
+  selected: number | null;
+  busy: boolean;
+  onSelect: (classCount: number) => void;
+}) {
+  return (
+    <section className="admission-scenarios" aria-labelledby="scenario-heading">
+      <div className="admission-scenarios-heading">
+        <div>
+          <h3 id="scenario-heading">Chọn phương án phân lớp</h3>
+          <p>
+            Hệ thống đã tính sẵn sĩ số mục tiêu. Chọn số lớp phù hợp để áp dụng.
+          </p>
+        </div>
+        <span>{selected ? `Đang chọn ${selected} lớp` : "Chưa chọn"}</span>
+      </div>
+      <div className="admission-scenario-grid">
+        {scenarios.map((scenario) => (
+          <button
+            type="button"
+            key={scenario.classCount}
+            className={`admission-scenario${selected === scenario.classCount ? " is-selected" : ""}`}
+            aria-pressed={selected === scenario.classCount}
+            title={scenario.warnings.join(" · ") || undefined}
+            disabled={busy}
+            onClick={() => onSelect(scenario.classCount)}
+          >
+            <span className="admission-scenario-top">
+              <strong>{scenario.classCount} lớp</strong>
+              {scenario.recommended && (
+                <small className="admission-scenario-badge">
+                  Gợi ý phù hợp
+                </small>
+              )}
+            </span>
+            <span className="admission-scenario-sizes">
+              Sĩ số từng lớp: <b>{scenario.targetSizes.join(" · ")}</b>
+            </span>
+            <span
+              className="admission-scenario-status"
+              data-level={scenario.level}
+            >
+              {scenario.level === "NORMAL"
+                ? "Trong định mức"
+                : scenario.level === "RESERVE"
+                  ? `Dùng ${scenario.reserveUsed} suất dự bị`
+                  : "Có lớp dưới mức tối thiểu"}
+            </span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

@@ -1,4 +1,7 @@
-import type { FacultyResponse, TrainingTypeResponse } from "../../services/api/backendContract";
+import type {
+  FacultyResponse,
+  TrainingTypeResponse,
+} from "../../services/api/backendContract";
 import { TeachingSubjectPicker } from "./TeachingSubjectPicker";
 import {
   EditForm,
@@ -18,28 +21,46 @@ import { semesterFormName } from "../../utils/semesterValidation";
 import { names, labels, type Action, type Row } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { DataStatus, useLiveData } from "./LiveData";
-import { AdministrativeClassSelect, useAdministrativeClassScopes } from "./AdministrativeClassSelect";
+import {
+  AdministrativeClassSelect,
+  useAdministrativeClassScopes,
+} from "./AdministrativeClassSelect";
 const createSections: Partial<Record<Action["op"], Record<string, string>>> = {
   studentCreate: {
-    fullName: "Thông tin cá nhân", dateOfBirth: "Thông tin cá nhân",
-    gender: "Thông tin cá nhân", citizenId: "Thông tin cá nhân",
-    email: "Liên hệ", phone: "Liên hệ",
-    majorId: "Thông tin đào tạo", cohortId: "Thông tin đào tạo",
-    trainingType: "Thông tin đào tạo", entranceScore: "Thông tin đào tạo",
+    fullName: "Thông tin cá nhân",
+    dateOfBirth: "Thông tin cá nhân",
+    gender: "Thông tin cá nhân",
+    citizenId: "Thông tin cá nhân",
+    email: "Liên hệ",
+    phone: "Liên hệ",
+    majorId: "Thông tin đào tạo",
+    cohortId: "Thông tin đào tạo",
+    trainingType: "Thông tin đào tạo",
+    entranceScore: "Thông tin đào tạo",
     reason: "Thông tin đào tạo",
   },
   lecturerCreate: {
-    fullName: "Thông tin cá nhân", dateOfBirth: "Thông tin cá nhân",
-    email: "Thông tin cá nhân", phone: "Thông tin cá nhân", citizenId: "Thông tin cá nhân",
-    facultyId: "Thông tin công tác", recruitmentYear: "Thông tin công tác", reason: "Thông tin công tác",
+    fullName: "Thông tin cá nhân",
+    dateOfBirth: "Thông tin cá nhân",
+    email: "Thông tin cá nhân",
+    phone: "Thông tin cá nhân",
+    citizenId: "Thông tin cá nhân",
+    facultyId: "Thông tin công tác",
+    recruitmentYear: "Thông tin công tác",
+    reason: "Thông tin công tác",
   },
   semesterCreate: {
-    semesterName: "Thông tin kỳ học", registrationStart: "Thời gian đăng ký",
-    registrationEnd: "Thời gian đăng ký", startDate: "Thời gian học", endDate: "Thời gian học",
+    semesterName: "Thông tin kỳ học",
+    registrationStart: "Thời gian đăng ký",
+    registrationEnd: "Thời gian đăng ký",
+    startDate: "Thời gian học",
+    endDate: "Thời gian học",
   },
   subjectCreate: {
-    subjectCode: "Thông tin học phần", subjectName: "Thông tin học phần",
-    credits: "Khối lượng học tập", totalTeachingPeriods: "Khối lượng học tập", description: "Khối lượng học tập",
+    subjectName: "Thông tin học phần",
+    credits: "Khối lượng học tập",
+    totalTeachingPeriods: "Khối lượng học tập",
+    description: "Khối lượng học tập",
   },
 };
 const createSubmit: Partial<Record<Action["op"], string>> = {
@@ -134,9 +155,7 @@ export function ActionForm({
     action.op,
   );
   const isPrereq = action.op === "subjectSetPrerequisites";
-  const studentClassForm = ["studentCreate", "studentUpdate"].includes(
-    action.op,
-  );
+  const studentClassForm = action.op === "studentCreate";
   const scopes = useAdministrativeClassScopes(studentClassForm);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
   const [selected, setSelected] = useState<number[]>(
@@ -178,10 +197,13 @@ export function ActionForm({
     facultyRevision,
   );
   const loadTrainingTypes = useCallback(
-    () => request<TrainingTypeResponse[]>("trainingTypeOptions"), [request],
+    () => request<TrainingTypeResponse[]>("trainingTypeOptions"),
+    [request],
   );
   const trainingTypes = useLiveData(
-    action.fields.some(field => field.replace("!", "") === "trainingType") ? loadTrainingTypes : undefined,
+    action.fields.some((field) => field.replace("!", "") === "trainingType")
+      ? loadTrainingTypes
+      : undefined,
   );
   const fields: Field[] = action.fields
     .filter(
@@ -195,8 +217,16 @@ export function ActionForm({
       return {
         key,
         section: createSections[action.op]?.[key],
-        wide: !!createSections[action.op] && ["reason", "description", "semesterName"].includes(key),
-        label: ({ facultyId: "Khoa", majorId: "Ngành", cohortId: "Khóa" } as Record<string, string>)[key] ?? names[key],
+        wide:
+          !!createSections[action.op] &&
+          ["reason", "description", "semesterName"].includes(key),
+        label:
+          (
+            { facultyId: "Khoa", majorId: "Ngành", cohortId: "Khóa" } as Record<
+              string,
+              string
+            >
+          )[key] ?? names[key],
         type: fieldType(key),
         required: f.endsWith("!"),
         max:
@@ -209,20 +239,26 @@ export function ActionForm({
         step: ["targetGpa", "entranceScore"].includes(key) ? "0.01" : "1",
         options:
           key === "facultyId"
-            ? faculties?.data?.filter(item => item.active).map((item) => ({
-                value: String(item.id),
-                label: item.facultyName,
-              }))
+            ? faculties?.data
+                ?.filter((item) => item.active)
+                .map((item) => ({
+                  value: String(item.id),
+                  label: item.facultyName,
+                }))
             : key === "majorId" && studentClassForm
               ? scopes.majorOptions
               : key === "cohortId" && studentClassForm
                 ? scopes.cohortOptions
                 : key === "trainingType"
-              ? (trainingTypes?.data?.map(item => ({value: item.trainingType, label: item.label})) ?? ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
-                  value: v,
-                  label: labels[v],
-                })))
-              : undefined,
+                  ? (trainingTypes?.data?.map((item) => ({
+                      value: item.trainingType,
+                      label: item.label,
+                    })) ??
+                    ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
+                      value: v,
+                      label: labels[v],
+                    })))
+                  : undefined,
       };
     });
   function parse(f: FormData) {
@@ -255,10 +291,12 @@ export function ActionForm({
         raw === initial(k, row)
       )
         continue;
-      if (
+      const limitedReason =
         (k === "reason" &&
-          ["studentCreate", "lecturerCreate"].includes(action.op) &&
-          raw.length > 500) ||
+          ["studentCreate", "lecturerCreate"].includes(action.op)) ||
+        k === "statusReason";
+      if (
+        (limitedReason && raw.length > 500) ||
         (["fullName", "email", "citizenId", "phone"].includes(k) &&
           raw.length > 255)
       )
@@ -266,9 +304,9 @@ export function ActionForm({
       if (!raw) {
         if (action.op === "studentUpdate" && ["email", "fullName"].includes(k))
           err[k] = "Vui lòng nhập thông tin hợp lệ.";
-        if (action.op === "studentUpdate" && ["phone", "citizenId"].includes(k))
-          body[k] = "";
         if (action.op === "myStudentUpdate") body[k] = null;
+        else if (action.op === "subjectUpdate" && k === "description")
+          body[k] = null;
         else if (
           [
             "academicWarningReason",
@@ -300,7 +338,7 @@ export function ActionForm({
           (k === "maxCapacity" &&
             capacity?.data &&
             n > capacity.data.maximumCapacity) ||
-          (k === "targetGpa" && action.op === "myStudentUpdate" && n > 4)
+          (k === "targetGpa" && (n > 4 || !/^\d+(?:\.\d{1,2})?$/.test(raw)))
         )
           err[k] = "Giá trị ngoài phạm vi cho phép.";
         body[k] = n;
@@ -344,7 +382,9 @@ export function ActionForm({
       {studentClassForm && scopes.error && (
         <p role="alert">
           {scopes.error}{" "}
-          <button type="button" className="btn" onClick={scopes.retry}>Tải lại ngành và khóa</button>
+          <button type="button" className="btn" onClick={scopes.retry}>
+            Tải lại ngành và khóa
+          </button>
         </p>
       )}
       {action.op === "lecturerCreate" && (
@@ -394,26 +434,15 @@ export function ActionForm({
             studentClassForm
               ? (data) =>
                   setClassScope({
-                    majorId: String(
-                      data.get(
-                        action.op === "studentCreate"
-                          ? "majorId"
-                          : "lookupMajorId",
-                      ) ?? "",
-                    ),
-                    cohortId: String(
-                      data.get(
-                        action.op === "studentCreate"
-                          ? "cohortId"
-                          : "lookupCohortId",
-                      ) ?? "",
-                    ),
+                    majorId: String(data.get("majorId") ?? ""),
+                    cohortId: String(data.get("cohortId") ?? ""),
                   })
               : undefined
           }
           close={cancel}
           submit={
-            createSubmit[action.op] ?? (isPrereq
+            createSubmit[action.op] ??
+            (isPrereq
               ? "Lưu môn tiên quyết"
               : action.fields.length
                 ? "Lưu thay đổi"
@@ -426,9 +455,7 @@ export function ActionForm({
               action.op === "studentCreate" &&
               !f.get("administrativeClassId")
             )
-              errors._form = [
-                "Chọn ngành, khóa và lớp hành chính hợp lệ.",
-              ];
+              errors._form = ["Chọn ngành, khóa và lớp hành chính hợp lệ."];
             return errors;
           }}
           save={async (f) => {
@@ -455,46 +482,24 @@ export function ActionForm({
         >
           {studentClassForm && (
             <section className="student-class-picker">
-              <h3>
-                {action.op === "studentUpdate"
-                  ? "Chuyển lớp hành chính (không bắt buộc)"
-                  : "Chọn lớp hành chính"}
-              </h3>
-              {action.op === "studentUpdate" && (
-                <>
-                  <p>
-                    Lớp hiện tại: {String(row.className ?? "Chưa có lớp")}. Chỉ
-                    chọn lớp mới khi muốn thay đổi.
-                  </p>
-                  <div className="academic-fields">
-                    <label>
-                      Ngành
-                      <select name="lookupMajorId">
-                        <option value="">Chọn ngành</option>
-                        {scopes.majorOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                    </label>
-                    <label>
-                      Khóa
-                      <select name="lookupCohortId">
-                        <option value="">Chọn khóa</option>
-                        {scopes.cohortOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                </>
-              )}
+              <h3>Chọn lớp hành chính</h3>
               <label>
-                Lớp hành chính{action.op === "studentCreate" ? " *" : ""}
+                Lớp hành chính *
                 <AdministrativeClassSelect
                   key={`${classScope.majorId}:${classScope.cohortId}`}
                   majorId={classScope.majorId}
                   cohortId={classScope.cohortId}
                   name="administrativeClassId"
-                  required={action.op === "studentCreate"}
+                  required
                 />
               </label>
             </section>
+          )}
+          {action.op === "studentUpdate" && (
+            <p className="muted">
+              Chuyển lớp và đánh giá cảnh báo học vụ chưa được hỗ trợ trong biểu
+              mẫu này.
+            </p>
           )}
           {lecturerSubjects && (
             <section>

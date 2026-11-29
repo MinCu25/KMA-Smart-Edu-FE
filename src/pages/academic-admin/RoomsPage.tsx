@@ -19,6 +19,7 @@ import type {
 } from "../../services/api/backendContract";
 import {
   demoRoom,
+  roomCodeFor,
   roomInput,
   searchRooms,
   validateRoom,
@@ -120,18 +121,18 @@ export default function RoomsPage() {
     },
     async save(body, id) {
       const old = id === undefined ? undefined : find(id);
-      const roomNumber = body.roomNumber ?? body.roomCode.split("-")[0];
+      const roomCode = roomCodeFor(body);
       const others = a.rooms.filter((r) => r.id !== id);
-      if (others.some((r) => r.roomCode.toUpperCase() === body.roomCode))
+      if (others.some((r) => r.roomCode.toUpperCase() === roomCode))
         throw new ApiError("Trùng mã phòng.", 409, 4327, [
-          { field: "roomCode", message: "Mã phòng đã được sử dụng." },
+          { field: "roomNumber", message: "Vị trí này đã có phòng." },
         ]);
       if (
         others.some(
           (r) =>
             (r.campus ?? "").toUpperCase() === (body.campus ?? "") &&
             r.buildingCode.toUpperCase() === body.buildingCode &&
-            r.roomNumber === roomNumber,
+            r.roomNumber === body.roomNumber,
         )
       )
         throw new ApiError("Trùng vị trí phòng.", 409, 4328, [
@@ -141,8 +142,7 @@ export default function RoomsPage() {
       const record = {
         ...old,
         ...body,
-        campus: body.campus ?? "",
-        roomNumber,
+        roomCode,
         id: id ?? Math.max(0, ...a.rooms.map((r) => r.id)) + 1,
         status: old?.status ?? "ACTIVE",
         roomType: old?.roomType ?? "LECTURE",
@@ -150,7 +150,7 @@ export default function RoomsPage() {
       a.setRooms((rows) =>
         old ? rows.map((r) => (r.id === id ? record : r)) : [...rows, record],
       );
-      if (old && old.roomCode !== body.roomCode)
+      if (old && old.roomCode !== roomCode)
         a.setData((data) => ({
           ...data,
           classes: data.classes.map((c) => ({
@@ -159,9 +159,9 @@ export default function RoomsPage() {
               s.roomCode === old.roomCode
                 ? {
                     ...s,
-                    roomCode: body.roomCode,
+                    roomCode,
                     buildingCode: body.buildingCode,
-                    roomNumber,
+                    roomNumber: body.roomNumber,
                   }
                 : s,
             ),
@@ -194,6 +194,7 @@ const fieldNames = {
   capacity: "Sức chứa",
 } as const;
 const keys = Object.keys(fieldNames) as (keyof typeof fieldNames)[];
+const formKeys = keys.filter((key) => key !== "roomCode");
 const modes = {
   create: "Thêm phòng học",
   edit: "Cập nhật phòng",
@@ -220,7 +221,7 @@ function presentError(error: unknown): never {
     }
     const field =
       error.code === 4327 || error.code === 4329
-        ? "roomCode"
+        ? "roomNumber"
         : error.code === 4328
           ? "roomNumber"
           : undefined;
@@ -306,21 +307,19 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
     select({ mode, id });
   }
   const close = () => closePortalDialog(dialog.current, () => select(undefined));
-  const fields: Field[] = keys.map((key) => ({
+  const fields: Field[] = formKeys.map((key) => ({
     key,
     label: fieldNames[key],
-    required: ["roomCode", "roomName", "buildingCode", "capacity"].includes(
+    required: ["roomName", "campus", "buildingCode", "roomNumber", "capacity"].includes(
       key,
     ),
     value: room?.[key],
     type: key === "capacity" ? "number" : "text",
     ...(key === "capacity" ? { min: 1, max: 2147483647 } : {}),
     hint:
-      key === "roomCode"
-        ? "Ví dụ 102-TA1"
-        : key === "roomNumber"
-          ? "Để trống để lấy số phòng từ mã phòng."
-          : undefined,
+      key === "roomNumber"
+        ? "Chỉ nhập chữ số. Mã phòng sẽ được tạo từ cơ sở – tòa nhà – số phòng."
+        : undefined,
   }));
   const editing = sel?.mode === "create" || sel?.mode === "edit";
   return (
@@ -545,7 +544,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
               fields={sel.mode === "create"
                 ? fields.map((field) => ({
                     ...field,
-                    section: ["roomCode", "roomName"].includes(field.key)
+                    section: field.key === "roomName"
                       ? "Thông tin phòng"
                       : "Vị trí và sức chứa",
                   }))

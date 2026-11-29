@@ -13,6 +13,11 @@
   color: #591b2e;
   font-size: 1.4rem;
 }
+.opening-heading p {
+  margin: 0.3rem 0 0;
+  color: #566276;
+  font-size: 0.9rem;
+}
 .opening-term-tools {
   display: flex;
   align-items: flex-end;
@@ -34,6 +39,34 @@
   overflow: hidden;
   border: 1px solid #dbe0e8;
   border-radius: 0.5rem;
+}
+.opening-suggestions > summary {
+  padding: 0.875rem 1rem;
+  color: #591b2e;
+  font-weight: 700;
+  cursor: pointer;
+}
+.opening-suggestions .table-scroll {
+  max-height: 17rem;
+  overflow: auto;
+}
+.opening-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.opening-created {
+  margin: 0.75rem 0;
+}
+.opening-created > summary {
+  color: #591b2e;
+  font-weight: 700;
+  cursor: pointer;
+}
+.opening-created .table-scroll {
+  max-height: 18rem;
+  overflow: auto;
 }
 .opening-suggestions header {
   display: flex;
@@ -90,6 +123,23 @@
   border-radius: 10px;
   background: #fff;
 }
+.opening-subject-list {
+  max-height: min(33rem, 58dvh);
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+.opening-form .portal-dialog .opening-subject-list {
+  max-height: none;
+  overflow: visible;
+}
+.opening-batch-summary {
+  margin: 0;
+  color: #566276;
+  font-size: 0.85rem;
+}
+.opening-batch-summary strong {
+  color: #591b2e;
+}
 .opening-subject-heading {
   display: flex;
   align-items: center;
@@ -117,6 +167,27 @@
 .opening-subject-select,
 .opening-capacities {
   min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+.opening-capacity-details {
+  grid-column: 1 / -1;
+}
+.opening-capacity-details > summary {
+  color: #741426;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.opening-capacity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.7rem;
+}
+.opening-capacity-grid input {
+  width: 100%;
 }
 .opening-subject-select select {
   width: 100%;
@@ -171,6 +242,7 @@
 }
 .opening-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
   padding-top: 18px;
@@ -197,6 +269,9 @@
   }
   .opening-form .opening-row {
     flex-wrap: wrap;
+  }
+  .opening-capacities {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .opening-success {

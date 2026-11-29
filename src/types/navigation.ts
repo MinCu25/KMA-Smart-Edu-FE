@@ -15,6 +15,7 @@ export type Page =
   | "teachers"
   | "subjects"
   | "classes"
+  | "class-planning"
   | "rooms"
   | "terms"
   | "lecturer-dashboard"
@@ -33,4 +34,4 @@ export type Page =
   | "system-password";
 export type Navigate = (page: Page) => void;
 export type PageProps = { onNavigate: Navigate };
-export type NavigationItem = { id: Page; label: string };
+export type NavigationItem = { id: Page; label: string; shortLabel?: string };

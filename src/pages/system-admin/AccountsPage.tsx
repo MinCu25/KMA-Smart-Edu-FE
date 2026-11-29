@@ -1,6 +1,6 @@
 import { useErrorToast } from "../../hooks/useErrorToast";
 import { readAllPages, useLiveRequest } from "../live/client";
-import { Users, GraduationCap, BookOpen, UserCog } from "lucide-react";
+import { Users, GraduationCap, BookOpen, UserCog, Shield } from "lucide-react";
 import "./accounts.css";
 import { useAcademic } from "../../context/AcademicContext";
 import { useEffect, useState } from "react";
@@ -8,7 +8,19 @@ import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useFormErrors } from "../../hooks/useFormErrors";
+import { Detail } from "../../components/academic-admin/AcademicUI";
 import type { ResetPasswordRequest, UserInfoResponse } from "../../types/dto";
+import type {
+  UserAccountDetailResponse,
+  UserAccountSummaryResponse,
+} from "../../services/api/backendContract";
+type AccountRow = {
+  id: number;
+  username: string;
+  role: string;
+  status: string;
+  fullName?: string | null;
+};
 const roles: Record<string, string> = {
   STUDENT: "Sinh viên",
   LECTURER: "Giảng viên",
@@ -65,9 +77,12 @@ function AccountScreen({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [modal, setModal] = useState<{
-    user: UserInfoResponse;
+    user: AccountRow;
     mode: "lock" | "reset";
   } | null>(null);
+  const [detail, setDetail] = useState<
+    UserAccountDetailResponse | UserInfoResponse | null
+  >(null);
   const [pending, setPending] = useState(false);
   const form = useFormErrors((f): Record<string, string[]> =>
     modal?.mode === "lock"
@@ -78,7 +93,7 @@ function AccountScreen({
         }
       : {},
   );
-  const [remote, setRemote] = useState<UserInfoResponse[]>(),
+  const [remote, setRemote] = useState<UserAccountSummaryResponse[]>(),
     [error, setError] = useState(""),
     [revision, refresh] = useState(0);
   useErrorToast(error);
@@ -88,7 +103,7 @@ function AccountScreen({
     setRemote(undefined);
     setError("");
     const timer = setTimeout(() => {
-      readAllPages<UserInfoResponse>(
+      readAllPages<UserAccountSummaryResponse>(
         request,
         "adminUsersSearch",
         new URLSearchParams({
@@ -110,10 +125,12 @@ function AccountScreen({
       clearTimeout(timer);
     };
   }, [live, request, query, revision]);
-  const source = live ? (remote ?? []) : users;
+  const source: AccountRow[] = live ? (remote ?? []) : users;
   const filtered = source.filter(
     (u) =>
-      normalize(u.username + " " + u.fullName).includes(normalize(query)) &&
+      normalize(u.username + (live ? "" : " " + (u.fullName ?? ""))).includes(
+        normalize(query),
+      ) &&
       (!role || u.role === role) &&
       (!status || u.status === status),
   );
@@ -128,17 +145,33 @@ function AccountScreen({
     setStatus("");
     setPage(1);
   }
-  async function open(user: UserInfoResponse, mode: "lock" | "reset") {
+  async function open(user: AccountRow, mode: "lock" | "reset") {
     form.reset();
     try {
-      const detail = live ? await request<UserInfoResponse>("adminUserGet", user.id) : user;
-      setModal({ user: detail, mode });
-    } catch (e) { notifyError((e as Error).message); }
+      const account = live
+        ? await request<UserAccountDetailResponse>("adminUserGet", user.id)
+        : user;
+      setModal({ user: account, mode });
+    } catch (e) {
+      notifyError((e as Error).message);
+    }
   }
-  function unlock(user: UserInfoResponse) {
+  async function showDetail(user: AccountRow) {
+    try {
+      const account = live
+        ? await request<UserAccountDetailResponse>("adminUserGet", user.id)
+        : users.find((item) => item.id === user.id);
+      if (account) setDetail(account);
+    } catch (e) {
+      notifyError(
+        e instanceof Error ? e.message : "Không tải được chi tiết tài khoản.",
+      );
+    }
+  }
+  function unlock(user: AccountRow) {
     setDialog({
       title: `Mở khóa ${user.username}?`,
-      body: `Cho phép ${user.fullName} đăng nhập trở lại.`,
+      body: `Cho phép ${user.fullName || user.username} đăng nhập trở lại.`,
       confirm: "Mở khóa",
       action: async () => {
         if (live) {
@@ -177,6 +210,7 @@ function AccountScreen({
             { value: "STUDENT", label: "Sinh viên", Icon: GraduationCap },
             { value: "ACADEMIC_ADMIN", label: "Admin học vụ", Icon: UserCog },
             { value: "LECTURER", label: "Giảng viên", Icon: BookOpen },
+            { value: "SYSTEM_ADMIN", label: "Admin hệ thống", Icon: Shield },
           ].map(({ value, label, Icon }) => (
             <button
               key={value}
@@ -211,27 +245,23 @@ function AccountScreen({
               }}
             />
           </label>
-          {!live && (
-            <>
-              <label>
-                Trạng thái
-                <select
-                  value={status}
-                  onChange={(e) => {
-                    setStatus(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">Tất cả trạng thái</option>
-                  {Object.entries(statuses).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
+          <label>
+            Trạng thái
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả trạng thái</option>
+              {Object.entries(statuses).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button className="btn" onClick={clear}>
             Xóa bộ lọc
           </button>
@@ -248,7 +278,7 @@ function AccountScreen({
               <tr>
                 {[
                   "Tên đăng nhập",
-                  "Họ tên",
+                  ...(!live ? ["Họ tên"] : []),
                   "Vai trò",
                   "Trạng thái",
                   "Thao tác",
@@ -261,7 +291,7 @@ function AccountScreen({
               {visible.map((u) => (
                 <tr key={u.id}>
                   <td className="code-text">{u.username}</td>
-                  <td>{u.fullName || "—"}</td>
+                  {!live && <td>{u.fullName || "—"}</td>}
                   <td>{roles[u.role] ?? u.role}</td>
                   <td>
                     <span
@@ -272,6 +302,12 @@ function AccountScreen({
                   </td>
                   <td>
                     <div className="management-actions">
+                      <button
+                        className="btn"
+                        onClick={() => void showDetail(u)}
+                      >
+                        Xem
+                      </button>
                       {u.status === "LOCKED" ? (
                         <button className="btn" onClick={() => unlock(u)}>
                           Mở khóa
@@ -382,6 +418,44 @@ function AccountScreen({
           </div>
         </div>
       </section>
+      {detail && (
+        <div className="dialog-backdrop">
+          <section
+            className="dialog record-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Chi tiết tài khoản ${detail.username}`}
+          >
+            <h2>Chi tiết tài khoản · {detail.username}</h2>
+            <Detail
+              items={[
+                ["Họ tên", detail.fullName || "—"],
+                ["Email", detail.email || "—"],
+                ["Vai trò", roles[detail.role] ?? detail.role],
+                ["Trạng thái", statuses[detail.status] ?? detail.status],
+                ["Cần đổi mật khẩu", detail.firstLogin ? "Có" : "Không"],
+                ...("phone" in detail
+                  ? ([["Số điện thoại", detail.phone || "—"]] as [
+                      string,
+                      unknown,
+                    ][])
+                  : []),
+                ...("createdAt" in detail
+                  ? ([["Ngày tạo", detail.createdAt || "—"]] as [
+                      string,
+                      unknown,
+                    ][])
+                  : []),
+              ]}
+            />
+            <div className="dialog-actions">
+              <button className="btn" onClick={() => setDetail(null)}>
+                Đóng
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {modal && (
         <div className="dialog-backdrop">
           <section

@@ -18,6 +18,12 @@
   letter-spacing: normal;
 }
 
+.course-grade-intro {
+  margin: -0.75rem 0 1.25rem;
+  color: #526175;
+  font-size: 0.875rem;
+}
+
 .course-grade-filters {
   display: grid;
   grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);

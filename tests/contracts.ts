@@ -407,17 +407,76 @@ console.log(
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppProviders } from "../src/app/AppProviders";
-import { AppRoutes } from "../src/routes/AppRoutes";
-import { academicAdminNavigation } from "../src/config/navigation";
+import { AppRoutes, pageRoles } from "../src/routes/AppRoutes";
+import { catalog } from "../src/pages/live/catalog";
+import { ActionForm } from "../src/pages/live/ActionForm";
+import {
+  academicAdminNavigation,
+  lecturerNavigation,
+  studentNavigation,
+  systemNavigation,
+  roleHome,
+} from "../src/config/navigation";
 import AdminLayout from "../src/layouts/AdminLayout";
 import StudentLayout from "../src/layouts/StudentLayout";
+import { PortalAccount } from "../src/components/common/PortalAccount";
 import LoginPage from "../src/pages/auth/LoginPage";
+import { ClassPlanningPage } from "../src/pages/live/ClassPlanningPage";
+import { LiveAccountPage } from "../src/pages/auth/LiveAccountPage";
 import {
   baseValidation,
   personFields,
 } from "../src/components/academic-admin/AcademicUI";
 assert.ok(!academicAdminNavigation.some((x) => x.id === "academic-dashboard"));
+assert.equal(roleHome.student, "schedule");
+assert.equal(roleHome.lecturer, "teaching-schedule");
+assert.deepEqual(catalog.admin.actions[0].fields, [
+  "fullName", "dateOfBirth", "email", "phone", "citizenId", "targetGpa", "statusReason",
+]);
+assert.ok(!catalog.admin.filters.includes("academicWarningStatus"));
+assert.ok(!catalog.subjects.create?.fields.includes("subjectCode!"));
+assert.ok(catalog.classes.status?.includes("CLOSED COMPLETED"));
+for (const [role, items] of [
+  ["academic-admin", academicAdminNavigation],
+  ["student", studentNavigation],
+  ["lecturer", lecturerNavigation],
+  ["system-admin", systemNavigation],
+] as const) {
+  assert.equal(new Set(items.map((item) => item.id)).size, items.length);
+  for (const item of items) assert.equal(pageRoles[item.id], role);
+}
 const navigate = () => {};
+for (const role of ["student", "lecturer", "academic-admin", "system-admin"] as const) {
+  const html = renderToStaticMarkup(
+    React.createElement(PortalAccount, {
+      role,
+      name: "Người dùng kiểm thử",
+      onChangePassword: navigate,
+      onLogout: navigate,
+    }),
+  );
+  assert.equal((html.match(/Đổi mật khẩu/g) ?? []).length, 1);
+  assert.equal((html.match(/Đăng xuất/g) ?? []).length, 1);
+}
+for (const [action, forbidden] of [
+  [catalog.admin.actions[0], ["administrativeClassId", "academicWarningStatus", "academicWarningReason"]],
+  [catalog.subjects.create!, ["subjectCode"]],
+] as const) {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      AppProviders,
+      null,
+      React.createElement(ActionForm, {
+        action,
+        row: { id: 1 },
+        done: navigate,
+        cancel: navigate,
+      }),
+    ),
+  );
+  for (const field of forbidden)
+    assert.ok(!html.includes(`name="${field}"`), `${action.op} excludes ${field}`);
+}
 for (const screen of [
   React.createElement(AdminLayout, {
     page: "course-grades",
@@ -445,16 +504,32 @@ for (const screen of [
   assert.match(html, /src="\/home\/assets\/eduhub-logo\.png"/);
   assert.match(html, /EduHub/);
   assert.doesNotMatch(html, /KMA|Học viện Kỹ thuật Mật mã|Academy of Cryptography Techniques/i);
+  if (html.includes('class="academic-account"')) {
+    assert.match(html, /academic-account-actions/);
+    const navigation = html.match(/<nav\b[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.doesNotMatch(navigation, /Đổi mật khẩu|Đăng xuất/);
+  }
+  if (html.includes('aria-label="Các chức năng học vụ"')) {
+    for (const item of academicAdminNavigation.filter(
+      (entry) => entry.id !== "academic-password",
+    ))
+      assert.ok(html.includes(`data-page="${item.id}"`), `${item.id} visible in header`);
+    assert.doesNotMatch(html, /academic-nav-dropdown|academic-nav-group-trigger/);
+  }
 }
 
 for (const page of [
+  "academic",
+  "profile",
   "admin",
   "admissions",
+  "course-grades",
   "teachers",
   "subjects",
   "rooms",
   "terms",
   "classes",
+  "class-planning",
   "academic-timetable",
   "knowledge",
   "register",
@@ -476,6 +551,8 @@ for (const page of [
   );
   if (page.startsWith("chat")) {
     assert.match(html, /<iframe[^>]+src="\/eduhub-ai-advisor-v7\.6\.html"/);
+  } else if (page === "academic" || page === "profile") {
+    assert.ok(html.trim(), `Page ${page} renders content`);
   } else {
     assert.ok(html.includes("<h1>"), `Page ${page} renders heading`);
   }
@@ -484,6 +561,33 @@ for (const page of [
     assert.ok(!html.includes("<th>Chi tiết</th>"));
   }
 }
+for (const item of academicAdminNavigation.filter(
+  (entry) => entry.id !== "academic-password",
+)) {
+  const html = renderToStaticMarkup(
+    React.createElement(
+      AppProviders,
+      null,
+      React.createElement(LiveAccountPage, {
+        page: item.id,
+        onNavigate: navigate,
+      }),
+    ),
+  );
+  assert.match(html, /<h[12]>/, `Live page ${item.id} renders heading`);
+  assert.doesNotMatch(html, /đang chờ API từ backend/);
+}
+const livePlanning = renderToStaticMarkup(
+  React.createElement(
+    AppProviders,
+    null,
+    React.createElement(ClassPlanningPage, { onNavigate: navigate }),
+  ),
+);
+assert.match(livePlanning, /Xếp lịch học phần/);
+assert.match(livePlanning, /Chọn kỳ học đã tạo/);
+assert.match(livePlanning, /Quản lý kỳ học/);
+assert.equal(academicAdminNavigation.find((item) => item.id === "terms")?.label, "Kỳ học");
 const badPerson = new FormData();
 badPerson.set("email", "invalid");
 badPerson.set("phone", "123");
@@ -1045,19 +1149,20 @@ console.log(
 
 import { readFileSync } from "node:fs";
 import { ENDPOINTS } from "../src/services/api/backendContract";
-import { legacyRoomCodes, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
+import { legacyRoomCodes, roomCodeFor, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
 const integrationDocs = readFileSync("docs/LIVE_API_COVERAGE.md","utf8");
 const documented = Array.from(integrationDocs.matchAll(/\|\s*(GET|POST|PUT|PATCH|DELETE)\s*\|\s*`(\/api\/v1\/[^`]+)`/g), m=>m[1]+" "+m[2].replace(/\{[^}]+\}/g,"7"));
 const implemented = Object.entries(ENDPOINTS).map(([name,e])=>e.method+" "+(typeof e.url==="string"?e.url:(e.url as (id:number|string)=>string)(name === "admissionApplicantUpdate" || name === "admissionApplicantDelete" ? "7/applicants/7" : 7)));
 assert.deepEqual(implemented.sort(),documented.sort());
 const roomForm=new FormData();
-for(const [key,value] of Object.entries({roomCode:" 102-ta1 ",roomName:" Phòng 102 ",campus:"cs1",buildingCode:"ta1",capacity:"100"})) roomForm.set(key,value);
+for(const [key,value] of Object.entries({roomName:" Phòng 102 ",campus:"cs1",buildingCode:"ta1",roomNumber:" 102 ",capacity:"100"})) roomForm.set(key,value);
 const payload=roomInput(roomForm);
-assert.equal(payload.roomCode,"102-TA1");
+assert.equal(roomCodeFor(payload),"CS1-TA1-102");
 assert.equal(payload.campus,"CS1");
-assert(!("roomType" in payload || "roomNumber" in payload));
+assert.equal(payload.roomNumber,"102");
+assert(!("roomType" in payload || "roomCode" in payload));
 assert.deepEqual(validateRoom(payload,{}),{});
-const invalidRoom=validateRoom({...payload,buildingCode:"B",roomNumber:"2",capacity:1.5},{});
+const invalidRoom=validateRoom({...payload,buildingCode:"B-",roomNumber:"2A",capacity:1.5},{});
 assert.deepEqual(Object.keys(invalidRoom).sort(),["buildingCode","capacity","roomNumber"]);
 const oldRoom={id:7,roomCode:"A201",buildingCode:"A",roomNumber:"201",roomName:"Phòng 201",roomType:"LECTURE",campus:"CS1",capacity:105,status:"ACTIVE" as const};
 assert.equal(legacyRoomCodes([oldRoom]).get("A201"),"201-A");

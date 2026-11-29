@@ -280,6 +280,13 @@ export interface CreateAdmissionPlanFromFileForm extends AdmissionScopeQuery {
 export interface ImportAdmissionApplicantsForm {
   file: File;
   expectedRevision: number; // File chỉ gồm người bổ sung; giữ dữ liệu cũ trước/sau ENROLLED.
+  // Còn hồ sơ chờ thì response về DRAFT, bỏ lựa chọn/phân bổ cũ và yêu cầu người dùng chọn lại kịch bản.
+}
+export interface ApplyAdmissionScenarioRequest {
+  expectedRevision: number; // Số nguyên JSON không âm từ plan đang xem; stale trả 409/4132.
+  classCount: number; // Số nguyên JSON 1..99 thuộc scenarios; BE tự tính targetSizes và phân bổ, không nhận field khác.
+  // Lần đầu áp dụng tạo mới các lớp; phần lớp cần mở thêm luôn tạo mới, không chọn lớp trống ngoài plan.
+  // Chọn lại có thể giữ lớp đã thuộc chính plan; lớp có ENROLLED luôn được bảo toàn.
 }
 export interface AdmissionPlanLookupResponse {
   majorId: ID;
@@ -330,7 +337,7 @@ export interface AdmissionScenario {
   insufficientRooms: boolean;
   suitableRooms: number;
   requiredRoomCapacity: number;
-  recommended: boolean;
+  recommended: boolean; // Nhãn gợi ý duy nhất; FE không tự áp dụng, người dùng bấm chọn.
   warnings: string[];
 }
 export interface AdmissionClassPreview {
@@ -373,14 +380,15 @@ export interface AdmissionPlanResponse {
   totalStudents: number;
   capacity: AdmissionCapacity;
   state: AdmissionPlanStatus;
-  selectedClassCount: Nullable<number>;
-  scenarios: AdmissionScenario[];
-  classes: AdmissionClassPreview[];
+  selectedClassCount: Nullable<number>; // Null khi chưa chọn hoặc đầu vào thay đổi và còn hồ sơ chờ.
+  scenarios: AdmissionScenario[]; // Mỗi classCount một lần; các lựa chọn giữ nguyên lớp của người ENROLLED.
+  classes: AdmissionClassPreview[]; // Upload mới: []; sau bỏ lựa chọn chỉ giữ lớp ENROLLED; áp dụng trả bản phân bổ mới.
   applicants: AdmissionApplicantResponse[];
   averageScoreDifference: number;
   warnings: string[];
   canConfirm: boolean;
   confirmationBlockReasons: string[];
+  canSelectScenario: boolean; // Còn VALID/FAILED, có kịch bản và không CONFIRMING/CONFIRMED; API ghi kiểm tra lại.
   canImportApplicants: boolean;
   canViewEmailProgress: boolean;
 }
@@ -972,6 +980,10 @@ export interface StudentCurriculumResponse {
 
 // Lịch tuần — xác định danh tính từ principal, chưa áp quyền role cho các route này.
 export interface WeeklyTimetableQuery { weekStartDate: LocalDate; } // Thứ Hai, tuần phải giao ngày kỳ.
+export interface ModuleClassWeeklyTimetableQuery extends WeeklyTimetableQuery {
+  moduleClassCode: string; // Bắt buộc cho semesterWeekly; khớp chính xác sau trim, không phân biệt hoa thường.
+  // Nhập mã nghiệp vụ, không dùng ID; thiếu/trống trả 400/1001, không thuộc kỳ hoặc đã hủy/ẩn trả 404/4301.
+}
 export interface WeeklySessionResponse {
   scheduleId: ID;
   moduleClassId: ID;
@@ -1441,9 +1453,9 @@ export const API_URLS = {
   admissions: {
     configuration: API_BASE_PATH + "/student-admissions/configuration",
     template: API_BASE_PATH + "/student-admissions/template",
-    planByScope: API_BASE_PATH + "/student-admissions/plans/by-scope", // GET majorId/cohortId.
+    planByScope: API_BASE_PATH + "/student-admissions/plans/by-scope", // GET majorId/cohortId; mở hoặc tải lại plan đầy đủ.
     createPlanFromFile: API_BASE_PATH + "/student-admissions/plans/import",
-    planDetail: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId),
+    applyScenario: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/scenario", // POST ApplyAdmissionScenarioRequest, trả PREVIEWED và revision mới.
     importApplicants: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/applicants",
     adjustAssignments: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/allocation",
     confirmEnrollment: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/confirm",
@@ -1510,7 +1522,7 @@ export const API_URLS = {
   timetables: {
     studentWeekly: (semesterId: ID) => API_BASE_PATH + "/students/me/semesters/" + encodePathId(semesterId) + "/timetable",
     lecturerWeekly: (semesterId: ID) => API_BASE_PATH + "/lecturers/me/semesters/" + encodePathId(semesterId) + "/timetable",
-    semesterWeekly: (semesterId: ID) => API_BASE_PATH + "/semesters/" + encodePathId(semesterId) + "/weekly-timetable",
+    semesterWeekly: (semesterId: ID) => API_BASE_PATH + "/semesters/" + encodePathId(semesterId) + "/weekly-timetable", // GET ModuleClassWeeklyTimetableQuery; chỉ trả lịch lớp khớp mã trong kỳ.
     createPlan: (semesterId: ID) => API_BASE_PATH + "/semesters/" + encodePathId(semesterId) + "/timetable-plans",
     planDetail: (planId: ID) => API_BASE_PATH + "/timetable-plans/" + encodePathId(planId),
     stopPlan: (planId: ID) => API_BASE_PATH + "/timetable-plans/" + encodePathId(planId) + "/stop",

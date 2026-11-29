@@ -181,6 +181,12 @@
   font-size: 14px;
   margin: 8px 0;
 }
+.page-title > .badge {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+}
 .management-actions {
   flex-wrap: wrap;
 }

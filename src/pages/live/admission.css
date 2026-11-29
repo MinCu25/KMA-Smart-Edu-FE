@@ -7,20 +7,42 @@
 }
 
 .academic-portal .admission-heading {
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.3rem 1.25rem;
+  gap: 0.75rem 1.25rem;
   margin: 0;
+}
+
+.admission-heading > div:first-child p {
+  margin: 0.25rem 0 0;
+  color: var(--admission-muted);
+  font-size: 0.9rem;
 }
 
 .academic-portal .admission-heading .admission-capacity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin: 0;
-  font-size: 0.85rem;
 }
 
+.admission-capacity > span {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 7.7rem;
+  padding: 0.42rem 0.65rem;
+  border: 1px solid #e6dce0;
+  border-radius: 5px;
+  background: #fff;
+  line-height: 1.25;
+}
+.admission-capacity small {
+  color: var(--admission-muted);
+  font-size: 0.72rem;
+}
 .admission-capacity strong {
-  margin-inline-start: 0.25rem;
   color: var(--admission-accent);
+  font-size: 0.85rem;
 }
 
 .admission-scope,
@@ -106,6 +128,109 @@
   margin-top: 0.85rem;
   padding-top: 0.85rem;
   border-top: 1px solid var(--admission-line);
+}
+
+.admission-scenarios {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--admission-line);
+}
+.admission-scenarios-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.admission-scenarios-heading h3 {
+  margin: 0;
+  color: #631a2c;
+  font-size: 1rem;
+}
+.admission-scenarios-heading p {
+  margin: 0.25rem 0 0;
+  color: var(--admission-muted);
+  font-size: 0.82rem;
+}
+.admission-scenarios-heading > span {
+  color: var(--admission-accent);
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.admission-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.65rem;
+}
+.admission-scenario {
+  display: grid;
+  align-content: start;
+  gap: 0.7rem;
+  min-height: 115px;
+  padding: 0.8rem;
+  border: 1px solid var(--admission-line);
+  border-radius: 5px;
+  background: #fafbfc;
+  color: #364255;
+  text-align: left;
+  cursor: pointer;
+}
+.admission-scenario:hover,
+.admission-scenario.is-selected {
+  border-color: #b88591;
+  background: #fff7f8;
+}
+.admission-scenario.is-selected {
+  box-shadow: 0 0 0 2px #941b2e22;
+}
+.admission-scenario-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+.admission-scenario-top strong {
+  color: #631a2c;
+  font-size: 1.08rem;
+}
+.admission-scenario-badge {
+  padding: 0.25rem 0.45rem;
+  border-radius: 3px;
+  background: #f4e3e7;
+  color: #861d34;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.admission-scenario-sizes {
+  color: #566477;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.admission-scenario-sizes b {
+  color: #313c4d;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.admission-scenario-status {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  background: #eaf4ed;
+  color: #24603e;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.admission-scenario-status[data-level="RESERVE"] {
+  background: #fff1d5;
+  color: #79510c;
+}
+.admission-scenario-status[data-level="BELOW_MINIMUM"] {
+  background: #fae8ec;
+  color: #8a2033;
 }
 
 .admission-status {

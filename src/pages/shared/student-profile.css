@@ -53,8 +53,18 @@
 .student-profile-forms {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: 16px;
+}
+
+.student-profile-forms > .card,
+.student-profile-forms > .card > form {
+  display: flex;
+  flex-direction: column;
+}
+
+.student-profile-forms > .card > form {
+  flex: 1;
 }
 
 .student-profile-fields {
@@ -70,7 +80,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--profile-line);
 }

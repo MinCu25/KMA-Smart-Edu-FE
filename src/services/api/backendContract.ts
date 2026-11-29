@@ -60,6 +60,10 @@ export const ENDPOINTS = {
     method: "POST",
     url: API_URLS.admissions.createPlanFromFile,
   },
+  admissionApplyScenario: {
+    method: "POST",
+    url: API_URLS.admissions.applyScenario,
+  },
   admissionApplicants: {
     method: "POST",
     url: API_URLS.admissions.importApplicants,

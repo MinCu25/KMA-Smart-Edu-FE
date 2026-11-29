@@ -374,6 +374,42 @@
   user-select: none;
   -webkit-user-drag: none;
 }
+.eduhub-home .slide-overlay {
+  position: absolute;
+  z-index: 1;
+  top: 17%;
+  left: 8%;
+  display: grid;
+  gap: 9px;
+  width: 43%;
+  max-height: 68%;
+  color: #fff8f0;
+  pointer-events: none;
+}
+.eduhub-home .slide-overlay span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f5d8c8;
+  font-size: clamp(12px, 1.6vw, 19px);
+  font-weight: 650;
+}
+.eduhub-home .slide-overlay span::before {
+  width: 38px;
+  height: 3px;
+  background: currentColor;
+  content: "";
+}
+.eduhub-home .slide-overlay strong {
+  font-size: clamp(25px, 3.25vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.eduhub-home .slide-overlay small {
+  color: #f5d8c8;
+  font-size: clamp(12px, 1.35vw, 18px);
+  font-weight: 550;
+}
 .eduhub-home .slide.is-photo.is-active img,
 .eduhub-home .slide.is-photo.is-leaving img {
   animation: banner-drift 8s linear both;
@@ -528,6 +564,16 @@
   z-index: -1;
 }
 @media (max-width: 700px) {
+  .eduhub-home .slide-overlay {
+    top: 13%;
+    left: 7%;
+    width: 52%;
+    max-height: 70%;
+    gap: 7px;
+  }
+  .eduhub-home .slide-overlay span::before { width: 24px; height: 2px; }
+  .eduhub-home .slide-overlay strong { font-size: clamp(21px, 6vw, 31px); }
+  .eduhub-home .slide-overlay small { font-size: 11px; }
   .eduhub-home .slide-dots {
     bottom: 12px;
     padding: 2px 5px;

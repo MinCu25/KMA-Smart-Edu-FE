@@ -1,6 +1,6 @@
 import { useAuth } from "../context/AuthContext";
 import StudentLayout from "./StudentLayout";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { AcademicBrand, Brand } from "../components/common/Brand";
+import { PortalAccount } from "../components/common/PortalAccount";
 import { DemoFooter } from "../components/common/DemoFooter";
 import { brandName } from "../config/branding";
 import {
@@ -22,7 +23,7 @@ import {
   lecturerNavigation,
   systemNavigation,
   roleNames,
-  roleHome,
+  passwordPage,
 } from "../config/navigation";
 import type { PageProps, Page, Role } from "../types/navigation";
 import "./academic-portal.css";
@@ -41,20 +42,42 @@ export default function AdminLayout({
 }: Props) {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!open) return;
+    if (!open && !mobileNavOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        setMobileNavOpen(false);
+      }
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, mobileNavOpen]);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !headerRef.current?.contains(event.target)
+      ) {
+        setMobileNavOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    return () => document.removeEventListener("pointerdown", closeOnOutside);
+  }, [mobileNavOpen]);
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [page]);
   const menu =
     role === "lecturer"
       ? lecturerNavigation
       : role === "system-admin"
         ? systemNavigation
         : academicAdminNavigation;
+  const visibleMenu = menu.filter((item) => !item.id.endsWith("-password"));
   const icons = [
     LayoutDashboard,
     Users,
@@ -72,16 +95,9 @@ export default function AdminLayout({
     );
   if (role === "academic-admin" || role === "system-admin") {
     const system = role === "system-admin";
-    const labels: Record<string, string> = {
-      admissions: "Nhập học",
-      admin: "Sinh viên",
-      teachers: "Giảng viên",
-      subjects: "Học phần",
-      classes: "Lớp học phần",
-      rooms: "Phòng học",
-      terms: "Kỳ học & đăng ký",
-      "academic-timetable": "Thời khóa biểu",
-      knowledge: "Tri thức AI",
+    const navigateFromHeader = (destination: Page) => {
+      setMobileNavOpen(false);
+      onNavigate(destination);
     };
     return (
       <div
@@ -99,7 +115,7 @@ export default function AdminLayout({
         >
           Bỏ qua điều hướng
         </a>
-        <header className="academic-header">
+        <header className="academic-header" ref={headerRef}>
           <div className="academic-utility">
             <div className="academic-container">
               <span>
@@ -111,48 +127,52 @@ export default function AdminLayout({
           <div className="academic-masthead academic-container">
             <button
               className="academic-identity"
-              onClick={() => onNavigate(system ? "accounts" : "admissions")}
+              onClick={() =>
+                navigateFromHeader(system ? "accounts" : "admissions")
+              }
             >
               <AcademicBrand />
             </button>
-            <div className="academic-account">
-              <span className="academic-avatar">{system ? "HT" : "HV"}</span>
-              <div>
-                <strong>
-                  {session?.user.fullName ||
-                    session?.user.username ||
-                    roleNames[role]}
-                </strong>
-                <small>{roleNames[role]}</small>
-                {!system && (
-                  <div>
-                    <button onClick={() => onNavigate("academic-password")}>
-                      Đổi mật khẩu
-                    </button>
-                    <span>·</span>
-                    <button onClick={onLogout}>Đăng xuất</button>
-                  </div>
-                )}
-              </div>
-            </div>
+            {!system && (
+              <button
+                className="academic-nav-toggle"
+                type="button"
+                aria-controls="academic-main-nav"
+                aria-expanded={mobileNavOpen}
+                onClick={() => {
+                  setMobileNavOpen((value) => !value);
+                }}
+              >
+                {mobileNavOpen ? <X size={18} /> : <Menu size={18} />}
+                <span>Danh mục</span>
+              </button>
+            )}
+            <PortalAccount
+              role={role}
+              name={session?.user.fullName || session?.user.username}
+              onChangePassword={() => navigateFromHeader(passwordPage[role])}
+              onLogout={onLogout}
+            />
           </div>
           <nav
-            className="academic-nav"
+            id="academic-main-nav"
+            className={`academic-nav${system ? "" : " academic-nav--flat"}${mobileNavOpen ? " is-mobile-open" : ""}`}
             aria-label={system ? "Quản trị hệ thống" : "Các chức năng học vụ"}
           >
             <div className="academic-container">
-              {menu
-                .filter((item) => item.id !== "academic-password")
-                .map((item) => (
-                  <button
-                    key={item.id}
-                    aria-current={page === item.id ? "page" : undefined}
-                    onClick={() => onNavigate(item.id)}
-                  >
-                    {labels[item.id] || item.label}
-                  </button>
-                ))}
-              {system && <button onClick={onLogout}>Đăng xuất</button>}
+              {visibleMenu.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-page={item.id}
+                  title={item.shortLabel ? item.label : undefined}
+                  aria-label={item.label}
+                  aria-current={page === item.id ? "page" : undefined}
+                  onClick={() => navigateFromHeader(item.id)}
+                >
+                  {item.shortLabel || item.label}
+                </button>
+              ))}
             </div>
           </nav>
         </header>
@@ -165,7 +185,11 @@ export default function AdminLayout({
             <div className="academic-breadcrumb">
               <span>{system ? "Admin hệ thống" : "Học vụ"}</span>
               <span>/</span>
-              <span>{menu.find((item) => item.id === page)?.label}</span>
+              <span>
+                {page === passwordPage[role]
+                  ? "Đổi mật khẩu"
+                  : menu.find((item) => item.id === page)?.label}
+              </span>
             </div>
             {children}
           </main>

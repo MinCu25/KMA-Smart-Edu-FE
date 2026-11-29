@@ -257,6 +257,7 @@ export function ScheduleCalendar({
           ))}
         </div>
       </div>
+      {action && <div className="schedule-actions">{action}</div>}
       {view === "day" ? (
         <div className="schedule-day-view">
           {status ??
@@ -337,7 +338,6 @@ export function ScheduleCalendar({
             ))}
         </>
       )}
-      {action && <div className="schedule-actions">{action}</div>}
     </section>
   );
 }

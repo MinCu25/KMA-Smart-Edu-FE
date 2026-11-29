@@ -55,6 +55,10 @@ dialog.live-dialog.academic-create-dialog {
   margin: 0;
 }
 
+.academic-create-dialog .academic-fields > label:has(input[name="roomNumber"]) small {
+  white-space: nowrap;
+}
+
 .academic-create-dialog .academic-field-wide {
   grid-column: 1 / -1;
 }
@@ -85,5 +89,11 @@ dialog.live-dialog.academic-create-dialog {
 @media (max-width: 540px) {
   .academic-create-dialog .academic-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .academic-create-dialog
+    .academic-fields
+    > label:has(input[name="roomNumber"]) small {
+    white-space: normal;
   }
 }

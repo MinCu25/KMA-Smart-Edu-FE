@@ -1,0 +1,136 @@
+.semester-planning-page {
+  display: grid;
+  gap: 1rem;
+}
+.semester-planning-page .page-title {
+  margin-bottom: 0;
+}
+.semester-planning-scope {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 1rem;
+}
+.semester-planning-scope h2 {
+  margin: 0;
+  color: #591b2e;
+  font-size: 1.1rem;
+}
+.semester-planning-scope p {
+  margin: 0.3rem 0 0;
+  color: #566276;
+  font-size: 0.85rem;
+}
+.semester-planning-scope label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: min(100%, 18rem);
+}
+.semester-planning-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.semester-planning-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid #dce0e5;
+  border-radius: 6px;
+  background: #fff;
+  color: #667080;
+}
+.semester-planning-steps li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: #eef0f3;
+  color: #667080;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.semester-planning-steps li > div {
+  min-width: 0;
+}
+.semester-planning-steps strong,
+.semester-planning-steps small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.semester-planning-steps strong {
+  font-size: 0.78rem;
+}
+.semester-planning-steps small {
+  margin-top: 0.15rem;
+  font-size: 0.68rem;
+}
+.semester-planning-steps li.is-current {
+  border-color: #b88591;
+  background: #fff5f7;
+  color: #7b1831;
+  box-shadow: 0 2px 8px #941b2e0e;
+}
+.semester-planning-steps li.is-current > span {
+  background: #941b2e;
+  color: white;
+}
+.semester-planning-steps li.is-passed > span {
+  background: #eaf4ed;
+  color: #24603e;
+}
+.semester-planning-panel[hidden] {
+  display: none;
+}
+.semester-planning-back {
+  margin-bottom: 0.7rem;
+}
+.semester-planning-resume,
+.semester-planning-note {
+  margin: 0.75rem 0 0;
+  color: #566276;
+  font-size: 0.85rem;
+}
+.semester-planning-note {
+  margin: 0 0 0.7rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #941b2e;
+  background: #fbf6f7;
+}
+.semester-planning-resume .text-link {
+  font-size: inherit;
+}
+.plan-allocation {
+  margin-top: 1rem;
+  border: 1px solid #dce0e5;
+  border-radius: 6px;
+}
+.plan-allocation > summary {
+  padding: 0.75rem 1rem;
+  color: #741426;
+  font-weight: 650;
+  cursor: pointer;
+}
+.plan-allocation .table-scroll {
+  max-height: min(24rem, 45dvh);
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  .semester-planning-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .semester-planning-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

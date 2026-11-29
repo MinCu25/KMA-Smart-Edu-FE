@@ -345,8 +345,8 @@
   width: 24%;
 }
 .admin-table td {
-  padding: 17px 12px;
-  height: 88px;
+  padding: 12px;
+  height: 64px;
 }
 .row-actions {
   display: flex;

@@ -273,6 +273,10 @@ export interface ImportAdmissionApplicantsForm {
   file: File;
   expectedRevision: number; // File chỉ gồm người bổ sung; giữ dữ liệu cũ trước/sau ENROLLED.
 }
+export interface ApplyAdmissionScenarioRequest {
+  expectedRevision: number;
+  classCount: number;
+}
 export interface AdmissionPlanLookupResponse {
   majorId: ID;
   cohortId: ID;
@@ -373,6 +377,7 @@ export interface AdmissionPlanResponse {
   warnings: string[];
   canConfirm: boolean;
   confirmationBlockReasons: string[];
+  canSelectScenario: boolean;
   canImportApplicants: boolean;
   canViewEmailProgress: boolean;
 }
@@ -963,6 +968,9 @@ export interface StudentCurriculumResponse {
 
 // Lịch tuần — xác định danh tính từ principal, chưa áp quyền role cho các route này.
 export interface WeeklyTimetableQuery { weekStartDate: LocalDate; } // Thứ Hai, tuần phải giao ngày kỳ.
+export interface ModuleClassWeeklyTimetableQuery extends WeeklyTimetableQuery {
+  moduleClassCode: string;
+}
 export interface WeeklySessionResponse {
   scheduleId: ID;
   moduleClassId: ID;
@@ -1190,7 +1198,7 @@ export const API_URLS = {
     template: API_BASE_PATH + "/student-admissions/template",
     planByScope: API_BASE_PATH + "/student-admissions/plans/by-scope", // GET majorId/cohortId.
     createPlanFromFile: API_BASE_PATH + "/student-admissions/plans/import",
-    planDetail: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId),
+    applyScenario: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/scenario",
     importApplicants: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/applicants",
     adjustAssignments: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/allocation",
     confirmEnrollment: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/confirm",

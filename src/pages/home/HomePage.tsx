@@ -105,7 +105,7 @@ function HomeLogin({ onNavigate }: PageProps) {
             const result = await login(username.trim(), password);
             if (result.ok) {
               setPassword("");
-              if (result.page.endsWith("-password")) onNavigate(result.page);
+              onNavigate(result.page);
               notify("Đăng nhập thành công.");
             } else notifyError(result.message);
           } catch (cause) {
@@ -205,7 +205,11 @@ function HomeLogin({ onNavigate }: PageProps) {
           Liên hệ quản trị viên và cung cấp mã tài khoản cùng email đã đăng ký
           để được gửi mật khẩu tạm qua email.
         </p>
-        <button type="submit" className="primary login-submit" disabled={pending}>
+        <button
+          type="submit"
+          className="primary login-submit"
+          disabled={pending}
+        >
           {pending ? "Đang đăng nhập…" : "Đăng nhập"}
           <ArrowRight size={18} aria-hidden="true" />
         </button>

@@ -4,7 +4,7 @@
 
 ## 1. Xác thực và quy ước chung
 
-**Trạng thái source hiện tại:** [SecurityConfig](../../edu-hub/src/main/java/com/eduhub/edu_hub/identity/infrastructure/config/SecurityConfig.java) dùng OAuth2 Resource Server với Nimbus HS256. POST /api/v1/auth/login, POST /api/v1/auth/refresh và OPTIONS không yêu cầu Bearer; refresh tự xác thực bằng refresh token trong body. POST change-password/logout yêu cầu JWT đã xác thực; các API /api/v1/** còn lại yêu cầu JWT thông thường (token_use=ACCESS). JWT first-login (token_use=PASSWORD_CHANGE) chỉ dùng hai API đổi mật khẩu/đăng xuất; gọi API nghiệp vụ trả 403/4006, bỏ token trả 401/4000. Phân quyền role áp dụng riêng quản trị SystemConfig (mục 12), các API danh sách lớp phục vụ xuất, chi tiết roster/xuất sinh viên tại mục 7.4 điểm quá trình tại mục 7.5 và điểm thi học phần tại mục 7.8; ma trận quyền chung vẫn hoãn. Ngoài /api/v1/** vẫn permitAll, bao gồm đường xử lý lỗi/hạ tầng.
+**Trạng thái source hiện tại:** [SecurityConfig](../../src/main/java/com/eduhub/edu_hub/identity/infrastructure/config/SecurityConfig.java) dùng OAuth2 Resource Server với Nimbus HS256. POST /api/v1/auth/login, POST /api/v1/auth/refresh và OPTIONS không yêu cầu Bearer; refresh tự xác thực bằng refresh token trong body. POST change-password/logout yêu cầu JWT đã xác thực; các API /api/v1/** còn lại yêu cầu JWT thông thường (token_use=ACCESS). JWT first-login (token_use=PASSWORD_CHANGE) chỉ dùng hai API đổi mật khẩu/đăng xuất; gọi API nghiệp vụ trả 403/4006, bỏ token trả 401/4000. Phân quyền role áp dụng riêng quản trị SystemConfig (mục 12), các API danh sách lớp phục vụ xuất, chi tiết roster/xuất sinh viên tại mục 7.4 điểm quá trình tại mục 7.5 và điểm thi học phần tại mục 7.8; ma trận quyền chung vẫn hoãn. Ngoài /api/v1/** vẫn permitAll, bao gồm đường xử lý lỗi/hạ tầng.
 
 Logout/change-password, admin/users, students/me, POST students/lecturers và PUT students/{id}/lecturers/{id} nhận Jwt từ SecurityContext qua AuthenticationPrincipal, không cắt header hoặc giải mã lại JWT. Các kiểm tra User/phiên DB là quy tắc riêng, không do JwtDecoder thực hiện. Service vẫn chặn principal null; GET/PATCH students/me, POST students/lecturers và PUT students/{id}/lecturers/{id} kiểm tra người thực hiện là User ACTIVE/chưa xóa/không khóa tạm, phiên đúng chủ sở hữu/chưa revoke/còn hạn qua IdentityFacade. PUT xác định hồ sơ đích bằng Student ID hoặc Lecturer ID trên URL, khác User ID của người thực hiện.
 
@@ -38,7 +38,7 @@ PageResponse gồm content, pageNumber, pageSize, totalElements, totalPages, **l
 
 ## 2. Identity
 
-Nguồn: [AuthController](../../edu-hub/src/main/java/com/eduhub/edu_hub/identity/api/controller/AuthController.java), [AdminUserController](../../edu-hub/src/main/java/com/eduhub/edu_hub/identity/api/controller/AdminUserController.java).
+Nguồn: [AuthController](../../src/main/java/com/eduhub/edu_hub/identity/api/controller/AuthController.java), [AdminUserController](../../src/main/java/com/eduhub/edu_hub/identity/api/controller/AdminUserController.java).
 
 Controller truyền trực tiếp request DTO và trả response DTO. Lỗi nghiệp vụ do IdentityAuthenticationException/IdentityAccountException biểu diễn; IdentityExceptionHandler trong api.exception xử lý cho các controller Identity. PasswordValidationException giữ errors theo field và trả 400/1001; controller không chứa ExceptionHandler. Các mã lỗi/JSON bên dưới không thay đổi do chuyển type Java.
 
@@ -77,7 +77,7 @@ Hạn refresh token mới bằng expiresAt đã chốt khi login; đổi cấu h
 
 FE phải thay cả hai token sau thành công, chỉ chạy một request refresh tại một thời điểm và phối hợp giữa các tab. Request chờ refresh dùng cặp mới, sau đó có thể gửi lại request nghiệp vụ một lần; không tạo vòng lặp refresh cho chính endpoint này. Không tự gửi lại refresh token đã dùng khi mất phản hồi, vì bị xem là dùng lại và thu hồi phiên. JWT cũ vẫn có thể hợp lệ ở Resource Server tới exp, nhưng endpoint kiểm tra phiên DB sẽ từ chối sid đã revoke sau khi xoay. Cách lưu token bền vững qua đóng/mở trình duyệt do FE quyết định; BE chưa dùng cookie đăng nhập.
 
-Job dọn giữ token đã revoke còn hạn để phát hiện dùng lại; lịch/cấu hình ở [ARCHITECTURE.md](../../edu-hub/docs/ARCHITECTURE.md), schema ở [DATABASE_DESIGN.md](../../edu-hub/docs/DATABASE_DESIGN.md). Unit test kiểm tra quy tắc, claims, điều phối commit/rollback và contract HTTP standalone; chưa xác nhận concurrency, transaction hoặc SQL PostgreSQL thực tế.
+Job dọn giữ token đã revoke còn hạn để phát hiện dùng lại; lịch/cấu hình ở [ARCHITECTURE.md](../ARCHITECTURE.md), schema ở [DATABASE_DESIGN.md](../DATABASE_DESIGN.md). Unit test kiểm tra quy tắc, claims, điều phối commit/rollback và contract HTTP standalone; chưa xác nhận concurrency, transaction hoặc SQL PostgreSQL thực tế.
 
 ### Quản trị tài khoản hệ thống
 
@@ -108,7 +108,7 @@ FE mở màn quản trị bằng GET danh sách không bộ lọc, đổi bộ l
 
 ## 3. Sinh viên, hồ sơ cá nhân và giảng viên
 
-Nguồn: [AdminStudentController](../../edu-hub/src/main/java/com/eduhub/edu_hub/people/api/controller/AdminStudentController.java), [StudentSelfController](../../edu-hub/src/main/java/com/eduhub/edu_hub/people/api/controller/StudentSelfController.java), [AdminLecturerController](../../edu-hub/src/main/java/com/eduhub/edu_hub/people/api/controller/AdminLecturerController.java).
+Nguồn: [AdminStudentController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/AdminStudentController.java), [StudentSelfController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/StudentSelfController.java), [AdminLecturerController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/AdminLecturerController.java).
 
 StudentSelfController dùng StudentSelfService.getMyProfile/updateMyProfile cho sinh viên xem/sửa hồ sơ của mình theo User ID đã xác thực. AdminStudentController đọc hồ sơ theo Student ID qua StudentApplicationService.findById và sửa qua StudentAdminUpdateService.updateStudentProfile. Request Java tương ứng là UpdateMyProfileRequest cho PATCH /me và UpdateStudentProfileRequest cho PUT theo ID; file TS giữ tên type UpdateMyStudentProfileRequest/UpdateStudentRequest để tương thích consumer hiện có, cùng cấu trúc JSON. Phân quyền role vẫn theo TODO(AUTHORIZATION) bên dưới.
 
@@ -145,7 +145,7 @@ POST `/api/v1/cohorts` nhận `CreateCohortRequest`, trả HTTP **201** với `A
 - Chỉ nhận hai field trên; gửi id/cohortCode/codeSequence/majorId hoặc field khác, kể cả null, trả 400/1001 theo field. Sai năm hoặc JSON sai kiểu cũng trả 400/1001.
 - Yêu cầu JWT ACCESS và kiểm tra tài khoản/phiên hiện tại qua IdentityFacade; thiếu principal trả 401/4000, JWT chỉ đổi mật khẩu trả 403/4006. TODO(AUTHORIZATION): chưa giới hạn ACADEMIC_ADMIN do ma trận role đang hoãn. createdBy/updatedBy lấy từ User đã xác thực; TODO(AUDIT_LOG): chưa ghi audit trail riêng.
 
-Việc kiểm tra trùng, cấp mã và lưu nằm trong cùng transaction, tuần tự hóa bằng khóa bảng ngắn; ràng buộc và đối soát dữ liệu trước migration tại [Database design](../../edu-hub/docs/DATABASE_DESIGN.md#identity-và-people). Khóa mới xuất hiện trong GET danh mục. FE dùng ID trả về hoặc tải lại danh sách, chọn khóa/ngành rồi tải mẫu nhập học; tạo khóa không tự tạo CTĐT, plan hoặc sinh viên. Chưa có API sửa/xóa khóa.
+Việc kiểm tra trùng, cấp mã và lưu nằm trong cùng transaction, tuần tự hóa bằng khóa bảng ngắn; ràng buộc và đối soát dữ liệu trước migration tại [Database design](../DATABASE_DESIGN.md#identity-và-people). Khóa mới xuất hiện trong GET danh mục. FE dùng ID trả về hoặc tải lại danh sách, chọn khóa/ngành rồi tải mẫu nhập học; tạo khóa không tự tạo CTĐT, plan hoặc sinh viên. Chưa có API sửa/xóa khóa.
 
 ### Danh mục khoa
 
@@ -257,11 +257,11 @@ TODO(AUTHORIZATION): quyền cập nhật giảng viên dành cho ACADEMIC_ADMIN
 
 Không có endpoint resend SV/GV hoặc PATCH/DELETE giảng viên. Trạng thái lần gửi create có thể FAILED với ACCOUNT_NOT_AVAILABLE, INITIAL_PASSWORD_NO_LONGER_VALID, ACCOUNT_ALREADY_ACTIVATED, ACCOUNT_EMAIL_MISSING, EMAIL_TEMPLATE_RENDER_FAILED hoặc EMAIL_SEND_FAILED. Lỗi ngoài dự kiến riêng ở bước gửi sau commit cũng trả FAILED/EMAIL_SEND_FAILED; lỗi tạo dữ liệu hoặc commit không bị che và không gửi email.
 
-Tạo SV đơn lẻ và tạo GV chỉ trả notificationStatus/notificationError trong response của thao tác; không lưu kết quả lâu dài và không tra cứu lại được sau đó. Student/Lecturer không giữ trạng thái/lỗi gửi. Nhập học vẫn có bản ghi hàng đợi/API trạng thái phục vụ retry riêng. Hai create ghi application log actor/hồ sơ/mã/lý do sau commit, chưa ghi audit trail; TODO(AUDIT_LOG) vẫn áp dụng. TODO(AUTHORIZATION): khi triển khai phân quyền, chỉ ACADEMIC_ADMIN được thêm đơn lẻ; hiện chỉ kiểm tra JWT/User/phiên, chưa kiểm tra role. Giới hạn và TODO bổ sung nguồn thông báo xem [NOTIFICATION_README.md](../../edu-hub/docs/NOTIFICATION_README.md).
+Tạo SV đơn lẻ và tạo GV chỉ trả notificationStatus/notificationError trong response của thao tác; không lưu kết quả lâu dài và không tra cứu lại được sau đó. Student/Lecturer không giữ trạng thái/lỗi gửi. Nhập học vẫn có bản ghi hàng đợi/API trạng thái phục vụ retry riêng. Hai create ghi application log actor/hồ sơ/mã/lý do sau commit, chưa ghi audit trail; TODO(AUDIT_LOG) vẫn áp dụng. TODO(AUTHORIZATION): khi triển khai phân quyền, chỉ ACADEMIC_ADMIN được thêm đơn lẻ; hiện chỉ kiểm tra JWT/User/phiên, chưa kiểm tra role. Giới hạn và TODO bổ sung nguồn thông báo xem [NOTIFICATION_README.md](../NOTIFICATION_README.md).
 
 ## 4. Nhập học và lớp hành chính
 
-Luồng chính ở [AdmissionController](../../edu-hub/src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionController.java); bổ sung/sửa ở [AdmissionPlanAdjustmentController](../../edu-hub/src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionPlanAdjustmentController.java); tab mail ở [AdmissionNotificationController](../../edu-hub/src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionNotificationController.java). AdmissionExceptionHandler bao phủ cả ba controller. Quy tắc/Excel ở [ADMISSION_WORKFLOW.md](../../edu-hub/docs/ADMISSION_WORKFLOW.md).
+Luồng chính ở [AdmissionController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionController.java); bổ sung/sửa ở [AdmissionPlanAdjustmentController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionPlanAdjustmentController.java); tab mail ở [AdmissionNotificationController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionNotificationController.java). AdmissionExceptionHandler bao phủ cả ba controller. Quy tắc/Excel ở [ADMISSION_WORKFLOW.md](../ADMISSION_WORKFLOW.md).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -269,7 +269,7 @@ Luồng chính ở [AdmissionController](../../edu-hub/src/main/java/com/eduhub/
 | GET | /api/v1/student-admissions/template | majorId/cohortId bắt buộc | XLSX bytes | 200 |
 | GET | /api/v1/student-admissions/plans/by-scope | majorId/cohortId dương, bắt buộc | AdmissionPlanLookupResponse | 200 |
 | POST | /api/v1/student-admissions/plans/import | Multipart majorId, cohortId, file | AdmissionPlanResponse | 200 |
-| GET | /api/v1/student-admissions/plans/{id} | Không body | AdmissionPlanResponse | 200 |
+| POST | /api/v1/student-admissions/plans/{id}/scenario | ApplyAdmissionScenarioRequest | AdmissionPlanResponse | 200 |
 | POST | /api/v1/student-admissions/plans/{id}/applicants | Multipart expectedRevision, file bổ sung | AdmissionPlanResponse | 200 |
 | PATCH | /api/v1/student-admissions/plans/{planId}/applicants/{applicantId} | UpdateAdmissionApplicantRequest | AdmissionPlanResponse | 200 |
 | DELETE | /api/v1/student-admissions/plans/{planId}/applicants/{applicantId} | Query expectedRevision bắt buộc, không body | AdmissionPlanResponse | 200 |
@@ -279,29 +279,48 @@ Luồng chính ở [AdmissionController](../../edu-hub/src/main/java/com/eduhub/
 | GET | /api/v1/student-admissions/plans/{id}/notifications/progress | Không body | AdmissionNotificationProgressResponse | 200 |
 | GET | /api/v1/student-admissions/plans/{id}/notifications/details | SearchAdmissionNotificationsRequest query | PageResponse<AdmissionNotificationDetailResponse> | 200 |
 
-GET /api/v1/administrative-classes, POST /api/v1/administrative-classes/from-admission-plan và POST /api/v1/student-admissions/plans/{id}/allocation/preview đã bỏ. FE không chọn lớp/số lớp thủ công; BE tự chuẩn bị/phân bổ sau upload hoặc sửa. Không có nhánh tạo plan từ số lượng dự kiến.
+GET /api/v1/administrative-classes, POST /api/v1/administrative-classes/from-admission-plan và POST /api/v1/student-admissions/plans/{id}/allocation/preview đã bỏ. Người dùng chọn số lớp từ các kịch bản BE trả về, không chọn lớp cụ thể hoặc tự truyền chỉ tiêu. BE chỉ chuẩn bị/phân bổ khi áp dụng lựa chọn qua endpoint scenario. Không có nhánh tạo plan từ số lượng dự kiến.
 
 **Mở màn và upload**
 
-- FE tải dropdown từ GET /api/v1/cohorts (mục 3) và GET /api/v1/majors (mục 5.2), chọn khóa/ngành rồi gọi by-scope. Response luôn có majorId/cohortId/plan; plan=null nghĩa chưa tạo, GET không tự tạo hoặc phân lại. Plan đã có giữ ID qua các lần bổ sung và dùng cùng ID cho tab mail. Đổi một lựa chọn thì xóa dữ liệu plan/file đang chọn và tra lại; bỏ phản hồi của phạm vi cũ nếu request trước đó về muộn.
+- FE tải dropdown từ GET /api/v1/cohorts (mục 3) và GET /api/v1/majors (mục 5.2), chọn khóa/ngành rồi gọi by-scope. Response luôn có majorId/cohortId/plan; plan chứa đầy đủ AdmissionPlanResponse, plan=null nghĩa chưa tạo, GET không tự tạo hoặc phân lại. Mọi lần mở hoặc tải lại plan, kể cả sau xác nhận hoặc lỗi revision, đều dùng by-scope với ngành–khóa đang chọn. Plan đã có giữ ID qua các lần bổ sung và dùng cùng ID cho tab mail. Đổi một lựa chọn thì xóa dữ liệu plan/file đang chọn và tra lại; bỏ phản hồi của phạm vi cũ nếu request trước đó về muộn.
 - Một ngành–khóa chỉ có một plan chưa xóa; tạo trùng trả 409/4141. Dữ liệu cũ trùng cần đối soát theo DATABASE_DESIGN.md.
 - Upload ban đầu chỉ gửi majorId/cohortId/file. minCapacity/maxCapacity/reserveCapacity và tham số ngoài contract bị từ chối 400/1001 theo field. Ba ngưỡng lấy SystemConfig lúc tạo; FE chỉ hiển thị và dùng capacity đã chốt khi xem plan cũ.
 - File bổ sung chỉ chứa người mới. Bản giống dữ liệu cũ bỏ qua; mã/CCCD mâu thuẫn giữ dòng mới CONFLICT, không ghi đè dòng cũ. Không gửi lại cả danh sách để thay thế. Khi CONFIRMING, bổ sung/sửa bị chặn.
 - XLSX giữ mẫu và validation ở ADMISSION_WORKFLOW.md. Tải mẫu trả blob và Content-Disposition; lỗi vẫn ApiResponse JSON.
 
+**Chọn kịch bản và xem phân bổ**
+
+Upload ban đầu trả DRAFT cùng hồ sơ và scenarios; selectedClassCount=null, classes=[], các hồ sơ chờ chưa có assignedClassId, canConfirm=false. recommended=true chỉ là nhãn gợi ý; FE hiển thị các lựa chọn để người dùng bấm chọn, không tự gọi áp dụng theo nhãn này. Mỗi classCount xuất hiện một lần, có targetSizes, level NORMAL/RESERVE/BELOW_MINIMUM, reserveUsed, cảnh báo phòng và cờ recommended. Quy tắc sinh/khuyến nghị do ADMISSION_WORKFLOW.md sở hữu; sau ENROLLED, mọi lựa chọn vẫn giữ nguyên lớp của người đã nhập học.
+
+POST `/api/v1/student-admissions/plans/{id}/scenario` chỉ nhận:
+
+```json
+{"expectedRevision":3,"classCount":2}
+```
+
+expectedRevision bắt buộc là số nguyên JSON không âm; classCount bắt buộc là số nguyên JSON 1–99 lấy từ scenarios của plan đang xem. Thiếu/null, chuỗi số, số thập phân, boolean, ngoài dải hoặc field khác (kể cả targetSizes/minCapacity có giá trị null) trả 400/1001. Số lớp không thuộc các kịch bản hiện hành trả 400/1001 với errors.classCount; revision cũ trả 409/4132. BE không tự thay lựa chọn không hợp lệ bằng kịch bản khuyến nghị.
+
+Áp dụng cần DRAFT, PREVIEWED, PARTIALLY_CONFIRMED hoặc CLASSES_READY legacy và còn hồ sơ VALID/FAILED; CONFIRMING, CONFIRMED hoặc không còn hồ sơ chờ trả 409/4134. BE khóa plan, đối chiếu revision và sĩ số, tính lại chỉ tiêu từ dữ liệu hiện hành rồi chuẩn bị lớp/phân phần chờ trong cùng transaction. Dữ liệu lớp đã đổi dùng 409/4136 như bước xác nhận. Thành công trả PREVIEWED, selectedClassCount đã chọn, classes/phân bổ mới và revision tăng một lần. Chưa tạo Student/User/MSSV hoặc gửi mail. Có thể áp dụng kịch bản khác trước xác nhận; mỗi lần đều gửi revision mới nhất, không tự gửi lại khi mất phản hồi hoặc gặp stale.
+
+Lần đầu áp dụng kịch bản cho plan mới, BE tạo mới toàn bộ lớp theo số lớp người dùng chọn rồi phân bổ để xem preview. Phần lớp cần mở thêm luôn được tạo mới; không có bước tìm/chọn lớp trống ngoài plan. Khi chọn lại kịch bản, lớp đã liên kết với chính plan có thể được giữ và lớp có ENROLLED luôn được bảo toàn. FE gửi số lớp, không truyền ID lớp có sẵn để mở plan.
+
+Mỗi lần import bổ sung, sửa hoặc bỏ hồ sơ thành công đều bỏ lựa chọn và gán lớp cũ của phần chờ. Nếu còn phần chờ, response trở về DRAFT với selectedClassCount=null để chọn lại; classes chỉ giữ lớp có ENROLLED, targetSize/assignedSize của chúng là số người đã nhập học. Liên kết lớp trống được bỏ, lớp thật/bộ đếm vẫn giữ. Không còn phần chờ và có ENROLLED thì giữ CONFIRMED; không có hồ sơ tính sĩ số thì DRAFT. FE thay plan bằng response mới, bỏ lựa chọn/phân bổ đang giữ trên màn hình và không dùng recommended để tự chọn lại.
+
 **Sửa lỗi và xác nhận**
 
-PATCH hồ sơ chỉ sửa INVALID/CONFLICT thuộc chính plan, xác định bằng applicantId thay vì mã hồ sơ hoặc CCCD đang lỗi. expectedRevision bắt buộc, số nguyên không âm. Chỉ nhận applicationCode/citizenId/fullName/dateOfBirth/gender/email/phone/entranceScore: field vắng mặt giữ nguyên, null xóa field tùy chọn; field bắt buộc không được null/trống. Không nhận state/studentId/assignedClassId/reuseAccount hoặc cờ nội bộ, kể cả null. Dữ liệu không hợp lệ trả 400/1001, errors.applicant cho kiểm tra tổng hợp của hồ sơ. Không có dòng trong plan trả 404/4142; dòng đã ENROLLED hoặc không thuộc nhóm sửa trả 409/4134. BE đối chiếu lại nhóm liên quan và phân lại phần chờ sau sửa.
+PATCH hồ sơ chỉ sửa INVALID/CONFLICT thuộc chính plan, xác định bằng applicantId thay vì mã hồ sơ hoặc CCCD đang lỗi. expectedRevision bắt buộc, số nguyên không âm. Chỉ nhận applicationCode/citizenId/fullName/dateOfBirth/gender/email/phone/entranceScore: field vắng mặt giữ nguyên, null xóa field tùy chọn; field bắt buộc không được null/trống. Không nhận state/studentId/assignedClassId/reuseAccount hoặc cờ nội bộ, kể cả null. Dữ liệu không hợp lệ trả 400/1001, errors.applicant cho kiểm tra tổng hợp của hồ sơ. Không có dòng trong plan trả 404/4142; dòng đã ENROLLED hoặc không thuộc nhóm sửa trả 409/4134. BE đối chiếu lại nhóm liên quan và trả kịch bản để chọn lại cho phần chờ sau sửa.
 
-DELETE là thao tác “Bỏ hồ sơ khỏi phương án”, đặt xóa mềm trên INVALID/CONFLICT. expectedRevision gửi trên query, bắt buộc là số nguyên không âm; thiếu/sai kiểu/âm trả 400/1001. Chặn CONFIRMING và các trạng thái hồ sơ còn lại bằng 409/4134, revision cũ trả 409/4132. Với revision hiện hành, dòng không thuộc plan, không tồn tại hoặc đã bị bỏ trả 404/4142. BE đối chiếu và phân bổ lại phần chờ trong cùng transaction rồi trả AdmissionPlanResponse với revision mới, không chứa dòng đã bỏ. Không giảm sĩ số một cách máy móc: một dòng khác có thể được gỡ CONFLICT và trở lại VALID. Người ENROLLED, hồ sơ Student/User và hàng đợi mail cũ giữ nguyên. FE thay dữ liệu màn hình bằng response mới; có thể đặt nút “Bỏ hồ sơ” cạnh nút Sửa cho INVALID/CONFLICT. Quy tắc nhập lại và số dòng lịch sử tại ADMISSION_WORKFLOW.md.
+DELETE là thao tác “Bỏ hồ sơ khỏi phương án”, đặt xóa mềm trên INVALID/CONFLICT. expectedRevision gửi trên query, bắt buộc là số nguyên không âm; thiếu/sai kiểu/âm trả 400/1001. Chặn CONFIRMING và các trạng thái hồ sơ còn lại bằng 409/4134, revision cũ trả 409/4132. Với revision hiện hành, dòng không thuộc plan, không tồn tại hoặc đã bị bỏ trả 404/4142. BE đối chiếu lại và bỏ lựa chọn/phân bổ cũ của phần chờ trong cùng transaction rồi trả AdmissionPlanResponse với revision mới, không chứa dòng đã bỏ. Không giảm sĩ số một cách máy móc: một dòng khác có thể được gỡ CONFLICT và trở lại VALID. Người ENROLLED, hồ sơ Student/User và hàng đợi mail cũ giữ nguyên. FE thay dữ liệu màn hình bằng response mới; có thể đặt nút “Bỏ hồ sơ” cạnh nút Sửa cho INVALID/CONFLICT. Quy tắc nhập lại và số dòng lịch sử tại ADMISSION_WORKFLOW.md.
 
 Điều chỉnh phân bổ nhận {expectedRevision,assignments:[{applicantId,classId}]} không rỗng, chỉ đổi người chờ trong lớp của plan. Xác nhận nhận expectedRevision/acceptReserve/acceptBelowMinimum/reason; dưới tối thiểu cần reason không blank. Dùng revision response mới nhất; stale trả 409/4132. Cảnh báo không được tự chấp nhận ở FE.
 
 AdmissionPlanResponse giữ dữ liệu phân bổ và bổ sung:
 - canConfirm, confirmationBlockReasons: gợi ý nút xác nhận; không yêu cầu tất cả dòng INVALID/CONFLICT phải hết trước khi xác nhận phần hợp lệ. BE vẫn kiểm tra dữ liệu/ngoại lệ sau khóa.
+- canSelectScenario=true khi còn VALID/FAILED, có kịch bản và không CONFIRMING/CONFIRMED; chỉ là gợi ý hiển thị, API áp dụng vẫn kiểm tra lại sau khóa.
 - canImportApplicants=false khi CONFIRMING.
 - canViewEmailProgress=true khi có ENROLLED.
-- classes mô tả phân bổ hiện hành; scenarios sau ENROLLED phản ánh các lớp thực tế, không đề xuất chuyển người đã hoàn tất để chia đều.
+- classes mô tả phân bổ hiện hành; scenarios là các lựa chọn theo số lớp, luôn giữ sĩ số ENROLLED làm cận dưới. targetSizes đặt các lớp có ENROLLED theo thứ tự liên kết plan trước các lớp chưa nhập học; không đề xuất chuyển người đã hoàn tất để chia đều.
 
 AdmissionConfirmationResponse trả planId/revision/state/enrolled/failed/skipped/applicants. Một dòng lỗi không rollback người thành công. FE giữ lỗi nhập học ở tab gốc và có thể mở tab mail của phần thành công.
 
@@ -317,7 +336,7 @@ FAILED thô ở API cũ có thể còn retry; BE phân loại WAITING_RETRY/PERM
 
 ## 5. Học phần và tiên quyết
 
-Nguồn: [SubjectController](../../edu-hub/src/main/java/com/eduhub/edu_hub/curriculum/api/controller/SubjectController.java).
+Nguồn: [SubjectController](../../src/main/java/com/eduhub/edu_hub/curriculum/api/controller/SubjectController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -361,7 +380,7 @@ CurriculumCodePolicy (CTDT-CT-K8-CQ theo mapping) đã có validation/unit test 
 
 ## 6. Kỳ học
 
-Nguồn: [SemesterController](../../edu-hub/src/main/java/com/eduhub/edu_hub/scheduling/api/controller/SemesterController.java).
+Nguồn: [SemesterController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/SemesterController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -382,7 +401,7 @@ Search keyword mã/tên, status, page/size; trim/case-insensitive/escape wildcar
 
 ## 7. Lớp học phần
 
-Nguồn: [ModuleClassController](../../edu-hub/src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassController.java).
+Nguồn: [ModuleClassController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -426,7 +445,7 @@ Bảng giờ học cố định dùng chung cho lịch chính thức và phươn
 
 ClassScheduleResponse và từng phần tử allocation.sessions có thêm startTime/endTime dạng chuỗi HH:mm theo giờ học tại Việt Nam, không gắn ngày hoặc offset và không chuyển sang UTC. ClassScheduleResponse có thêm shift (1–4). Lịch cũ chỉ được ánh xạ khi khoảng tiết khớp nguyên một ca; khoảng khác giữ nguyên tiết, trả shift/startTime/endTime=null. Buổi chẩn đoán chưa có ca hợp lệ cũng trả giờ null. Giờ được suy từ bảng ca khi dựng response, không lưu thêm cột giờ hoặc thay dữ liệu lịch/seed; ràng buộc xếp lịch vẫn tính theo ca/tiết.
 
-Nguồn: [TimetableController](../../edu-hub/src/main/java/com/eduhub/edu_hub/scheduling/api/controller/TimetableController.java). Mọi API dưới đây nhận Jwt qua AuthenticationPrincipal và kiểm tra User/phiên qua IdentityFacade, kể cả khi gọi service trực tiếp. TODO(AUTHORIZATION): chưa áp dụng ma trận quyền role. Không tạo Enrollment hoặc dùng nhu cầu giao nhau sinh viên để chấm điểm.
+Nguồn: [TimetableController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/TimetableController.java). Mọi API dưới đây nhận Jwt qua AuthenticationPrincipal và kiểm tra User/phiên qua IdentityFacade, kể cả khi gọi service trực tiếp. TODO(AUTHORIZATION): chưa áp dụng ma trận quyền role. Không tạo Enrollment hoặc dùng nhu cầu giao nhau sinh viên để chấm điểm.
 
 | Method | URL | Request / Data | HTTP |
 |---|---|---|---|
@@ -491,13 +510,13 @@ EnrollmentRegistrationResponse gồm enrollment, registeredCredits, minimumCredi
 
 Phạm vi dữ liệu cấu hình bằng ENROLLMENT_FIRST_SUPPORTED_ADMISSION_YEAR. scope gồm firstSupportedAdmissionYear và notice bắt buộc FE hiển thị rằng chưa bao gồm sinh viên chưa chuyển dữ liệu. Gợi ý mở lớp chỉ tính khóa trong phạm vi, bổ sung firstSupportedAdmissionYear/excludedStudentCount/scopeNotice trên từng kết quả và message ở envelope, kể cả danh sách rỗng. historyComplete chỉ xác nhận lịch sử trong phạm vi đó. TODO(ENROLLMENT_LEGACY_HISTORY): đối soát/chuyển lịch sử khóa cũ trước mở rộng; không coi bảng rỗng là chưa học cho mọi sinh viên. Thiếu năm/mapping vẫn trả lỗi dữ liệu rõ ràng.
 
-Cấu hình quy chế/phạm vi bắt buộc xem [ARCHITECTURE.md](../../edu-hub/docs/ARCHITECTURE.md); FE dùng ngưỡng và scope do response trả về. TODO(AUTHORIZATION)/TODO(AUDIT_LOG) vẫn hoãn; kiểm tra ownership và tài khoản/phiên đã thực hiện ngay.
+Cấu hình quy chế/phạm vi bắt buộc xem [ARCHITECTURE.md](../ARCHITECTURE.md); FE dùng ngưỡng và scope do response trả về. TODO(AUTHORIZATION)/TODO(AUDIT_LOG) vẫn hoãn; kiểm tra ownership và tài khoản/phiên đã thực hiện ngay.
 
 Mã lỗi mới: 4340 tập công bố/thu hồi không hợp lệ; 4341 khoảng đăng ký đang dùng; 4406 hồ sơ không đủ điều kiện; 4407 ngoài phạm vi khóa; 4408 ngoài CTĐT; 4409 đã đạt môn; 4410 trùng lịch; 4411 vượt tín chỉ; 4412 lớp không OPEN; 4413 dữ liệu chưa đủ; 4414 cấu hình sai. Tiên quyết/full/trùng đăng ký dùng 4403/4404/4405 hiện có. 4402 còn dùng khi chưa tới ngày đăng ký, hết hạn hoặc kỳ khóa; FE không chỉ dựa message của mã này.
 
 ### 7.4. Xem và xuất danh sách sinh viên từng lớp học phần
 
-Nguồn: [ModuleClassRosterController](../../edu-hub/src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassRosterController.java). Admin học vụ và giảng viên dùng chung API, service và mẫu XLSX. Chỉ xuất từng lớp, không có xuất danh sách các lớp của kỳ, xuất nền hoặc tác vụ chờ tải.
+Nguồn: [ModuleClassRosterController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassRosterController.java). Admin học vụ và giảng viên dùng chung API, service và mẫu XLSX. Chỉ xuất từng lớp, không có xuất danh sách các lớp của kỳ, xuất nền hoặc tác vụ chờ tải.
 
 | Method | URL | Request / Data |
 |---|---|---|
@@ -521,7 +540,7 @@ Application log xuất ghi actor User ID, thời điểm, lớp, kết quả GEN
 
 ### 7.5. Giảng viên nhập điểm quá trình
 
-Nguồn: [ProcessScoreController](../../edu-hub/src/main/java/com/eduhub/edu_hub/enrollment/api/controller/ProcessScoreController.java), ProcessScoreService. Chọn kỳ qua GET /semesters; danh sách lớp theo giảng viên dùng export-options ở mục 7.4, giữ URL cũ. Bảng điểm riêng chỉ lấy các lượt REGISTERED/chưa xóa của lớp CLOSED hoặc COMPLETED. Lớp COMPLETED chỉ hết lịch giảng dạy, không đồng nghĩa sinh viên đã đạt môn.
+Nguồn: [ProcessScoreController](../../src/main/java/com/eduhub/edu_hub/enrollment/api/controller/ProcessScoreController.java), ProcessScoreService. Chọn kỳ qua GET /semesters; danh sách lớp theo giảng viên dùng export-options ở mục 7.4, giữ URL cũ. Bảng điểm riêng chỉ lấy các lượt REGISTERED/chưa xóa của lớp CLOSED hoặc COMPLETED. Lớp COMPLETED chỉ hết lịch giảng dạy, không đồng nghĩa sinh viên đã đạt môn.
 
 | Method | URL | Request / Data |
 |---|---|---|
@@ -558,13 +577,17 @@ Nguồn: PersonalTimetableController và PersonalTimetableQueryService. Các API
 |---|---|
 | `/api/v1/students/me/semesters/{semesterId}/timetable` | Lớp của các lượt học REGISTERED/COMPLETED/FAILED chưa xóa của sinh viên hiện tại; không lấy DROPPED |
 | `/api/v1/lecturers/me/semesters/{semesterId}/timetable` | Lớp có lecturer_id đúng hồ sơ liên kết với User hiện tại |
-| `/api/v1/semesters/{semesterId}/weekly-timetable` | Mọi lớp chưa hủy/chưa xóa trong kỳ, phục vụ màn học vụ |
+| `/api/v1/semesters/{semesterId}/weekly-timetable` | Một lớp học phần chưa hủy/chưa xóa trong kỳ, tìm bằng query moduleClassCode bắt buộc, phục vụ màn học vụ |
 
 Query bắt buộc weekStartDate dạng yyyy-MM-dd, là thứ Hai, năm 1–9999. Tuần thứ Hai–Chủ nhật phải giao khoảng ngày kỳ; tuần đầu/cuối có thể giao một phần. Thiếu/sai query, ID không dương hoặc tuần ngoài kỳ trả 400/1001; kỳ không có/đã xóa trả 404/4305. FE chọn tuần hiện tại hoặc tuần đầu của kỳ rồi chuyển tuần bằng cộng/trừ bảy ngày.
 
-Tất cả kiểm tra principal/JWT ACCESS và User ACTIVE/phiên DB. Sinh viên/giảng viên được xác định từ User ID phía server, không từ studentId/lecturerId trong request. Không có hồ sơ trả 404/4101 hoặc 4102; có hồ sơ nhưng chưa đăng ký/phân công trả lịch rỗng. Phạm vi áp dụng tại query; tập đăng ký rỗng không chuyển thành toàn kỳ. Không lọc giảng viên INACTIVE khi đọc phân công lịch sử. TODO(AUTHORIZATION): chưa kiểm tra role, kể cả API toàn kỳ; API lịch toàn kỳ/phương án cũ ở mục 7.1 giữ nguyên giới hạn quyền trước đây. Không coi các đường self là đã hoàn tất phân quyền toàn hệ thống.
+API phục vụ màn học vụ dùng ModuleClassWeeklyTimetableRequest, bắt buộc thêm moduleClassCode là mã nghiệp vụ của lớp, không dùng ModuleClass ID thay mã. Khớp chính xác sau trim và không phân biệt hoa thường; không tìm chuỗi con hoặc diễn giải ký tự `%`/`_` thành wildcard. Kỳ và mã được lọc ngay tại truy vấn trước khi tải lịch. Thiếu/trống mã trả 400/1001 với errors.moduleClassCode; mã không thuộc kỳ đã chọn, không có hoặc lớp đã hủy/xóa trả 404/4301 với cùng field error. Chỉ gọi API sau khi chọn kỳ và nhập mã; đổi kỳ thì xóa kết quả cũ. Ví dụ: GET /api/v1/semesters/2/weekly-timetable?moduleClassCode=MC_2_CS3_001&weekStartDate=2026-11-16. Hai đường lịch cá nhân vẫn dùng WeeklyTimetableRequest và không yêu cầu mã lớp.
+
+Tất cả kiểm tra principal/JWT ACCESS và User ACTIVE/phiên DB. Sinh viên/giảng viên được xác định từ User ID phía server, không từ studentId/lecturerId trong request. Không có hồ sơ trả 404/4101 hoặc 4102; có hồ sơ nhưng chưa đăng ký/phân công trả lịch rỗng. Phạm vi áp dụng tại query; tập đăng ký rỗng không chuyển thành toàn kỳ. Không lọc giảng viên INACTIVE khi đọc phân công lịch sử. TODO(AUTHORIZATION): chưa kiểm tra role, kể cả API tra lịch lớp cho học vụ; API lịch toàn kỳ/phương án cũ ở mục 7.1 giữ nguyên giới hạn quyền trước đây. Không coi các đường self là đã hoàn tất phân quyền toàn hệ thống.
 
 Response gồm semester, weekStartDate/weekEndDate, sessions và unscheduledClasses. Mỗi session có scheduleId, moduleClassId/code, subjectId/code/name, lecturerId/name, date/dayOfWeek, lessonOrderStart/end, shift/startTime/endTime, roomId/code/buildingCode/roomNumber. Sắp ngày → tiết bắt đầu → Class ID → Schedule ID; giờ theo bảng ca mục 7.1, lịch cũ ngoài ca giữ giờ null. unscheduledClasses dùng ModuleClassSimpleResponse, chỉ gồm lớp không có dòng lịch chính thức chưa xóa trên toàn kỳ; lớp có lịch ở tuần khác không thuộc mục này.
+
+Với API tra theo mã, sessions và unscheduledClasses chỉ thuộc đúng lớp đã tìm thấy. Lớp chưa có lịch trả HTTP 200, sessions=[] và unscheduledClasses chứa lớp đó. Lớp có lịch nhưng tuần đang xem không có buổi trả HTTP 200, cả hai danh sách rỗng; khác lỗi 404/4301 khi không tìm thấy lớp.
 
 Nguồn là ClassSchedule hiện hành; dòng startDate=endDate là một buổi, dòng khoảng ngày được mở rộng theo đúng thứ trong phần giao tuần và ngày kỳ. Giữ lịch lặp cũ, kể cả Chủ nhật nếu có dữ liệu. Không dùng phương án nháp, không lưu lịch cá nhân, không sửa ClassSchedule. Tải lại đọc lịch mới nhất tại snapshot REPEATABLE_READ của yêu cầu; chưa có push thời gian thực. Không yêu cầu khóa mới đã chuyển đủ lịch sử để xem các đăng ký mà hệ thống thực tế đang quản lý.
 
@@ -625,7 +648,7 @@ Import chỉ nhận XLSX không rỗng, tối đa 5 MB, một sheet, tối đa 1
 
 ## 8. Phòng học
 
-Nguồn: [RoomController](../../edu-hub/src/main/java/com/eduhub/edu_hub/scheduling/api/controller/RoomController.java). Constraint/trigger và seed chỉ mô tả tại DATABASE_DESIGN.md.
+Nguồn: [RoomController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/RoomController.java). Constraint/trigger và seed chỉ mô tả tại DATABASE_DESIGN.md.
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -659,7 +682,7 @@ PATCH {status:INACTIVE} ngừng dùng, ACTIVE đưa lại; gửi trạng thái �
 
 ## 9. Mã lỗi và xử lý FE
 
-Nguồn đầy đủ: [ErrorCode](../../edu-hub/src/main/java/com/eduhub/edu_hub/shared/exception/ErrorCode.java). Bảng chỉ gồm mã liên quan contract hiện tại; enum có thể chứa mã chưa được REST dùng.
+Nguồn đầy đủ: [ErrorCode](../../src/main/java/com/eduhub/edu_hub/shared/exception/ErrorCode.java). Bảng chỉ gồm mã liên quan contract hiện tại; enum có thể chứa mã chưa được REST dùng.
 
 | HTTP | Code | Ý nghĩa / xử lý |
 |---|---|---|
@@ -725,13 +748,13 @@ Với 4133/4313/4320, hiển thị nội dung rồi chỉ gửi cờ xác nhận
 
 - Copy/import file TS cùng tài liệu này, không dùng DTO/facade Java như bằng chứng route đã có. TypeScript chỉ kiểm tra lúc viết code, không phải runtime validator.
 - Login → xử lý first-login/đổi mật khẩu → login lại; duy trì phiên bằng refresh theo mục 2. Danh sách dùng content/pageNumber/last, filter bỏ giá trị null/undefined và reset page.
-- Tạo SV/GV đọc warnings và notificationStatus; mail FAILED không phải tạo người thất bại. /me cần User thực sự có hồ sơ; tài khoản student/lecturer trong bộ seed local hiện đã được gắn hồ sơ theo [Database design](../../edu-hub/docs/DATABASE_DESIGN.md#dữ-liệu-mẫu-để-phát-triển).
-- Ngành/khóa có API danh mục tại mục 3 và 5.2; khóa mới được tạo qua POST tại mục 3 trước khi chọn ngành–khóa. FE dùng ID từ response cho bộ chọn, không suy từ tên/index hoặc database khác. Nhập học tra plan theo ngành–khóa và tự chuẩn bị lớp, không còn API chọn lớp thủ công.
+- Tạo SV/GV đọc warnings và notificationStatus; mail FAILED không phải tạo người thất bại. /me cần User thực sự có hồ sơ; tài khoản student/lecturer trong bộ seed local hiện đã được gắn hồ sơ theo [Database design](../DATABASE_DESIGN.md#dữ-liệu-mẫu-để-phát-triển).
+- Ngành/khóa có API danh mục tại mục 3 và 5.2; khóa mới được tạo qua POST tại mục 3 trước khi chọn ngành–khóa. FE dùng ID từ response cho bộ chọn, không suy từ tên/index hoặc database khác. Nhập học tra plan theo ngành–khóa, hiển thị các kịch bản và chỉ yêu cầu chuẩn bị/phân lớp sau khi người dùng chọn số lớp.
 - Chuẩn bị FormData bằng file/majorId/cohortId/expectedRevision phù hợp từng endpoint; không gửi ba ngưỡng sĩ số hoặc JSON.stringify(file). Tải template dùng blob khi HTTP thành công; khi lỗi đọc JSON envelope.
 - Mở lớp từ môn ACTIVE không phụ thuộc gợi ý thành công; trạng thái nguồn thiếu không khóa toàn bộ màn quản lý lớp.
 - Chưa có REST activate/deactivate/xóa SV; xóa GV; tạo/sửa/xóa ngành, sửa/xóa khóa, tạo/sửa/xóa khoa/CTĐT; phân công giảng viên thủ công riêng; tư vấn tốt nghiệp AI; lock/unlock kỳ hoặc restore lớp/môn/phòng. CTĐT cá nhân đã có ở mục 5.1, phân công tự động và thời khóa biểu ở mục 7.1, nhập điểm quá trình ở mục 7.5, lịch tuần/học vụ cá nhân ở mục 7.6–7.7, nhập điểm thi tại mục 7.8, chatbot và nguồn tri thức ở mục 11.
 - Không có POST tạo một ModuleClass đơn theo thiết kế cũ; dùng batch theo kỳ. Không có retry nhập học/reset bộ đếm hoặc resend SV cũ.
-- Collection Postman/sample_data local có thể lỗi thời; không dùng thay controller làm contract. Việc chia sẻ/stage tài liệu theo cấu hình Git của repository chứa bản bàn giao và quyết định người dùng; không tự force-add.
+- Collection Postman/sample_data local có thể lỗi thời; không dùng thay controller làm contract. Tài liệu/docs hiện bị .gitignore; chia sẻ/stage theo quyết định người dùng, không tự force-add.
 
 Mẫu gọi JSON tối thiểu (người dùng quyết định cách lưu token ở FE):
 
@@ -806,7 +829,7 @@ Có tin nhắn khác được ghi vào phiên trong lúc chờ Agent thì kết 
 
 POST `/api/v1/ai/chat/stream` nhận AdvisorChatRequest: `message` không blank, tối đa 2.000 ký tự; `clientRequestId` bắt buộc là UUID do FE tạo cho mỗi lượt; `sessionId` tùy chọn là chuỗi Long, tối đa 20 ký tự, chỉ được tiếp tục hội thoại của chính principal. Body chỉ nhận ba field này; field khác, kể cả studentId hoặc context mô phỏng, trả 400/1001. Danh tính luôn từ JWT đã xác thực. Bỏ/null/blank sessionId chỉ tạo phiên khi lưu thành công, nên sessionId trong event đầu có thể null.
 
-Agent có năm tool: `getAcademicProfile` không nhận arguments, đọc tổng quan GPA/tín chỉ/hai mục tiêu của principal; `searchAcademicKnowledge` nhận query 1–2.000 ký tự, dùng retrieval hiện có; `solveGpaGoal` tìm phương án GPA kỳ theo mục tiêu đã lưu; `analyzePrerequisiteImpact` phân tích tiên quyết; `solveExamScore` tính điểm thi từ TP1/TP2 nhập trong chat. Model chọn tool động từ danh sách/mô tả/schema BE cấp; prompt không cố định số lượng tool. Có thể gọi nhiều tool trong cùng lượt hoặc hỏi rõ đầu vào. Cơ chế đăng ký tại [kiến trúc](../../edu-hub/docs/ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). Không có classifier/AiIntent hoặc tool ghi mục tiêu/điểm. BE render và ghép các kết quả tính toán/tiên quyết đã xác minh trước template hồ sơ; lỗi tool mới không phát lại kết quả cũ hoặc nhận số do model tự sinh. Khi kết hợp RAG, text học vụ kèm mã nguồn hợp lệ. Hậu kiểm citation bảo đảm ID nguồn khớp, chưa chứng minh ngữ nghĩa từng khẳng định RAG.
+Agent có năm tool: `getAcademicProfile` không nhận arguments, đọc tổng quan GPA/tín chỉ/hai mục tiêu của principal; `searchAcademicKnowledge` nhận query 1–2.000 ký tự, dùng retrieval hiện có; `solveGpaGoal` tìm phương án GPA kỳ theo mục tiêu đã lưu; `analyzePrerequisiteImpact` phân tích tiên quyết; `solveExamScore` tính điểm thi từ TP1/TP2 nhập trong chat. Model chọn tool động từ danh sách/mô tả/schema BE cấp; prompt không cố định số lượng tool. Có thể gọi nhiều tool trong cùng lượt hoặc hỏi rõ đầu vào. Cơ chế đăng ký tại [kiến trúc](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). Không có classifier/AiIntent hoặc tool ghi mục tiêu/điểm. BE render và ghép các kết quả tính toán/tiên quyết đã xác minh trước template hồ sơ; lỗi tool mới không phát lại kết quả cũ hoặc nhận số do model tự sinh. Khi kết hợp RAG, text học vụ kèm mã nguồn hợp lệ. Hậu kiểm citation bảo đảm ID nguồn khớp, chưa chứng minh ngữ nghĩa từng khẳng định RAG.
 
 Retrieval cosine chỉ lấy nguồn ACTIVE, đúng model/version, còn hiệu lực, chưa xóa và chưa bị bản mới đến hiệu lực thay thế. Mặc định Top-K=3, ngưỡng=0,70; tối đa 5 chunk trong ngân sách 4.000 token. Query được model dựng từ ngữ cảnh; nếu tham chiếu mơ hồ thì cần hỏi rõ, history không thay nguồn tri thức. Không có đoạn phù hợp thì phần tra cứu không được sinh căn cứ hoặc trích dẫn giả. Câu trả lời tri thức dùng mã [K123]; backend kiểm tra mã trong nội dung khớp citationIds và thuộc tập chunk tool đã trả trong lượt hiện tại. Mã sai/thiếu nguồn chuyển thành lời đáp chưa đủ căn cứ.
 
@@ -843,7 +866,7 @@ Trong cùng instance, gửi lại cùng clientRequestId của một user hoặc 
 
 Giới hạn mặc định trên từng instance: một worker/sinh viên, tối đa 4 worker Agent và không có hàng chờ. Hết suất hoặc đầy registry trả 503/4613, Retry-After:10 trước SSE. Quota 10 câu/phút/User ID, vượt trả 429/4606 và Retry-After:60. Mỗi lượt Agent tối đa 5 model calls gồm lần cuối không cấp tool, 8 tool calls thực thi kể cả tool lỗi, 2 lần cùng tool + arguments chuẩn hóa, deadline 60s. Recent memory tối đa 10 tin được cho phép và 2.000 token; context học vụ gần nhất được nạp riêng và cộng vào ngân sách context chung, không cắt bỏ âm thầm điều kiện.
 
-Ngân sách token là ước lượng CL100K_BASE: input mỗi vòng tối đa 12.000 gồm context/schema và dự phòng 512, output yêu cầu model tối đa 2.000, tổng reservation tối đa 30.000 cộng dồn mọi vòng. Reserve toàn bộ output trước mỗi call và không hoàn lại theo usage; không phải hard cap token tính phí của Gemini/thought tokens. Chạm budget/deadline phát limit_reached, không lưu lượt trả lời dở. Không giữ transaction DB trong lúc gọi model/tool. Cấu hình và các khả năng còn lại xem [thiết kế Advisor](../../edu-hub/docs/AI_ACADEMIC_ADVISOR.md).
+Ngân sách token là ước lượng CL100K_BASE: input mỗi vòng tối đa 12.000 gồm context/schema và dự phòng 512, output yêu cầu model tối đa 2.000, tổng reservation tối đa 30.000 cộng dồn mọi vòng. Reserve toàn bộ output trước mỗi call và không hoàn lại theo usage; không phải hard cap token tính phí của Gemini/thought tokens. Chạm budget/deadline phát limit_reached, không lưu lượt trả lời dở. Không giữ transaction DB trong lúc gọi model/tool. Cấu hình và các khả năng còn lại xem [thiết kế Advisor](../AI_ACADEMIC_ADVISOR.md).
 
 ### Tool tìm phương án GPA kỳ và hỏi tiếp
 
@@ -927,7 +950,7 @@ Văn bản được chia bằng TokenTextSplitter với kích thước mục ti�
 
 Vô hiệu hóa giữ chunk/vector để có thể bật lại. Xóa mềm nguồn/chunk và gỡ vector/tệp gốc, giữ metadata cho lịch sử. Bật lại chỉ cho nguồn có chỉ mục đầy đủ đúng model/version, chưa hết hạn và không có bản thay thế. Phiên bản mới phải có nội dung khác; bản trước được giữ đến khi bản mới hoàn tất và đến ngày hiệu lực. Không tự khôi phục bản trước khi vô hiệu hóa/xóa bản mới đã áp dụng.
 
-Thao tác nạp/đổi trạng thái/xóa và kết quả worker có application log theo actor/source ID, không log hash, tệp, prompt hay payload provider. TODO(AUDIT_LOG): chưa có audit database và log yêu cầu trước commit chưa chứng minh transaction đã hoàn tất.
+Thao tác nạp/đổi trạng thái/xóa và kết quả worker có application log theo actor/source ID. Lỗi xử lý ghi thêm bước trích văn bản/chia chunk/lập chỉ mục/kích hoạt; adapter phân biệt EMBEDDING và SAVE_INDEX, ghi vị trí/số chunk, loại exception/nguyên nhân gốc, mã HTTP hoặc SQLState khi có. Log đánh dấu FAILED có lý do an toàn do worker cung cấp; không ghi hash, nội dung tệp, prompt, tham số SQL, message/stacktrace ngoại lệ hoặc payload provider. Response status/errorMessage và luồng xử lý lại giữ nguyên. TODO(AUDIT_LOG): chưa có audit database và log yêu cầu trước commit chưa chứng minh transaction đã hoàn tất.
 
 Mã lỗi: 4601 nguồn không tồn tại; 4602 phiên không thuộc mình/không tồn tại; 4603 tài liệu không hợp lệ; 4604 quá dung lượng; 4605 dịch vụ AI lỗi/quá hạn; 4606 vượt tần suất; 4607 tệp trùng; 4608 trạng thái/chỉ mục nguồn không phù hợp; 4609 hội thoại đã thay đổi; 4610 nguồn không còn tệp gốc để tải; 4611 request Agent không tồn tại/không thuộc mình (404); 4612 request trùng hoặc sinh viên đã có lượt đang chạy (409); 4613 Agent hết suất hoặc registry đầy (503). Validation dùng 400/1001 và field errors. Unit test dùng mock và MockMvc standalone; chưa chạy model thật, SSE qua proxy, PostgreSQL/Flyway hoặc kiểm chứng concurrency/transaction thực tế.
 

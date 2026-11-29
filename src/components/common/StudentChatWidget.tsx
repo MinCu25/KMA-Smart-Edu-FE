@@ -39,6 +39,19 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
     useState(hasDismissedGreeting);
   const [greetingIndex, setGreetingIndex] = useState(-1);
   const launcher = useRef<HTMLButtonElement>(null);
+  const widget = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    startLeft: number;
+    startTop: number;
+    moved: boolean;
+  } | undefined>(undefined);
+  const suppressClick = useRef(false);
+  const [launcherPosition, setLauncherPosition] = useState<
+    { left: number; top: number } | undefined
+  >();
   const greeting = greetingsDismissed ? undefined : greetings[greetingIndex];
   const pose = ["hop", "tilt", "nod"][Math.max(greetingIndex, 0) % 3];
 
@@ -58,7 +71,20 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
   }
 
   return (
-    <div className="student-chat-widget">
+    <div
+      ref={widget}
+      className="student-chat-widget"
+      style={
+        launcherPosition
+          ? {
+              left: launcherPosition.left,
+              top: launcherPosition.top,
+              right: "auto",
+              bottom: "auto",
+            }
+          : undefined
+      }
+    >
       {greeting && (
         <div className="student-chat-greeting">
           <div key={greetingIndex} className="student-chat-greeting-copy">
@@ -77,23 +103,86 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
           </button>
         </div>
       )}
-      <button
-        ref={launcher}
-        type="button"
-        className="student-chat-launcher"
-        aria-label="Mở Trợ lý AI trong tab mới"
-        data-greeting={Boolean(greeting)}
-        data-pose={pose}
-        onPointerMove={(event) => {
-          const button = event.currentTarget;
-          const bounds = button.getBoundingClientRect();
-          const gaze = Math.max(-5, Math.min(5, (event.clientX - bounds.left - 28) / 5));
-          button.style.setProperty("--robot-gaze", `${gaze}px`);
-        }}
-        onPointerLeave={(event) => event.currentTarget.style.removeProperty("--robot-gaze")}
-        onClick={openAdvisor}
-      >
-        <span className="student-chat-launcher-icon">
+      <div className="student-chat-launcher-stack">
+        <button
+          ref={launcher}
+          type="button"
+          className="student-chat-launcher"
+          aria-label="Mở eduGPT trong tab mới"
+          data-greeting={Boolean(greeting)}
+          data-pose={pose}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            const bounds = widget.current?.getBoundingClientRect();
+            if (!bounds) return;
+            drag.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startY: event.clientY,
+              startLeft: bounds.left,
+              startTop: bounds.top,
+              moved: false,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const button = event.currentTarget;
+            const bounds = button.getBoundingClientRect();
+            const gaze = Math.max(
+              -5,
+              Math.min(5, (event.clientX - bounds.left - bounds.width / 2) / 5),
+            );
+            button.style.setProperty("--robot-gaze", `${gaze}px`);
+            const currentDrag = drag.current;
+            if (!currentDrag || currentDrag.pointerId !== event.pointerId)
+              return;
+            const deltaX = event.clientX - currentDrag.startX;
+            const deltaY = event.clientY - currentDrag.startY;
+            if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4)
+              currentDrag.moved = true;
+            if (!currentDrag.moved) return;
+            const widgetBounds = widget.current?.getBoundingClientRect();
+            if (!widgetBounds) return;
+            setLauncherPosition({
+              left: Math.max(
+                8,
+                Math.min(
+                  window.innerWidth - widgetBounds.width - 8,
+                  currentDrag.startLeft + deltaX,
+                ),
+              ),
+              top: Math.max(
+                8,
+                Math.min(
+                  window.innerHeight - widgetBounds.height - 8,
+                  currentDrag.startTop + deltaY,
+                ),
+              ),
+            });
+            event.preventDefault();
+          }}
+          onPointerUp={(event) => {
+            const currentDrag = drag.current;
+            if (currentDrag?.pointerId === event.pointerId) {
+              if (currentDrag.moved) suppressClick.current = true;
+              drag.current = undefined;
+            }
+            if (event.currentTarget.hasPointerCapture(event.pointerId))
+              event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => {
+            drag.current = undefined;
+          }}
+          onPointerLeave={(event) => event.currentTarget.style.removeProperty("--robot-gaze")}
+          onClick={() => {
+            if (suppressClick.current) {
+              suppressClick.current = false;
+              return;
+            }
+            openAdvisor();
+          }}
+        >
+          <span className="student-chat-launcher-icon">
           <svg
             className="student-chat-mascot"
             viewBox="0 0 100 100"
@@ -112,15 +201,16 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
               <rect className="student-chat-mascot-eye" x="59" y="40" width="8" height="13" rx="4" fill="#84253c" />
             </g>
             <g key={greeting ? greetingIndex : "idle"}>
-              <path className="student-chat-mascot-smile" d="M44 57q6 5 12 0" stroke="#84253c" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+              <path className="student-chat-mascot-smile" d="M44 57q6 6 12 0" stroke="#84253c" strokeWidth="2.5" fill="none" strokeLinecap="round" />
               <ellipse className="student-chat-mascot-mouth" cx="50" cy="57" rx="4.5" ry="3" fill="#84253c" />
             </g>
             <rect x="34" y="79" width="32" height="10" rx="5" fill="#ffc1cd" />
             <path d="M79 14v10m-5-5h10" stroke="#ffc1cd" strokeWidth="2" strokeLinecap="round" />
           </svg>
-        </span>
-        <span>Trợ lý AI</span>
-      </button>
+          </span>
+          <span className="student-chat-launcher-label">eduGPT</span>
+        </button>
+      </div>
     </div>
   );
 }

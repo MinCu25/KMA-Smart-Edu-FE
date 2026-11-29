@@ -1,16 +1,16 @@
 import { CheckCircle2, ArrowRight } from "lucide-react";
+import { PortalDialog } from "../../components/common/PortalDialog";
 import { DataTable } from "./LiveData";
 import "./opening.css";
 import { useEffect, useState } from "react";
 import type {
-  SemesterResponse,
   SubjectResponse,
   OpeningSubjectResponse,
   ModuleClassResponse,
   ModuleClassCapacityResponse,
 } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
-import { message, errorMap, show } from "./ActionForm";
+import { message, errorMap } from "./ActionForm";
 import { useUI } from "../../context/UIContext";
 type Group = { subjectId: string; capacities: string[]; confirmed: boolean };
 const empty = (defaultCapacity: number): Group => ({
@@ -18,29 +18,32 @@ const empty = (defaultCapacity: number): Group => ({
   capacities: [String(defaultCapacity)],
   confirmed: false,
 });
-export function Opening({ back }: { back: () => void }) {
+export function Opening({
+  semesterId,
+  semesterName,
+  onPlan,
+  onStageChange,
+}: {
+  semesterId: number;
+  semesterName: string;
+  onPlan: () => void;
+  onStageChange: (step: 1 | 2) => void;
+}) {
   const request = useLiveRequest(),
     { notify, notifyError } = useUI();
-  const [terms, setTerms] = useState<SemesterResponse[]>([]),
-    [subjects, setSubjects] = useState<SubjectResponse[]>([]),
-    [term, setTerm] = useState(""),
+  const [subjects, setSubjects] = useState<SubjectResponse[]>([]),
     [groups, setGroups] = useState<Group[]>([]),
     [errors, setErrors] = useState<Record<string, string>>({}),
     [busy, setBusy] = useState(false),
     [suggest, setSuggest] = useState<OpeningSubjectResponse[]>(),
     [created, setCreated] = useState<ModuleClassResponse[]>(),
+    [editing, setEditing] = useState(false),
     [capacity, setCapacity] = useState<ModuleClassCapacityResponse>(),
     [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
     Promise.all([
       request<ModuleClassCapacityResponse>("moduleClassConfiguration"),
-      readAllPages<SemesterResponse>(
-        request,
-        "semestersSearch",
-        undefined,
-        () => active,
-      ),
       readAllPages<SubjectResponse>(
         request,
         "subjectsSearch",
@@ -48,11 +51,9 @@ export function Opening({ back }: { back: () => void }) {
         () => active,
       ),
     ])
-      .then(([config, t, s]) => {
+      .then(([config, s]) => {
         if (active) {
-          setTerms(t.filter((x) => !x.isLocked && x.status !== "ENDED"));
           setSubjects(s);
-          setGroups([empty(config.defaultCapacity)]);
           setCapacity(config);
           setErrors({});
         }
@@ -71,17 +72,41 @@ export function Opening({ back }: { back: () => void }) {
   function edit(i: number, patch: Partial<Group>) {
     setGroups(groups.map((g, j) => (i === j ? { ...g, ...patch } : g)));
   }
+  function useSuggestions() {
+    if (!capacity || !suggest) return;
+    const recommended = suggest.flatMap((subject) => {
+      const needed = Math.max(
+        0,
+        subject.recommendedClassCount - subject.existingClassCount,
+      );
+      return needed
+        ? [
+            {
+              subjectId: String(subject.subjectId),
+              capacities: Array.from({ length: needed }, () =>
+                String(capacity.defaultCapacity),
+              ),
+              confirmed: false,
+            },
+          ]
+        : [];
+    });
+    setGroups(recommended);
+    setEditing(true);
+  }
   return (
     <section className="card opening-form">
       <header className="opening-heading">
-        <h2>Mở lớp học phần theo kỳ</h2>
-        <button className="btn" disabled={busy} onClick={back}>
-          ← Danh sách lớp
-        </button>
+        <div>
+          <h2>Gợi ý môn và chốt lớp cần mở</h2>
+          <p>
+            Xem nhu cầu của kỳ đã chọn, sau đó quyết định số lớp và sức chứa.
+          </p>
+        </div>
       </header>
       {!capacity && (
         <p>
-          {errors.general || "Đang tải kỳ học, học phần và cấu hình sức chứa…"}{" "}
+          {errors.general || "Đang tải học phần và cấu hình sức chứa…"}{" "}
           {errors.general && (
             <button className="btn" onClick={() => setRetry((n) => n + 1)}>
               Thử lại
@@ -95,37 +120,39 @@ export function Opening({ back }: { back: () => void }) {
             <CheckCircle2 size={25} aria-hidden="true" />
             <div>
               <h3>Đã tạo {created.length} lớp học phần</h3>
-              <p>
-                {show(
-                  "semesterName",
-                  terms.find((item) => String(item.id) === term)
-                    ?.semesterName ?? "",
-                )}
-              </p>
+              <p>{semesterName}</p>
             </div>
           </div>
-          <DataTable
-            headers={["Mã lớp học phần", "Học phần", "Sức chứa", "Trạng thái"]}
-            rows={created.map((c) => ({
-              id: c.id,
-              cells: [
-                <strong className="opening-class-code">
-                  {c.moduleClassCode}
-                </strong>,
-                c.subjectName,
-                <span>{c.maxCapacity} sinh viên</span>,
-                <span className="opening-status">
-                  {c.status === "UNSCHEDULED" ? "Chưa xếp lịch" : c.status}
-                </span>,
-              ],
-            }))}
-          />
+          <details className="opening-created">
+            <summary>Xem {created.length} lớp vừa tạo</summary>
+            <DataTable
+              headers={[
+                "Mã lớp học phần",
+                "Học phần",
+                "Sức chứa",
+                "Trạng thái",
+              ]}
+              rows={created.map((c) => ({
+                id: c.id,
+                cells: [
+                  <strong className="opening-class-code">
+                    {c.moduleClassCode}
+                  </strong>,
+                  c.subjectName,
+                  <span>{c.maxCapacity} sinh viên</span>,
+                  <span className="opening-status">
+                    {c.status === "UNSCHEDULED" ? "Chưa xếp lịch" : c.status}
+                  </span>,
+                ],
+              }))}
+            />
+          </details>
           <div className="opening-footer">
             <p className="opening-next">
-              Tiếp theo, vào tab Xếp lịch để phân công giảng viên và phòng học.
+              Tiếp theo, tạo phương án xếp lịch cho kỳ học vừa mở lớp.
             </p>
-            <button type="button" className="btn primary" onClick={back}>
-              Xem danh sách lớp <ArrowRight size={16} aria-hidden="true" />
+            <button type="button" className="btn primary" onClick={onPlan}>
+              Tiếp tục xếp lịch <ArrowRight size={16} aria-hidden="true" />
             </button>
           </div>
         </>
@@ -133,28 +160,8 @@ export function Opening({ back }: { back: () => void }) {
         capacity && (
           <fieldset disabled={busy}>
             <div className="opening-term-tools">
-              <label>
-                Kỳ học
-                <select
-                  value={term}
-                  onChange={(e) => {
-                    setTerm(e.target.value);
-                    setSuggest(undefined);
-                    setGroups([empty(capacity.defaultCapacity)]);
-                    setErrors({});
-                  }}
-                >
-                  <option value="">Chọn kỳ học</option>
-                  {terms.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {show("semesterName", t.semesterName)}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <button
-                className="btn"
-                disabled={!term}
+                className="btn primary"
                 onClick={async () => {
                   setBusy(true);
                   setErrors({});
@@ -162,42 +169,42 @@ export function Opening({ back }: { back: () => void }) {
                     setSuggest(
                       await request<OpeningSubjectResponse[]>(
                         "openingSubjects",
-                        Number(term),
+                        semesterId,
                       ),
                     );
+                    onStageChange(2);
                   } catch (e) {
                     setErrors({ suggest: message(e) });
                     notifyError(message(e));
+                    onStageChange(2);
                   } finally {
                     setBusy(false);
                   }
                 }}
               >
-                Xem gợi ý học phần
+                {suggest ? "Cập nhật gợi ý môn" : "Lấy gợi ý môn cần mở"}
               </button>
+              {!suggest && (
+                <span>
+                  Sau khi xem gợi ý, bạn có thể chốt theo nhu cầu thực tế.
+                </span>
+              )}
             </div>
-            {errors.term && <p className="field-error">{errors.term}</p>}
             {errors.suggest && (
               <p role="alert">
                 {errors.suggest} Bạn vẫn có thể chọn học phần bên dưới.
               </p>
             )}
             {suggest && (
-              <section
-                className="opening-suggestions"
-                aria-labelledby="opening-suggestions-title"
-              >
-                <header>
-                  <h3 id="opening-suggestions-title">Gợi ý mở lớp</h3>
-                  <span>{suggest.length} học phần</span>
-                </header>
+              <details className="opening-suggestions" open={!groups.length}>
+                <summary>Gợi ý môn cần mở · {suggest.length} học phần</summary>
                 {suggest.length ? (
                   <DataTable
                     headers={[
                       "Học phần",
                       "Sinh viên dự kiến",
                       "Lớp hiện có",
-                      "Lớp đề xuất",
+                      "Lớp đề xuất (tổng)",
                     ]}
                     rows={suggest.map((subject) => ({
                       id: subject.subjectId,
@@ -226,175 +233,272 @@ export function Opening({ back }: { back: () => void }) {
                     Kỳ này chưa có học phần được gợi ý.
                   </p>
                 )}
-              </section>
+              </details>
             )}
-            <h3>Danh sách lớp cần mở</h3>
-            {groups.map((g, i) => (
-              <div key={i} className="opening-subject">
-                <div className="opening-subject-heading">
-                  <strong>Học phần {i + 1}</strong>
-                  <span>{g.capacities.length} lớp dự kiến</span>
-                </div>
-                <div className="opening-subject-fields">
-                  <label className="opening-subject-select">
-                    Học phần
-                    <select
-                      value={g.subjectId}
-                      onChange={(e) =>
-                        edit(i, { subjectId: e.target.value, confirmed: false })
-                      }
-                    >
-                      <option value="">Chọn học phần</option>
-                      {subjects.map((s) => (
-                        <option value={s.id} key={s.id}>
-                          {s.subjectCode} · {s.subjectName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="opening-capacities">
-                    {g.capacities.map((v, j) => (
-                      <div key={j} className="opening-row">
-                        <label>
-                          Sức chứa lớp {j + 1}
-                          <input
-                            type="number"
-                            min="1"
-                            max={capacity.maximumCapacity}
-                            value={v}
+            {!groups.length && (suggest || errors.suggest) && (
+              <div className="opening-choice">
+                {!!suggest?.some(
+                  (subject) =>
+                    subject.recommendedClassCount > subject.existingClassCount,
+                ) && (
+                  <button
+                    className="btn primary"
+                    type="button"
+                    onClick={useSuggestions}
+                  >
+                    Dùng số lớp gợi ý
+                  </button>
+                )}
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    setGroups([empty(capacity.defaultCapacity)]);
+                    setEditing(true);
+                  }}
+                >
+                  Tự chọn học phần và số lớp
+                </button>
+              </div>
+            )}
+            {!!groups.length && !editing && (
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => setEditing(true)}
+              >
+                Tiếp tục chốt {groups.length} học phần
+              </button>
+            )}
+            {editing && (
+              <PortalDialog
+                title="Chốt số lớp và sức chứa"
+                subtitle={`Kỳ ${semesterName} · kiểm tra số lớp trước khi tạo`}
+                wide
+                busy={busy}
+                onClose={() => setEditing(false)}
+              >
+                <div className="opening-subject-list">
+                  {groups.map((g, i) => (
+                    <div key={i} className="opening-subject">
+                      <div className="opening-subject-heading">
+                        <strong>Học phần {i + 1}</strong>
+                        <span>{g.capacities.length} lớp dự kiến</span>
+                      </div>
+                      <div className="opening-subject-fields">
+                        <label className="opening-subject-select">
+                          Học phần
+                          <select
+                            value={g.subjectId}
                             onChange={(e) =>
                               edit(i, {
-                                capacities: g.capacities.map((n, k) =>
-                                  k === j ? e.target.value : n,
-                                ),
-                              })
-                            }
-                          />
-                        </label>
-                        {g.capacities.length > 1 && (
-                          <button
-                            className="btn"
-                            onClick={() =>
-                              edit(i, {
-                                capacities: g.capacities.filter(
-                                  (_, k) => k !== j,
-                                ),
+                                subjectId: e.target.value,
+                                confirmed: false,
                               })
                             }
                           >
-                            Bỏ lớp {j + 1}
-                          </button>
-                        )}
+                            <option value="">Chọn học phần</option>
+                            {subjects.map((s) => (
+                              <option value={s.id} key={s.id}>
+                                {s.subjectCode} · {s.subjectName}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="opening-capacities">
+                          <label>
+                            Số lớp cần mở
+                            <input
+                              type="number"
+                              min="1"
+                              max="50"
+                              value={g.capacities.length}
+                              onChange={(e) => {
+                                const count = Number(e.target.value);
+                                if (
+                                  !Number.isInteger(count) ||
+                                  count < 1 ||
+                                  count > 50
+                                )
+                                  return;
+                                edit(i, {
+                                  capacities: Array.from(
+                                    { length: count },
+                                    (_, index) =>
+                                      g.capacities[index] ??
+                                      String(capacity.defaultCapacity),
+                                  ),
+                                });
+                              }}
+                            />
+                          </label>
+                          <label>
+                            Sức chứa mỗi lớp
+                            <input
+                              type="number"
+                              min="1"
+                              max={capacity.maximumCapacity}
+                              value={
+                                g.capacities.every(
+                                  (value) => value === g.capacities[0],
+                                )
+                                  ? g.capacities[0]
+                                  : ""
+                              }
+                              placeholder="Đang tùy chỉnh"
+                              onChange={(e) =>
+                                edit(i, {
+                                  capacities: g.capacities.map(
+                                    () => e.target.value,
+                                  ),
+                                })
+                              }
+                            />
+                          </label>
+                          {g.capacities.length > 1 && (
+                            <details className="opening-capacity-details">
+                              <summary>Điều chỉnh sức chứa từng lớp</summary>
+                              <div className="opening-capacity-grid">
+                                {g.capacities.map((value, index) => (
+                                  <label key={index}>
+                                    Lớp {index + 1}
+                                    <input
+                                      type="number"
+                                      min="1"
+                                      max={capacity.maximumCapacity}
+                                      value={value}
+                                      onChange={(e) =>
+                                        edit(i, {
+                                          capacities: g.capacities.map(
+                                            (item, number) =>
+                                              number === index
+                                                ? e.target.value
+                                                : item,
+                                          ),
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            </details>
+                          )}
+                        </div>
                       </div>
-                    ))}
+                      <label className="opening-confirm">
+                        <input
+                          type="checkbox"
+                          checked={g.confirmed}
+                          onChange={(e) =>
+                            edit(i, { confirmed: e.target.checked })
+                          }
+                        />{" "}
+                        Tôi đồng ý mở thêm nếu môn này đã có lớp
+                      </label>
+                      {Object.entries(errors)
+                        .filter(([k]) => k.startsWith("subjects[" + i + "]"))
+                        .map(([k, v]) => (
+                          <p key={k} className="field-error">
+                            {v}
+                          </p>
+                        ))}
+                      {groups.length > 1 && (
+                        <button
+                          className="btn"
+                          onClick={() =>
+                            setGroups(groups.filter((_, j) => i !== j))
+                          }
+                        >
+                          Bỏ học phần
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {!!groups.length && (
+                  <div className="live-tools opening-footer">
+                    <p className="opening-batch-summary">
+                      Sắp mở{" "}
+                      <strong>
+                        {groups.reduce(
+                          (total, group) => total + group.capacities.length,
+                          0,
+                        )}{" "}
+                        lớp
+                      </strong>{" "}
+                      cho <strong>{groups.length} học phần</strong>.
+                    </p>
                     <button
                       className="btn"
                       onClick={() =>
-                        edit(i, {
-                          capacities: [
-                            ...g.capacities,
-                            String(capacity.defaultCapacity),
-                          ],
-                        })
+                        setGroups([...groups, empty(capacity.defaultCapacity)])
                       }
                     >
-                      Thêm lớp cho học phần
+                      Thêm học phần
+                    </button>
+                    <button
+                      className="btn primary"
+                      onClick={async () => {
+                        const err: Record<string, string> = {};
+                        const body = {
+                          subjects: groups.map((g, i) => {
+                            const caps = g.capacities.map(Number);
+                            if (
+                              !g.subjectId ||
+                              groups.some(
+                                (other, j) =>
+                                  j < i && other.subjectId === g.subjectId,
+                              )
+                            )
+                              err["subjects[" + i + "].subjectId"] =
+                                "Chọn học phần khác với các dòng còn lại.";
+                            if (
+                              caps.some(
+                                (n) =>
+                                  !Number.isInteger(n) ||
+                                  n < 1 ||
+                                  n > capacity.maximumCapacity,
+                              )
+                            )
+                              err["subjects[" + i + "].classes"] =
+                                `Mỗi sức chứa phải là số nguyên từ 1 đến ${capacity.maximumCapacity}.`;
+                            return {
+                              subjectId: Number(g.subjectId),
+                              confirmAdditionalClasses: g.confirmed,
+                              classes: caps.map((maxCapacity) => ({
+                                maxCapacity,
+                              })),
+                            };
+                          }),
+                        };
+                        setErrors(err);
+                        const firstError = Object.values(err)[0];
+                        if (firstError) return notifyError(firstError);
+                        setBusy(true);
+                        try {
+                          setCreated(
+                            await request<ModuleClassResponse[]>(
+                              "moduleClassesCreateBatch",
+                              semesterId,
+                              body,
+                            ),
+                          );
+                          notify("Đã mở các lớp học phần.");
+                        } catch (e) {
+                          setErrors({ ...errorMap(e), general: message(e) });
+                          notifyError(message(e));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      Xác nhận mở lớp
                     </button>
                   </div>
-                </div>
-                <label className="opening-confirm">
-                  <input
-                    type="checkbox"
-                    checked={g.confirmed}
-                    onChange={(e) => edit(i, { confirmed: e.target.checked })}
-                  />{" "}
-                  Tôi đồng ý mở thêm nếu môn này đã có lớp
-                </label>
-                {Object.entries(errors)
-                  .filter(([k]) => k.startsWith("subjects[" + i + "]"))
-                  .map(([k, v]) => (
-                    <p key={k} className="field-error">
-                      {v}
-                    </p>
-                  ))}
-                {groups.length > 1 && (
-                  <button
-                    className="btn"
-                    onClick={() => setGroups(groups.filter((_, j) => i !== j))}
-                  >
-                    Bỏ học phần
-                  </button>
                 )}
-              </div>
-            ))}
-            <div className="live-tools opening-footer">
-              <button
-                className="btn"
-                onClick={() =>
-                  setGroups([...groups, empty(capacity.defaultCapacity)])
-                }
-              >
-                Thêm học phần
-              </button>
-              <button
-                className="btn primary"
-                onClick={async () => {
-                  const err: Record<string, string> = {};
-                  if (!term) err.term = "Vui lòng chọn kỳ.";
-                  const body = {
-                    subjects: groups.map((g, i) => {
-                      const caps = g.capacities.map(Number);
-                      if (
-                        !g.subjectId ||
-                        groups.some(
-                          (other, j) =>
-                            j < i && other.subjectId === g.subjectId,
-                        )
-                      )
-                        err["subjects[" + i + "].subjectId"] =
-                          "Chọn học phần khác với các dòng còn lại.";
-                      if (
-                        caps.some(
-                          (n) =>
-                            !Number.isInteger(n) ||
-                            n < 1 ||
-                            n > capacity.maximumCapacity,
-                        )
-                      )
-                        err["subjects[" + i + "].classes"] =
-                          `Mỗi sức chứa phải là số nguyên từ 1 đến ${capacity.maximumCapacity}.`;
-                      return {
-                        subjectId: Number(g.subjectId),
-                        confirmAdditionalClasses: g.confirmed,
-                        classes: caps.map((maxCapacity) => ({ maxCapacity })),
-                      };
-                    }),
-                  };
-                  setErrors(err);
-                  const firstError = Object.values(err)[0];
-                  if (firstError) return notifyError(firstError);
-                  setBusy(true);
-                  try {
-                    setCreated(
-                      await request<ModuleClassResponse[]>(
-                        "moduleClassesCreateBatch",
-                        Number(term),
-                        body,
-                      ),
-                    );
-                    notify("Đã mở các lớp học phần.");
-                  } catch (e) {
-                    setErrors({ ...errorMap(e), general: message(e) });
-                    notifyError(message(e));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                Xác nhận mở lớp
-              </button>
-            </div>
-            {errors.general && <p role="alert">{errors.general}</p>}
+                {errors.general && <p role="alert">{errors.general}</p>}
+              </PortalDialog>
+            )}
           </fieldset>
         )
       )}

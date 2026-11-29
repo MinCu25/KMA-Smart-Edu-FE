@@ -19,7 +19,6 @@ import {
   useLiveData,
   useSemesters,
 } from "./LiveData";
-import { SemesterTimetable } from "./SemesterSummaries";
 
 const operations = {
   student: "studentWeekly",
@@ -32,6 +31,7 @@ type TimetableKind = keyof typeof operations;
 export function WeeklyPage({ kind }: { kind: TimetableKind }) {
   const terms = useSemesters();
   const [selected, setSelected] = useState<string>();
+  const [moduleClassCode, setModuleClassCode] = useState("");
   const semester =
     selected ??
     String(
@@ -43,44 +43,42 @@ export function WeeklyPage({ kind }: { kind: TimetableKind }) {
 
   return (
     <Card title={kind === "lecturer" ? "Lịch giảng dạy" : "Thời khóa biểu"}>
-      {terms?.data?.length ? (
-        <div className="schedule-term">
-          <SemesterPicker
-            semesters={terms.data}
-            value={semester}
-            onChange={setSelected}
-          />
-          {term && (
-            <div className="schedule-term-dates">
-              <span>
-                {formatScheduleDate(term.startDate)} –{" "}
-                {formatScheduleDate(term.endDate)}
-              </span>
-              {term.status === "ONGOING" && (
-                <span className="schedule-term-current">Đang diễn ra</span>
-              )}
-            </div>
-          )}
-        </div>
+      {term && terms?.data ? (
+        <LiveCalendar
+          key={`${term.id}-${kind}`}
+          term={term}
+          semesters={terms.data}
+          onSemesterChange={(value) => {
+            setSelected(value);
+            setModuleClassCode("");
+          }}
+          kind={kind}
+          moduleClassCode={moduleClassCode}
+          onModuleClassCodeChange={setModuleClassCode}
+        />
       ) : terms?.data ? (
         <p className="schedule-status">Chưa có kỳ học.</p>
       ) : (
         <DataStatus error={terms?.error} />
       )}
-      {term && kind === "semester" && (
-        <SemesterTimetable key={term.id} semesterId={term.id} />
-      )}
-      {term && <LiveCalendar key={term.id} term={term} kind={kind} />}
     </Card>
   );
 }
 
 function LiveCalendar({
   term,
+  semesters,
+  onSemesterChange,
   kind,
+  moduleClassCode,
+  onModuleClassCodeChange,
 }: {
   term: SemesterResponse;
+  semesters: SemesterResponse[];
+  onSemesterChange: (value: string) => void;
   kind: TimetableKind;
+  moduleClassCode: string;
+  onModuleClassCodeChange: (value: string) => void;
 }) {
   const request = useLiveRequest();
   const calendar = useScheduleCalendar(term);
@@ -88,22 +86,26 @@ function LiveCalendar({
   const firstWeek = monday(start < term.startDate ? term.startDate : start);
   const lastWeek = monday(end > term.endDate ? term.endDate : end);
   const operation = operations[kind];
-  const result = useLiveData(
-    useCallback(() => {
-      const weeks: Promise<WeeklyTimetableResponse>[] = [];
-      for (let week = firstWeek; week <= lastWeek; week = addDays(week, 7)) {
-        weeks.push(
-          request<WeeklyTimetableResponse>(
-            operation,
-            term.id,
-            undefined,
-            new URLSearchParams({ weekStartDate: week }),
-          ),
-        );
-      }
-      return Promise.all(weeks);
-    }, [request, operation, term.id, firstWeek, lastWeek]),
-  );
+  const classCode = moduleClassCode.trim();
+  const shouldLoad = kind !== "semester" || Boolean(classCode);
+  const load = useCallback(() => {
+    const weeks: Promise<WeeklyTimetableResponse>[] = [];
+    for (let week = firstWeek; week <= lastWeek; week = addDays(week, 7)) {
+      weeks.push(
+        request<WeeklyTimetableResponse>(
+          operation,
+          term.id,
+          undefined,
+          new URLSearchParams({
+            weekStartDate: week,
+            ...(kind === "semester" ? { moduleClassCode: classCode } : {}),
+          }),
+        ),
+      );
+    }
+    return Promise.all(weeks);
+  }, [request, operation, kind, classCode, term.id, firstWeek, lastWeek]);
+  const result = useLiveData(shouldLoad ? load : undefined);
 
   const sessions =
     result?.data
@@ -129,6 +131,40 @@ function LiveCalendar({
 
   return (
     <>
+      <div className="schedule-term">
+        <SemesterPicker
+          semesters={semesters}
+          value={String(term.id)}
+          onChange={onSemesterChange}
+        />
+        <div className="schedule-term-dates">
+          <span>
+            {formatScheduleDate(term.startDate)} –{" "}
+            {formatScheduleDate(term.endDate)}
+          </span>
+          {term.status === "ONGOING" && (
+            <span className="schedule-term-current">Đang diễn ra</span>
+          )}
+        </div>
+        {kind === "semester" && (
+          <label>
+            Mã lớp học phần
+            <input
+              value={moduleClassCode}
+              placeholder="Ví dụ: MC_2_CS3_001"
+              onChange={(event) => onModuleClassCodeChange(event.target.value)}
+            />
+          </label>
+        )}
+        <button
+          className="btn schedule-term-export"
+          type="button"
+          disabled={!sessions.length}
+          onClick={downloadCalendar}
+        >
+          <Download size={16} /> Xuất CSV
+        </button>
+      </div>
       <ScheduleCalendar
         calendar={calendar}
         events={sessions.map((session) => ({
@@ -147,16 +183,14 @@ function LiveCalendar({
           room: session.roomCode,
           lecturer: session.lecturerName,
         }))}
-        status={result?.data ? undefined : <DataStatus error={result?.error} />}
-        action={
-          <button
-            className="btn"
-            type="button"
-            disabled={!sessions.length}
-            onClick={downloadCalendar}
-          >
-            <Download size={16} /> Xuất CSV
-          </button>
+        status={
+          kind === "semester" && !classCode ? (
+            <p className="schedule-status">
+              Nhập mã lớp để xem lịch của lớp đó.
+            </p>
+          ) : result?.data ? undefined : (
+            <DataStatus error={result?.error} />
+          )
         }
       />
       {!!unscheduled.length && (

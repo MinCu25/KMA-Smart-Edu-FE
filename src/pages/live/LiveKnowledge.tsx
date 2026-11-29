@@ -2,6 +2,7 @@ import { announce } from "../../utils/notifications";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Card } from "../../components/common";
+import { PortalDialog } from "../../components/common/PortalDialog";
 import { API_URLS } from "../../services/api/backendContract";
 import type {
   KnowledgeSourceResponse,
@@ -110,6 +111,8 @@ export function LiveKnowledge() {
               ref={uploadToggle}
               aria-expanded={uploadOpen}
               aria-controls="knowledge-upload-form"
+              aria-haspopup="dialog"
+              disabled={busy}
               onClick={() => setUploadOpen((open) => !open)}
             >
               Thêm tài liệu <ChevronDown size={16} aria-hidden="true" />
@@ -117,99 +120,109 @@ export function LiveKnowledge() {
           </div>
         }
       >
-        <form
-          id="knowledge-upload-form"
-          className="knowledge-upload-panel"
-          hidden={!uploadOpen}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const data = new FormData(form);
-            for (const field of ["expiryDate", "prevSourceId"])
-              if (!data.get(field)) data.delete(field);
-            void run(
-              async () => {
-                try {
-                  return await request("uploadKnowledge", undefined, data);
-                } catch (error) {
-                  const previousId = data.get("prevSourceId");
-                  if (
-                    previousId &&
-                    error instanceof ApiError &&
-                    error.code === 4608
-                  ) {
-                    throw new Error(
-                      `Nguồn #${previousId} đang xử lý, đã xử lý lỗi hoặc đã có bản thay thế. Để tải tài liệu mới, hãy để trống ô ID phiên bản trước.`,
-                    );
-                  }
-                  if (
-                    previousId &&
-                    error instanceof ApiError &&
-                    error.code === 4601
-                  ) {
-                    throw new Error(
-                      `Không tìm thấy nguồn #${previousId}. Kiểm tra ID hoặc để trống nếu tải tài liệu mới.`,
-                    );
-                  }
-                  throw error;
-                }
-              },
-              () => {
-                form.reset();
-                setUploadOpen(false);
-                if (form.contains(document.activeElement))
-                  uploadToggle.current?.focus();
-                setKeyword("");
-                setSearch(initialSearch);
-                announce("Đã tải tài liệu lên.", "success");
-              },
-            );
-          }}
-        >
-          <fieldset className="knowledge-upload" disabled={busy}>
-            <label className="knowledge-title-field">
-              Tiêu đề{" "}
-              <input
-                name="title"
-                maxLength={255}
-                placeholder="Nhập tiêu đề tài liệu"
-                required
-              />
-            </label>
-            <label>
-              Loại tài liệu{" "}
-              <input name="documentType" maxLength={50} required />
-            </label>
-            <label>
-              Ngày hiệu lực <input name="effectiveDate" type="date" required />
-            </label>
-            <label>
-              Ngày hết hạn <input name="expiryDate" type="date" />
-            </label>
-            <label>
-              ID phiên bản trước (tùy chọn){" "}
-              <input
-                name="prevSourceId"
-                type="number"
-                min={1}
-                step={1}
-                placeholder="Để trống nếu tải tài liệu mới"
-              />
-            </label>
-            <div className="knowledge-upload-footer">
-              <label>
-                Tệp tài liệu <span>PDF, DOCX hoặc TXT</span>
-                <input
-                  type="file"
-                  name="file"
-                  accept=".pdf,.docx,.txt"
-                  required
-                />
-              </label>
-              <button className="btn primary">Tải tài liệu lên</button>
-            </div>
-          </fieldset>
-        </form>
+        {uploadOpen && (
+          <PortalDialog
+            title="Thêm tài liệu"
+            subtitle="Tải nguồn tri thức mới lên hệ thống"
+            onClose={() => setUploadOpen(false)}
+            busy={busy}
+            wide
+          >
+            <form
+              id="knowledge-upload-form"
+              className="knowledge-upload-panel"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const data = new FormData(form);
+                for (const field of ["expiryDate", "prevSourceId"])
+                  if (!data.get(field)) data.delete(field);
+                void run(
+                  async () => {
+                    try {
+                      return await request("uploadKnowledge", undefined, data);
+                    } catch (error) {
+                      const previousId = data.get("prevSourceId");
+                      if (
+                        previousId &&
+                        error instanceof ApiError &&
+                        error.code === 4608
+                      ) {
+                        throw new Error(
+                          `Nguồn #${previousId} đang xử lý, đã xử lý lỗi hoặc đã có bản thay thế. Để tải tài liệu mới, hãy để trống ô ID phiên bản trước.`,
+                        );
+                      }
+                      if (
+                        previousId &&
+                        error instanceof ApiError &&
+                        error.code === 4601
+                      ) {
+                        throw new Error(
+                          `Không tìm thấy nguồn #${previousId}. Kiểm tra ID hoặc để trống nếu tải tài liệu mới.`,
+                        );
+                      }
+                      throw error;
+                    }
+                  },
+                  () => {
+                    form.reset();
+                    setUploadOpen(false);
+                    if (form.contains(document.activeElement))
+                      uploadToggle.current?.focus();
+                    setKeyword("");
+                    setSearch(initialSearch);
+                    announce("Đã tải tài liệu lên.", "success");
+                  },
+                );
+              }}
+            >
+              <fieldset className="knowledge-upload" disabled={busy}>
+                <label className="knowledge-title-field">
+                  Tiêu đề{" "}
+                  <input
+                    name="title"
+                    maxLength={255}
+                    placeholder="Nhập tiêu đề tài liệu"
+                    required
+                  />
+                </label>
+                <label>
+                  Loại tài liệu{" "}
+                  <input name="documentType" maxLength={50} required />
+                </label>
+                <label>
+                  Ngày hiệu lực{" "}
+                  <input name="effectiveDate" type="date" required />
+                </label>
+                <label>
+                  Ngày hết hạn <input name="expiryDate" type="date" />
+                </label>
+                <label>
+                  ID phiên bản trước (tùy chọn){" "}
+                  <input
+                    name="prevSourceId"
+                    type="number"
+                    min={1}
+                    step={1}
+                    placeholder="Để trống nếu tải tài liệu mới"
+                  />
+                </label>
+                <div className="knowledge-upload-footer">
+                  <label>
+                    Tệp tài liệu <span>PDF, DOCX hoặc TXT</span>
+                    <input
+                      type="file"
+                      name="file"
+                      accept=".pdf,.docx,.txt"
+                      required
+                    />
+                  </label>
+                  <button className="btn primary">Tải tài liệu lên</button>
+                </div>
+              </fieldset>
+            </form>
+          </PortalDialog>
+        )}
         <div className="knowledge-filters">
           <label>
             Tìm theo tiêu đề{" "}
@@ -242,20 +255,12 @@ export function LiveKnowledge() {
           </label>
         </div>
         {detail && (
-          <section
-            className="knowledge-detail"
-            aria-labelledby="knowledge-detail-title"
+          <PortalDialog
+            title={detail.title}
+            subtitle={`Chi tiết tài liệu #${detail.id}`}
+            onClose={() => setDetail(undefined)}
+            wide
           >
-            <header>
-              <h3 id="knowledge-detail-title">{detail.title}</h3>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setDetail(undefined)}
-              >
-                Đóng chi tiết
-              </button>
-            </header>
             <dl>
               {[
                 ["ID tài liệu", detail.id],
@@ -284,7 +289,7 @@ export function LiveKnowledge() {
             {detail.errorMessage && (
               <p className="knowledge-error">{detail.errorMessage}</p>
             )}
-          </section>
+          </PortalDialog>
         )}
         <div
           ref={tableViewport}
@@ -329,6 +334,7 @@ export function LiveKnowledge() {
                   <div className="knowledge-actions">
                     <button
                       className="btn"
+                      aria-haspopup="dialog"
                       disabled={busy}
                       onClick={() =>
                         void run(

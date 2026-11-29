@@ -10,6 +10,12 @@
   background: #faf7f8;
 }
 
+@media (min-width: 1250px) {
+  .academic-portal form.admin-filter.directory-filters[data-subjects="true"] {
+    grid-template-columns: minmax(0, 1.25fr) repeat(5, minmax(0, 1fr));
+  }
+}
+
 .academic-portal form.admin-filter.directory-filters > label {
   display: grid;
   grid-column: auto;
@@ -54,6 +60,21 @@
   padding: 7px 14px;
   border-radius: 6px;
   font-size: 0.85rem;
+}
+
+.academic-portal .module-class-table :is(th, td):last-child {
+  min-width: 260px;
+}
+
+.academic-portal .module-class-table .management-actions {
+  flex-wrap: nowrap;
+}
+
+.academic-portal .module-class-table .management-actions .btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 12px;
 }
 
 .academic-portal form.admin-filter.directory-filters[data-compact="true"] {

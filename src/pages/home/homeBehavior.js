@@ -313,6 +313,42 @@ export function initializeHome(root, assetBase) {
       alt: "Kết quả học tập · Tra cứu điểm và tín chỉ",
       text: "Mở mục Học vụ cá nhân để xem kết quả học tập và theo dõi số tín chỉ đã tích lũy.",
     },
+    {
+      src: asset("slides/eduhub-ai.png"),
+      cat: "Trợ lý học tập AI",
+      title: "Hỏi nhanh, học đúng",
+      alt: "Trợ lý học tập AI · Hỏi đáp và phân tích kế hoạch học tập",
+      text: "Tra cứu quy chế, phân tích mục tiêu GPA và tìm hướng học phù hợp với dữ liệu của bạn.",
+      overlay: {
+        cat: "EduHub AI",
+        title: "Hỏi nhanh\nhọc đúng",
+        subtitle: "Trợ lý học tập",
+      },
+    },
+    {
+      src: asset("slides/eduhub-diem.png"),
+      cat: "Quản lý kết quả",
+      title: "Theo dõi tiến độ học tập",
+      alt: "Quản lý kết quả · Theo dõi điểm và tiến độ học tập",
+      text: "Xem điểm học phần, tín chỉ tích lũy và những cột mốc quan trọng trong hành trình học tập.",
+      overlay: {
+        cat: "Học vụ cá nhân",
+        title: "Theo dõi\ntiến độ",
+        subtitle: "Điểm số · Tín chỉ · GPA",
+      },
+    },
+    {
+      src: asset("slides/eduhub-xep-lich.png"),
+      cat: "Quản lý đào tạo",
+      title: "Mở lớp và xếp lịch",
+      alt: "Quản lý đào tạo · Mở lớp học phần và xếp thời khóa biểu",
+      text: "Tổ chức lớp học phần, xếp lịch, phân phòng và công bố cho sinh viên đăng ký.",
+      overlay: {
+        cat: "Quản lý đào tạo",
+        title: "Mở lớp,\nxếp lịch",
+        subtitle: "Điều phối đào tạo liền mạch",
+      },
+    },
   ];
   (function initHeroCarousel() {
     const DURATION = 5800,
@@ -332,7 +368,7 @@ export function initializeHome(root, assetBase) {
     frame.innerHTML = slides
       .map(
         (s, i) =>
-          `<figure class="slide is-banner" role="group" aria-roledescription="slide" aria-label="${i + 1} / ${n}" aria-hidden="${i !== 0}"><img src="${s.src}" alt="${escapeHTML(s.alt)}" decoding="async" loading="eager" fetchpriority="${i ? "low" : "high"}" draggable="false"></figure>`,
+          `<figure class="slide is-banner${s.overlay ? " has-overlay" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} / ${n}" aria-hidden="${i !== 0}"><img src="${s.src}" alt="${escapeHTML(s.alt)}" decoding="async" loading="eager" fetchpriority="${i ? "low" : "high"}" draggable="false">${s.overlay ? `<div class="slide-overlay" aria-hidden="true"><span>${escapeHTML(s.overlay.cat)}</span><strong>${escapeHTML(s.overlay.title).replaceAll("\n", "<br>")}</strong><small>${escapeHTML(s.overlay.subtitle)}</small></div>` : ""}</figure>`,
       )
       .join("");
     dots.innerHTML = slides

@@ -13,6 +13,7 @@ import { LiveRoomsPage } from "../academic-admin/RoomsPage";
 import { useEffect, useState } from "react";
 import { catalog } from "../live/catalog";
 import { ListPage } from "../live/ListPage";
+import { ClassPlanningPage } from "../live/ClassPlanningPage";
 import { Admission } from "../live/Admission";
 import { PendingPage } from "../live/PendingPage";
 import { LiveAccounts } from "../system-admin/AccountsPage";
@@ -104,6 +105,7 @@ export function LiveAccountPage({
     return <TeachingPage grading={page === "grades"} onNavigate={onNavigate} />;
   if (page === "teaching-schedule") return <WeeklyPage kind="lecturer" />;
   if (page === "academic-timetable") return <WeeklyPage kind="semester" />;
+  if (page === "class-planning") return <ClassPlanningPage onNavigate={onNavigate} />;
   if (page === "chat" || page === "chat-history" || page === "chat-graduation")
     return <AdvisorPage onNavigate={onNavigate} />;
   if (page === "knowledge") return <LiveKnowledge />;
@@ -111,6 +113,6 @@ export function LiveAccountPage({
   if (page === "rooms") return <LiveRoomsPage />;
   if (page === "accounts") return <LiveAccounts />;
   if (page === "admissions") return <Admission />;
-  if (page in catalog) return <ListPage key={page} page={page} />;
+  if (page in catalog) return <ListPage key={page} page={page} onNavigate={onNavigate} />;
   return <PendingPage page={page} onNavigate={onNavigate} />;
 }

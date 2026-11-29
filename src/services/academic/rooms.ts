@@ -1,44 +1,41 @@
 import type { ModuleClassResponse } from "../../types/dto";
 import type {
+  CreateRoomRequest,
   RoomResponse,
   RoomSearchRequest,
 } from "../api/backendContract";
 import type { RoomRecord } from "../../context/AcademicContext";
 import type { FieldErrors } from "../../hooks/useFormErrors";
 
-export function roomInput(form: FormData) {
+export function roomInput(form: FormData): CreateRoomRequest {
   const text = (key: string) => String(form.get(key) ?? "").trim();
-  const number = text("roomNumber");
   return {
-    roomCode: text("roomCode").toUpperCase(),
     roomName: text("roomName"),
     campus: text("campus").toUpperCase(),
     buildingCode: text("buildingCode").toUpperCase(),
-    ...(number ? { roomNumber: number } : {}),
+    roomNumber: text("roomNumber"),
     capacity: Number(text("capacity")),
   };
 }
-export function validateRoom(room: ReturnType<typeof roomInput>, errors: FieldErrors) {
-  const match = /^(\d+)-([A-Z0-9]+)$/.exec(room.roomCode);
-  if (!match || room.roomCode.length > 50)
-    errors.roomCode = ["Nhập mã dạng 102-TA1, tối đa 50 ký tự."];
+export function roomCodeFor(
+  room: Pick<CreateRoomRequest, "campus" | "buildingCode" | "roomNumber">,
+) {
+  return `${room.campus}-${room.buildingCode}-${room.roomNumber}`;
+}
+export function validateRoom(
+  room: ReturnType<typeof roomInput>,
+  errors: FieldErrors,
+) {
   if (!room.roomName || room.roomName.length > 255)
     errors.roomName = ["Nhập tên phòng từ 1 đến 255 ký tự."];
-  if ((room.campus?.length ?? 0) > 100)
-    errors.campus = ["Cơ sở tối đa 100 ký tự."];
-  if (
-    !room.buildingCode ||
-    room.buildingCode.length > 50 ||
-    (match && match[2] !== room.buildingCode)
-  )
-    errors.buildingCode = [
-      "Tòa nhà phải khớp phần sau dấu gạch ngang trong mã phòng.",
-    ];
-  if (
-    room.roomNumber &&
-    (room.roomNumber.length > 50 || (match && match[1] !== room.roomNumber))
-  )
-    errors.roomNumber = ["Số phòng phải khớp phần đầu mã phòng."];
+  if (!/^[A-Z0-9]{1,100}$/.test(room.campus))
+    errors.campus = ["Nhập mã cơ sở bằng chữ/số, tối đa 100 ký tự."];
+  if (!/^[A-Z0-9]{1,50}$/.test(room.buildingCode))
+    errors.buildingCode = ["Nhập mã tòa nhà bằng chữ/số, tối đa 50 ký tự."];
+  if (!/^\d{1,50}$/.test(room.roomNumber))
+    errors.roomNumber = ["Nhập số phòng bằng chữ số, tối đa 50 ký tự."];
+  if (roomCodeFor(room).length > 50)
+    errors.roomNumber = ["Mã phòng sinh từ vị trí vượt quá 50 ký tự."];
   if (
     !Number.isInteger(room.capacity) ||
     room.capacity < 1 ||

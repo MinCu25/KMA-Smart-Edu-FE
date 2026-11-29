@@ -45,6 +45,11 @@
   font-weight: 700;
 }
 
+.schedule-term .schedule-term-export {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
 .schedule-toolbar {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -277,7 +282,7 @@ button.schedule-event:hover {
 .schedule-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 0.8rem;
+  margin: 0 0 0.8rem;
 }
 
 .schedule-calendar :focus-visible {
@@ -291,6 +296,10 @@ button.schedule-event:hover {
 }
 
 @media (max-width: 740px) {
+  .schedule-actions {
+    justify-content: flex-start;
+  }
+
   .schedule-toolbar {
     grid-template-columns: auto auto;
     justify-content: space-between;
