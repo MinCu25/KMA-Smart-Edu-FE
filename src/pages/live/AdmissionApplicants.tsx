@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { beginOperation } from "../../utils/notifications";
 import type {
   AdmissionApplicantResponse,
   AdmissionApplicantStatus,
@@ -36,7 +37,7 @@ export function AdmissionApplicants({
   clearError,
 }: {
   plan: AdmissionPlanResponse;
-  run: (action: () => Promise<void>) => Promise<void>;
+  run: (action: string, work: (operation: ReturnType<typeof beginOperation>) => Promise<void>) => Promise<void>;
   onUpdate: (plan: AdmissionPlanResponse) => void;
   clearError: () => void;
 }) {
@@ -73,17 +74,14 @@ export function AdmissionApplicants({
     plan.state === "PREVIEWED" || plan.state === "PARTIALLY_CONFIRMED";
 
   function changeAssignment(applicantId: number, classId: number) {
-    void run(async () => {
-      onUpdate(
-        await request<AdmissionPlanResponse>(
-          "admissionAllocationAdjust",
-          plan.id,
-          {
-            expectedRevision: plan.revision,
-            assignments: [{ applicantId, classId }],
-          },
-        ),
-      );
+    void run("điều chỉnh phân bổ hồ sơ", async (operation) => {
+      const updated = await request<AdmissionPlanResponse>("admissionAllocationAdjust", plan.id, {
+        expectedRevision: plan.revision,
+        assignments: [{ applicantId, classId }],
+      });
+      onUpdate(updated);
+      operation.finish("", updated.warnings.length ? "warning" : "success",
+        "Đã cập nhật phân bổ hồ sơ trong phương án", { details: updated.warnings });
     });
   }
 
@@ -104,27 +102,15 @@ export function AdmissionApplicants({
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          void run(async () => {
-            if (isEdit) {
-              finishCorrection(
-                await request<AdmissionPlanResponse>(
-                  "admissionApplicantUpdate",
-                  path,
-                  applicantPatch(selected, plan.revision, data),
-                ),
-              );
-            } else {
-              finishCorrection(
-                await request<AdmissionPlanResponse>(
-                  "admissionApplicantDelete",
-                  path,
-                  undefined,
-                  new URLSearchParams({
-                    expectedRevision: String(plan.revision),
-                  }),
-                ),
-              );
-            }
+          void run(isEdit ? "cập nhật hồ sơ nhập học" : "bỏ hồ sơ khỏi phương án", async (operation) => {
+            const updated = isEdit
+              ? await request<AdmissionPlanResponse>("admissionApplicantUpdate", path, applicantPatch(selected, plan.revision, data))
+              : await request<AdmissionPlanResponse>("admissionApplicantDelete", path, undefined,
+                  new URLSearchParams({ expectedRevision: String(plan.revision) }));
+            finishCorrection(updated);
+            const mustSelect = plan.selectedClassCount != null && updated.selectedClassCount == null;
+            operation.finish(mustSelect ? "Hãy chọn lại phương án phân lớp." : "", mustSelect ? "warning" : "success",
+              isEdit ? "Đã cập nhật hồ sơ nhập học" : "Đã bỏ hồ sơ khỏi phương án");
           });
         }}
       >

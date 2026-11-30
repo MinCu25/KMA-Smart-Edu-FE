@@ -1,8 +1,7 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
-  AlertTriangle,
   ChartNoAxesColumn,
   FileText,
   GitBranch,
@@ -71,8 +70,6 @@ export function LiveChat({
   const request = useLiveRequest();
   const [session, setSession] = useState<string>();
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  useErrorToast(error);
   const [pending, setPending] = useState("");
   const [revision, reload] = useState(0);
   const [pageNumber, setPageNumber] = useState(0);
@@ -152,7 +149,6 @@ export function LiveChat({
     setSession(id);
     if (id !== recent?.sessionId) setRecent(undefined);
     setMessage("");
-    setError("");
     if (embedded && historyPage) {
       toggleHistory();
     } else if (!embedded && window.innerWidth <= 820) {
@@ -165,7 +161,6 @@ export function LiveChat({
     const question = message.trim();
     if (!question || !canSend) return;
     setPending(question);
-    setError("");
     try {
       const response = await request<ChatResponse>("sendChat", undefined, {
         message: question,
@@ -190,7 +185,7 @@ export function LiveChat({
       setMessage("");
       reload((n) => n + 1);
     } catch (e) {
-      setError((e as Error).message);
+      notifyOperationFailure(e, "gửi câu hỏi cho trợ lý");
       if (e instanceof ApiError && e.code === 4609) reload((n) => n + 1);
     } finally {
       setPending("");
@@ -473,17 +468,6 @@ export function LiveChat({
               </div>
             </div>
             <div className="advisor-compose">
-              {error && (
-                <div className="advisor-error" role="alert">
-                  <AlertTriangle size={17} />
-                  <span>{error}</span>
-                  {message.trim() && canSend && (
-                    <button type="button" onClick={() => void send()}>
-                      Thử lại
-                    </button>
-                  )}
-                </div>
-              )}
               {conversation?.error && !messages && (
                 <button type="button" onClick={() => reload((n) => n + 1)}>
                   Tải lại hội thoại

@@ -1,7 +1,8 @@
 import { useErrorToast } from "../../hooks/useErrorToast";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { removeNotification } from "../../utils/notifications";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
-import { useUI } from "../../context/UIContext";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import {
   EditForm,
@@ -208,32 +209,14 @@ const statusText = (status: RoomStatus) =>
   status === "ACTIVE" ? "Đang sử dụng" : "Ngừng sử dụng";
 function presentError(error: unknown): never {
   if (error instanceof ApiError) {
-    if (error.code === 4330 || error.code === 4331) {
-      const details = [
-        error.message,
-        ...error.errors.map((e) => e.message),
-      ].join(" · ");
-      if (error.code === 4331)
-        throw new ApiError(details, 409, 4331, [
-          { field: "capacity", message: details },
-        ]);
-      throw Error(details);
-    }
-    const field =
-      error.code === 4327 || error.code === 4329
-        ? "roomNumber"
-        : error.code === 4328
-          ? "roomNumber"
-          : undefined;
-    if (field && !error.errors.length)
-      throw new ApiError(error.message, error.status, error.code, [
-        { field, message: error.message },
-      ]);
+    if (error.code === 4331 && !error.errors.some((item) => item.field === "capacity"))
+      error.errors = [...error.errors, { field: "capacity", message: error.message }];
+    if ([4327, 4328, 4329].includes(error.code ?? 0) && !error.errors.length)
+      error.errors = [{ field: "roomNumber", message: error.message }];
   }
   throw error;
 }
 function RoomsScreen({ store }: { store: RoomsStore }) {
-  const { notify } = useUI();
   const [query, setQuery] = useState<Query>({}),
     [page, setPage] = useState(0),
     [revision, refresh] = useState(0),
@@ -245,12 +228,11 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
   const [sel, select] = useState<Selection>(),
     [room, setRoom] = useState<Room>(),
     [detailError, setDetailError] = useState("");
-  useErrorToast(error);
-  useErrorToast(detailError);
   useErrorToast(filterError);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let active = true;
+    let toastId: string | undefined;
     setPending(true);
     setError("");
     store
@@ -270,18 +252,21 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
       })
       .catch((e) => {
         if (active) {
-          setError(e.message);
+          setError("Chưa tải được danh sách phòng học.");
+          toastId = notifyOperationFailure(e, "tải danh sách phòng học");
           setPending(false);
         }
       });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
   }, [store, query, page, revision]);
   useEffect(() => {
     if (!sel) return;
     dialog.current?.showModal();
     let active = true;
+    let toastId: string | undefined;
     if (sel.id !== undefined)
       store
         .get(sel.id)
@@ -294,11 +279,13 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
         .catch((e) => {
           if (active) {
             setRoom(undefined);
-            setDetailError(e.message);
+            setDetailError("Chưa tải được chi tiết phòng học.");
+            toastId = notifyOperationFailure(e, "tải chi tiết phòng học");
           }
         });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
   }, [sel, store]);
   function open(mode: Selection["mode"], id?: number) {
@@ -489,7 +476,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
         {pending ? (
           <p className="empty-state">Đang tải…</p>
         ) : error ? (
-          <p className="empty-state" role="alert">
+          <p className="empty-state">
             {error}{" "}
             <button className="btn" onClick={() => refresh((v) => v + 1)}>
               Thử lại
@@ -552,7 +539,8 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
               close={close}
               submit={sel.mode === "create" ? "Thêm phòng học" : editing ? "Lưu thay đổi" : "Xác nhận"}
               validate={(f, e) => (editing ? validateRoom(roomInput(f), e) : e)}
-              save={async (f) => {
+              operationLabel={`${modes[sel.mode].toLowerCase()} phòng học${room?.roomCode ? ` ${room.roomCode}` : ""}`}
+              save={async (f, operation) => {
                 try {
                   if (editing) await store.save(roomInput(f), sel.id);
                   else if (sel.mode === "delete") await store.remove(sel.id!);
@@ -561,18 +549,30 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                       sel.id!,
                       sel.mode === "off" ? "INACTIVE" : "ACTIVE",
                     );
+                  let refreshed = true;
+                  try {
+                    const options = { ...query, page, size: pageSize };
+                    let result = await store.list(options);
+                    const lastPage = Math.max(0, Math.ceil(result.totalElements / pageSize) - 1);
+                    if (lastPage < page) {
+                      result = await store.list({ ...options, page: lastPage });
+                      setPage(lastPage);
+                    }
+                    setRows(result.content);
+                    setTotal(result.totalElements);
+                    setError("");
+                  } catch {
+                    refreshed = false;
+                    setError("Dữ liệu danh sách phòng học chưa được cập nhật.");
+                  }
                   close();
-                  refresh((v) => v + 1);
-                  notify(
-                    {
-                      create: "Đã thêm phòng học.",
-                      edit: "Đã cập nhật phòng học.",
-                      delete: "Đã xóa phòng học.",
-                      off: "Đã ngừng sử dụng phòng học.",
-                      on: "Đã đưa phòng học vào sử dụng lại.",
-                      detail: "",
-                    }[sel.mode],
-                  );
+                  const action = {
+                    create: "thêm", edit: "cập nhật", delete: "xóa",
+                    off: "ngừng sử dụng", on: "đưa vào sử dụng lại", detail: "xem",
+                  }[sel.mode];
+                  operation?.finish(refreshed ? "" : "Chưa tải lại được danh sách phòng học.",
+                    refreshed ? "success" : "warning",
+                    `Đã ${action} phòng học${room?.roomCode ? ` ${room.roomCode}` : ""}`);
                 } catch (e) {
                   presentError(e);
                 }

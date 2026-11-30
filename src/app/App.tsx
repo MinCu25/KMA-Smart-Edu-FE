@@ -1,5 +1,5 @@
 import { PageErrorBoundary } from "../components/common/PageErrorBoundary";
-import { backendEnabled } from "../services/api/httpClient";
+import { backendEnabled, ApiError } from "../services/api/httpClient";
 import { LiveAccountPage } from "../pages/auth/LiveAccountPage";
 import { roleHome, passwordPage } from "../config/navigation";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
@@ -14,6 +14,18 @@ import HomePage from "../pages/home/HomePage";
 import { AppRoutes, pageRoles } from "../routes/AppRoutes";
 import type { Page } from "../types/navigation";
 import { PageSkeleton } from "../components/common/Skeleton";
+import { dismissLoadingNotifications } from "../utils/notifications";
+
+function nativeValidationMessage(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+  const validity = field.validity;
+  if (validity.valueMissing) return "Hãy điền thông tin bắt buộc.";
+  if (validity.typeMismatch && field instanceof HTMLInputElement && field.type === "email")
+    return "Hãy kiểm tra định dạng email.";
+  if (validity.rangeOverflow || validity.rangeUnderflow || validity.stepMismatch)
+    return field.title || "Hãy nhập giá trị trong khoảng và định dạng cho phép.";
+  return field.title || "Hãy kiểm tra định dạng và độ dài của trường được đánh dấu.";
+}
+
 export default function App() {
   const readPage = (): Page => {
     const hash = window.location.hash.slice(1);
@@ -38,7 +50,8 @@ export default function App() {
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  const { setDialog, notify, notifyError, dismissToast } = useUI();
+  const { setDialog, notify } = useUI();
+  const invalidForms = useRef(new WeakSet<HTMLFormElement>());
   function navigate(next: Page) {
     setShowHome(false);
     if (next === "academic-dashboard") next = "admin";
@@ -47,7 +60,6 @@ export default function App() {
       (next === "settings" && !backendEnabled)
     )
       next = "accounts";
-    dismissToast();
     window.location.hash = next;
     setPage(next);
   }
@@ -57,13 +69,13 @@ export default function App() {
       body: "Bạn có chắc chắn muốn đăng xuất khỏi phiên đăng nhập?",
       confirm: "Đăng xuất",
       action: async () => {
-        try {
-          await logout();
-        } catch (e) {
-          notifyError(e instanceof Error ? e.message : "Đăng xuất thất bại.");
-          return;
+        const result = await logout();
+        if (result.error instanceof ApiError && result.error.kind === "session") return;
+        if (result.error) {
+          notify("Chưa xác nhận được việc thu hồi phiên trên máy chủ.", "warning", "Đã đăng xuất trên thiết bị này");
+        } else {
+          notify(result.confirmed ? "Đã đăng xuất khỏi phiên đăng nhập." : "Đã đăng xuất trên thiết bị này.");
         }
-        notify("Đã đăng xuất khỏi phiên đăng nhập.");
       },
     });
   }
@@ -74,6 +86,7 @@ export default function App() {
         ? roleHome[role]
         : page;
   const atHome = !logged || (showHome && !session?.requirePasswordChange);
+  useEffect(() => dismissLoadingNotifications(), [activePage, atHome]);
   useLayoutEffect(() => {
     if (atHome) return;
     const viewport = root.current?.querySelector(".academic-body");
@@ -119,12 +132,14 @@ export default function App() {
   return (
     <div
       ref={root}
-      onSubmitCapture={dismissToast}
       onInvalidCapture={(event) => {
         const field = event.target;
-        if ("validationMessage" in field && typeof field.validationMessage === "string") {
-          notifyError(field.validationMessage);
-        }
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
+          field instanceof HTMLTextAreaElement) || !field.form || invalidForms.current.has(field.form)) return;
+        const form = field.form;
+        invalidForms.current.add(form);
+        queueMicrotask(() => invalidForms.current.delete(form));
+        notify(nativeValidationMessage(field), "warning", "Hãy kiểm tra thông tin đã nhập");
       }}
     >
       {atHome ? (

@@ -1,40 +1,55 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { announce } from "../../utils/notifications";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { ApiError } from "../../services/api/httpClient";
+import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
+import { announce, removeNotification } from "../../utils/notifications";
 import type { SemesterResponse } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
 import { LoadingStatus } from "../../components/common/Skeleton";
 
-type LiveDataResult<T> = { data?: T; error?: string; pending?: boolean };
+type LiveDataResult<T> = { data?: T; error?: string; failure?: unknown; pending?: boolean };
 
 export function useLiveData<T>(
   load: (() => Promise<T>) | undefined,
   revision = 0,
   keepWhenDisabled = false,
-  { keepPreviousData = false } = {},
+  { keepPreviousData = false, notifyFailure = true, action }: {
+    keepPreviousData?: boolean;
+    notifyFailure?: boolean;
+    action?: string;
+  } = {},
 ): LiveDataResult<T> | undefined {
+  const scope = useId();
   const [result, setResult] = useState<
     LiveDataResult<T> & { load: typeof load; revision: number }
   >();
   useEffect(() => {
     if (!load) return;
     let active = true;
+    let toastId: string | undefined;
     load()
       .then((data) => {
         if (active) setResult({ load, revision, data });
       })
       .catch((error) => {
         if (!active) return;
-        const message = error instanceof Error ? error.message : "Không thể tải dữ liệu.";
-        setResult({ load, revision, error: message });
-        announce(message, "error");
+        const operation = action ?? (error instanceof ApiError ? error.action : undefined) ?? "tải dữ liệu";
+        const notice = failureNotice(error, operation);
+        setResult((previous) => ({
+          load, revision,
+          error: notice.title,
+          failure: error,
+          data: keepPreviousData && previous?.load === load ? previous.data : undefined,
+        }));
+        if (notifyFailure) toastId = notifyOperationFailure(error, operation, { key: `read:${scope}` });
       });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
-  }, [load, revision]);
+  }, [load, revision, scope, notifyFailure, action, keepPreviousData]);
   if (!load && keepWhenDisabled) return result;
   if (result?.load === load && result?.revision === revision) return result;
-  if (load && keepPreviousData) return { data: result?.data, pending: true, error: undefined };
+  if (load && keepPreviousData) return { data: result?.load === load ? result.data : undefined, pending: true };
   return undefined;
 }
 
@@ -44,6 +59,18 @@ export function DataStatus({ error }: { error?: string }) {
   ) : (
     <LoadingStatus />
   );
+}
+
+export function useScopeNotice(notice: string | null | undefined, scope: string) {
+  useEffect(() => {
+    if (!notice) return;
+    const id = announce("", "warning", "Phạm vi dữ liệu học vụ", {
+      key: `academic.scope:${scope}`,
+      details: [notice],
+      persistent: true,
+    });
+    return () => { if (id) removeNotification(id); };
+  }, [notice, scope]);
 }
 
 export function useSemesters() {

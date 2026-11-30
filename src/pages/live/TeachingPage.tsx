@@ -1,4 +1,6 @@
-import { announce } from "../../utils/notifications";
+import { announce, beginOperation } from "../../utils/notifications";
+import { ApiError } from "../../services/api/httpClient";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useCallback, useId, useState } from "react";
 import { Card } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
@@ -21,6 +23,7 @@ import {
   useLiveData,
   useSemesters,
 } from "./LiveData";
+import { canEnterScores, checkGradeFile } from "./gradeFeedback";
 import "./teaching-page.css";
 
 const classStatuses: Record<ModuleClassStatus, string> = {
@@ -130,13 +133,19 @@ export function TeachingPage({
                     </span>,
                     <button
                       className="btn teaching-class-action"
-                      disabled={
-                        grading &&
-                        r.status !== "CLOSED" &&
-                        r.status !== "COMPLETED"
-                      }
-                      aria-haspopup="dialog"
-                      onClick={() => setClass(r)}
+                      aria-haspopup={!grading || canEnterScores(r.status) ? "dialog" : undefined}
+                      onClick={() => {
+                        if (grading && !canEnterScores(r.status)) {
+                          announce(
+                            "Chỉ lớp đã chốt đăng ký hoặc đã hoàn thành mới được nhập điểm quá trình.",
+                            "warning",
+                            `Chưa thể nhập điểm quá trình cho lớp ${r.moduleClassCode}`,
+                            { key: `processScores.classPhaseNotAllowed:${r.id}` },
+                          );
+                          return;
+                        }
+                        setClass(r);
+                      }}
                     >
                       {grading ? "Nhập điểm" : "Xem danh sách"}
                     </button>,
@@ -197,6 +206,7 @@ export function TeachingPage({
           {roster?.data ? (
             <RosterTable
               classId={selectedClass.id}
+              classCode={selectedClass.moduleClassCode}
               students={roster.data.students}
               subjectName={roster.data.moduleClass.subjectName}
             />
@@ -211,10 +221,12 @@ export function TeachingPage({
 
 function RosterTable({
   classId,
+  classCode,
   students,
   subjectName,
 }: {
   classId: number;
+  classCode: string;
   students: ModuleClassRosterResponse["students"];
   subjectName: string | null;
 }) {
@@ -233,7 +245,7 @@ function RosterTable({
         },
       );
     } catch (e) {
-      announce((e as Error).message, "error");
+      notifyOperationFailure(e, `xuất danh sách sinh viên lớp ${classCode}`);
     } finally {
       setBusy(false);
     }
@@ -309,24 +321,35 @@ function ProcessScoreDialog({
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [showExcel, setShowExcel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
   const changedCount = Object.keys(drafts).length;
   function update(id: number, key: keyof Draft, value: string) {
     setDrafts((old) => ({ ...old, [id]: { ...old[id], [key]: value } }));
   }
-  async function run(action: () => Promise<void>) {
+  async function run(
+    action: string,
+    work: (operation: ReturnType<typeof beginOperation>) => Promise<void>,
+    success?: string,
+    atomicImport = false,
+  ) {
     if (busy) return;
+    const scope = `${action} cho lớp ${moduleClass.moduleClassCode}`;
+    const operation = beginOperation(`Đang ${scope}…`);
     setBusy(true);
-
     try {
-      await action();
-    } catch (e) {
-      announce((e as Error).message, "error");
+      await work(operation);
+      if (success) operation.finish(success);
+      else operation.cancel();
+    } catch (error) {
+      if (error instanceof ApiError && error.outcomeUnknown) setNeedsVerification(true);
+      notifyOperationFailure(error, scope, { operation, atomicImport });
     } finally {
       setBusy(false);
     }
   }
   async function save() {
-    await run(async () => {
+    if (needsVerification) return;
+    await run("lưu điểm quá trình", async () => {
       const students = Object.entries(drafts).map(([id, draft]) => {
         const row: UpdateProcessScoreRequest = { enrollmentId: Number(id) };
         for (const key of ["componentScore1", "componentScore2"] as const) {
@@ -343,7 +366,7 @@ function ProcessScoreDialog({
         }),
       );
       setDrafts({});
-    });
+    }, `Đã cập nhật điểm quá trình cho lớp ${moduleClass.moduleClassCode}.`);
   }
   return (
     <PortalDialog
@@ -356,6 +379,16 @@ function ProcessScoreDialog({
       {roster ? (
         <>
           <div className="teaching-score-tools">
+            {needsVerification && (
+              <button type="button" className="btn" disabled={busy} onClick={() => void run(
+                "cập nhật danh sách nhập điểm", async () => {
+                  setSavedRoster(await load());
+                  setNeedsVerification(false);
+                }, `Đã tải lại điểm quá trình của lớp ${moduleClass.moduleClassCode}.`,
+              )}>
+                Kiểm tra điểm đã lưu
+              </button>
+            )}
             <button
               className="btn"
               type="button"
@@ -375,7 +408,8 @@ function ProcessScoreDialog({
                 event.preventDefault();
                 const form = event.currentTarget;
                 const data = new FormData(form);
-                void run(async () => {
+                if (needsVerification || !checkGradeFile(data.get("file"))) return;
+                void run("nhập điểm quá trình từ Excel", async () => {
                   setSavedRoster(
                     await request<ProcessScoreRosterResponse>(
                       "importScores",
@@ -385,7 +419,7 @@ function ProcessScoreDialog({
                   );
                   form.reset();
                   setShowExcel(false);
-                });
+                }, `Đã nhập điểm quá trình từ Excel cho lớp ${moduleClass.moduleClassCode}.`, true);
               }}
             >
               <fieldset
@@ -396,10 +430,12 @@ function ProcessScoreDialog({
                   type="button"
                   className="btn"
                   onClick={() =>
-                    void run(() =>
+                    void run("tải mẫu điểm quá trình", (operation) =>
                       download(
                         API_URLS.processScores.template(classId),
                         `mau-diem-${classId}.xlsx`,
+                        undefined,
+                        operation,
                       ),
                     )
                   }
@@ -410,7 +446,19 @@ function ProcessScoreDialog({
                   Tệp điểm Excel
                   <input name="file" type="file" accept=".xlsx" required />
                 </label>
-                <button className="btn primary">Nhập điểm Excel</button>
+                <button
+                  className="btn primary"
+                  disabled={needsVerification}
+                  type={roster.students.length ? "submit" : "button"}
+                  onClick={roster.students.length ? undefined : () => announce(
+                    "Không có lượt học đang đăng ký đủ điều kiện nhập điểm quá trình trong lớp này.",
+                    "info",
+                    moduleClass.moduleClassCode,
+                    { key: `processScores.noEligibleEnrollments:${classId}` },
+                  )}
+                >
+                  Nhập điểm Excel
+                </button>
               </fieldset>
             </form>
           )}
@@ -469,7 +517,7 @@ function ProcessScoreDialog({
                       ? `${changedCount} sinh viên có thay đổi chưa lưu`
                       : `${roster.students.length} sinh viên`}
                   </span>
-                  <button className="btn primary" disabled={!changedCount}>
+                  <button className="btn primary" disabled={needsVerification || !changedCount}>
                     Lưu điểm
                   </button>
                   <button
@@ -500,7 +548,7 @@ function ProcessScoreDialog({
             </form>
           ) : (
             <p className="teaching-score-empty">
-              Lớp này hiện chưa có sinh viên đủ điều kiện nhập điểm quá trình.
+              Không có lượt học đang đăng ký đủ điều kiện nhập điểm quá trình trong lớp này.
             </p>
           )}
         </>

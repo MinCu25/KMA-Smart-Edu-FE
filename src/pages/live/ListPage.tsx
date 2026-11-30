@@ -1,10 +1,11 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
+import { removeNotification } from "../../utils/notifications";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
 import { useEffect, useRef, useState } from "react";
 import { catalog, names, labels, type Row, type Action } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
-import { ActionForm, fieldType, show, message } from "./ActionForm";
+import { ActionForm, fieldType, show } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import type { PageResponse } from "../../services/api/backendContract";
 import { closePortalDialog } from "../../utils/closePortalDialog";
@@ -56,7 +57,8 @@ function enabled(a: Action, row: Row) {
 export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   const s = catalog[page],
     request = useLiveRequest();
-  const { notifyError, setPlanningSemesterId } = useUI();
+  const { setPlanningSemesterId } = useUI();
+  const listAction = `tải danh sách ${page === "admin" ? "sinh viên" : page === "teachers" ? "giảng viên" : page === "subjects" ? "học phần" : page === "terms" ? "kỳ học" : "lớp học phần"}`;
   const [query, setQuery] = useState(""),
     [index, setIndex] = useState(0),
     [revision, refresh] = useState(0),
@@ -66,8 +68,8 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
     [action, setAction] = useState<Action>(),
     [id, select] = useState<number>(),
     [detailError, setDetailError] = useState("");
-  useErrorToast(error);
-  useErrorToast(detailError);
+  const noticeScope = useRef({ index, query });
+  noticeScope.current = { index, query };
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
   const scopes = useAdministrativeClassScopes(page === "admin");
   const [lookups, setLookups] = useState<Record<string, Row[]>>({});
@@ -96,14 +98,18 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   useEffect(() => {
     if (modal) dialog.current?.showModal();
   }, [modal]);
+  function fetchList(targetPage = index) {
+    const q = new URLSearchParams(query);
+    q.set("page", String(targetPage));
+    q.set("size", "10");
+    return request<PageResponse<Row>>(s.list, undefined, undefined, q);
+  }
   useEffect(() => {
     let active = true;
-    const q = new URLSearchParams(query);
-    q.set("page", String(index));
-    q.set("size", "10");
+    let toastId: string | undefined;
     setResult(undefined);
     setError("");
-    request<PageResponse<Row>>(s.list, undefined, undefined, q)
+    fetchList()
       .then((r) => {
         if (active) {
           if (index && index >= r.totalPages)
@@ -112,25 +118,32 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
         }
       })
       .catch((e) => {
-        if (active) setError(message(e));
+        if (!active) return;
+        setError(failureNotice(e, listAction).title);
+        toastId = notifyOperationFailure(e, listAction);
       });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
   }, [request, s, index, query, revision]);
   useEffect(() => {
     if (!id || !s.detail) return;
     let active = true;
+    let toastId: string | undefined;
     setDetailError("");
     request<Row>(s.detail, id)
       .then((r) => {
         if (active) setRow(r);
       })
       .catch((e) => {
-        if (active) setDetailError(message(e));
+        if (!active) return;
+        setDetailError("Chưa tải được chi tiết.");
+        toastId = notifyOperationFailure(e, "tải chi tiết bản ghi");
       });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
   }, [request, s, id]);
   function open(r: Row, a?: Action) {
@@ -440,7 +453,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
           </table>
         </div>
         {error ? (
-          <p className="empty-state" role="alert">
+          <p className="empty-state">
             {error}{" "}
             <button className="btn" onClick={() => refresh((n) => n + 1)}>
               Thử lại
@@ -477,9 +490,25 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               action={action}
               row={row}
               cancel={close}
-              done={() => {
-                close();
-                refresh((n) => n + 1);
+              done={async () => {
+                try {
+                  let loaded = await fetchList();
+                  if (index && index >= loaded.totalPages) {
+                    const next = Math.max(0, loaded.totalPages - 1);
+                    loaded = await fetchList(next);
+                    if (noticeScope.current.index === index && noticeScope.current.query === query) setIndex(next);
+                  }
+                  if (noticeScope.current.index === index && noticeScope.current.query === query) {
+                    setResult(loaded);
+                    setError("");
+                  }
+                  return true;
+                } catch {
+                  setError("Dữ liệu danh sách chưa được cập nhật.");
+                  return false;
+                } finally {
+                  close();
+                }
               }}
             />
           ) : (

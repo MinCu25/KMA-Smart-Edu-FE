@@ -1,6 +1,7 @@
 import type {
   FacultyResponse,
   TrainingTypeResponse,
+  CreateStudentResponse,
 } from "../../services/api/backendContract";
 import { TeachingSubjectPicker } from "./TeachingSubjectPicker";
 import {
@@ -13,8 +14,10 @@ import type {
   SubjectResponse,
 } from "../../services/api/backendContract";
 import { useCallback, useEffect, useState } from "react";
-import { useUI } from "../../context/UIContext";
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { accountEmailOutcome } from "./accountFeedback";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { operationActions } from "./operationActions";
+import { removeNotification } from "../../utils/notifications";
 import { ApiError } from "../../services/api/httpClient";
 import { semesterWireName } from "../../services/api/eduApi";
 import { semesterFormName } from "../../utils/semesterValidation";
@@ -69,8 +72,6 @@ const createSubmit: Partial<Record<Action["op"], string>> = {
   semesterCreate: "Tạo kỳ học",
   subjectCreate: "Thêm học phần",
 };
-export const message = (e: unknown) =>
-  e instanceof Error ? e.message : "Yêu cầu thất bại.";
 export function errorMap(e: unknown) {
   const fields: Record<string, string> = {};
   if (e instanceof ApiError)
@@ -136,11 +137,10 @@ export function ActionForm({
 }: {
   action: Action;
   row?: Row;
-  done: () => void;
+  done: () => Promise<boolean>;
   cancel: () => void;
 }) {
-  const request = useLiveRequest(),
-    { notify } = useUI();
+  const request = useLiveRequest();
   const needsCapacity = action.op === "moduleClassUpdate";
   const [capacityRevision, retryCapacity] = useState(0);
   const loadCapacity = useCallback(
@@ -167,10 +167,10 @@ export function ActionForm({
     ),
     [options, setOptions] = useState<SubjectResponse[]>(),
     [loadError, setLoadError] = useState("");
-  useErrorToast(loadError);
   useEffect(() => {
     if (!isPrereq && !lecturerSubjects) return;
     let active = true;
+    let toastId: string | undefined;
     async function load() {
       const rows = await readAllPages<SubjectResponse>(
         request,
@@ -181,10 +181,13 @@ export function ActionForm({
       if (active) setOptions(rows);
     }
     load().catch((e) => {
-      if (active) setLoadError(message(e));
+      if (!active) return;
+      setLoadError("Chưa tải được danh mục học phần.");
+      toastId = notifyOperationFailure(e, "tải danh mục học phần");
     });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
   }, [request, isPrereq, lecturerSubjects]);
   const [facultyRevision, retryFaculties] = useState(0);
@@ -458,26 +461,24 @@ export function ActionForm({
               errors._form = ["Chọn ngành, khóa và lớp hành chính hợp lệ."];
             return errors;
           }}
-          save={async (f) => {
+          operationLabel={operationActions[action.op]}
+          save={async (f, operation) => {
             const { body } = parse(f);
-            const result = await request<Row | undefined>(
-              action.op,
-              row.id as number,
-              action.fields.length ? body : undefined,
+            const result = await request<Partial<Pick<CreateStudentResponse, "warnings" | "notificationStatus">> | undefined>(
+              action.op, row.id as number, action.fields.length ? body : undefined,
             );
-            const warnings = [
-              ...(Array.isArray(result?.warnings) ? result.warnings : []),
-              result?.notificationError,
-            ].filter(Boolean);
-            if (result?.notificationStatus === "FAILED")
-              warnings.unshift("Gửi email tài khoản thất bại.");
-            notify(
-              action.title +
-                " · " +
-                (warnings.length ? warnings.join(" ") : "Thành công."),
-              warnings.length ? "warning" : "success",
+            const refreshed = await done();
+            const outcome = accountEmailOutcome(
+              result?.notificationStatus,
+              Boolean(body.email),
+              Array.isArray(result?.warnings) ? result.warnings : [],
             );
-            done();
+            const description = [
+              outcome.message,
+              !refreshed ? "Đã lưu thay đổi, nhưng chưa tải lại được danh sách mới." : "",
+            ].filter(Boolean).join(" ");
+            operation?.finish(description, outcome.warning || !refreshed ? "warning" : "success",
+              `Đã ${operationActions[action.op]}`, { details: outcome.details });
           }}
         >
           {studentClassForm && (
@@ -503,7 +504,7 @@ export function ActionForm({
           )}
           {lecturerSubjects && (
             <section>
-              {loadError && <p role="alert">{loadError}</p>}
+              {loadError && <DataStatus error={loadError} />}
               {!options && !loadError && (
                 <p role="status">Đang tải học phần…</p>
               )}

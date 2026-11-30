@@ -7,6 +7,14 @@ import {
 import { ENDPOINTS } from "../../services/api/backendContract";
 import type { Op } from "./catalog";
 import { useCallback } from "react";
+import { ApiError } from "../../services/api/httpClient";
+import { announce, type beginOperation } from "../../utils/notifications";
+import { operationActions } from "./operationActions";
+
+const voidOperations = new Set<Op>([
+  "adminUserLock", "adminUserUnlock", "adminUserResetPassword",
+  "subjectDelete", "roomDelete", "deleteKnowledge", "deleteChatSession",
+]);
 export function useLiveRequest() {
   const { withAccessToken } = useAuth();
   return useCallback(
@@ -25,29 +33,19 @@ export function useLiveRequest() {
           : typeof id === "string"
             ? (url as (s: string) => string)(id)
             : (url as (n: number) => string)(id!);
-      const data = await withAccessToken(token =>
-        apiRequest<T>(
-          path + (query?.size ? "?" + query : ""),
-          {
-            method,
-            body: body instanceof FormData ? body : JSON.stringify(body),
-          },
-          token,
-        ),
-      );
-      if (
-        data == null &&
-        ![
-          "adminUserLock",
-          "adminUserUnlock",
-          "adminUserResetPassword",
-          "subjectDelete",
-          "roomDelete",
-          "deleteKnowledge",
-        ].includes(op)
-      )
-        throw Error("Backend chưa trả dữ liệu.");
-      return data as T;
+      try {
+        return await withAccessToken(token =>
+          apiRequest<T>(
+            path + (query?.size ? "?" + query : ""),
+            { method, body: body instanceof FormData ? body : JSON.stringify(body) },
+            token,
+            !voidOperations.has(op),
+          ),
+        ) as T;
+      } catch (error) {
+        if (error instanceof ApiError) error.action = operationActions[op];
+        throw error;
+      }
     },
     [withAccessToken],
   );
@@ -62,21 +60,28 @@ function saveFile(blob: Blob, filename: string) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+
 }
 
 export function useLiveSpreadsheet() {
   const { withAccessToken } = useAuth();
-  return async (path: string, filename: string, init: RequestInit = {}) => {
+  return async (
+    path: string, filename: string, init: RequestInit = {}, operation?: ReturnType<typeof beginOperation>,
+  ) => {
     const blob = await withAccessToken(token => apiSpreadsheet(path, init, token));
     saveFile(blob, filename);
+    if (operation) operation.finish("Trình duyệt đã bắt đầu tải tệp Excel.");
+    else announce("Trình duyệt đã bắt đầu tải tệp Excel.");
   };
 }
 
 export function useLiveDownload() {
   const { withAccessToken } = useAuth();
-  return async (path: string, fallbackName: string) => {
+  return async (path: string, fallbackName: string, operation?: ReturnType<typeof beginOperation>) => {
     const { blob, filename } = await withAccessToken(token => apiDownload(path, token, fallbackName));
     saveFile(blob, filename);
+    if (operation) operation.finish("Trình duyệt đã bắt đầu tải tệp.");
+    else announce("Trình duyệt đã bắt đầu tải tệp.");
   };
 }
 

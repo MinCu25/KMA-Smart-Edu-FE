@@ -8,6 +8,9 @@ import {
 } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { useUI } from "../../context/UIContext";
+import { beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { admissionConfirmationNotice } from "./admissionFeedback";
 import {
   API_URLS,
   type AdmissionCapacity,
@@ -25,7 +28,7 @@ import { ApiError } from "../../services/api/httpClient";
 import { AdmissionApplicants } from "./AdmissionApplicants";
 import { AdmissionDelivery } from "./AdmissionDelivery";
 import { DataStatus, useLiveData } from "./LiveData";
-import { errorMap, message } from "./ActionForm";
+import { errorMap } from "./ActionForm";
 import { useLiveRequest, useLiveSpreadsheet } from "./client";
 import "./admission.css";
 
@@ -43,7 +46,7 @@ type Panel = "cohort" | "upload" | "applicants" | "delivery" | "confirm";
 export function Admission() {
   const request = useLiveRequest();
   const download = useLiveSpreadsheet();
-  const { notify, notifyError } = useUI();
+  const { notify } = useUI();
   const [cohortId, setCohortId] = useState("");
   const [majorId, setMajorId] = useState("");
   const [newCohort, setNewCohort] = useState<CohortResponse>();
@@ -54,6 +57,7 @@ export function Admission() {
     useState<AdmissionConfirmationResponse>();
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
+  const [planStale, setPlanStale] = useState(false);
   const [error, setError] = useState<unknown>();
 
   const cohorts = useLiveData(
@@ -111,33 +115,36 @@ export function Admission() {
     setCohortId(nextCohortId);
     setMajorId(nextMajorId);
     setSavedPlan(undefined);
+    setPlanStale(false);
     setConfirmation(undefined);
     open();
   }
 
   function reloadPlan() {
     setSavedPlan(undefined);
+    setPlanStale(false);
     refreshScope((revision) => revision + 1);
     open();
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: string, work: (operation: ReturnType<typeof beginOperation>) => Promise<void>) {
     if (busy) return;
+    const context = scopeLabel && panel !== "cohort" ? `${action} (${scopeLabel})` : action;
+    const operation = beginOperation(`Đang ${context}…`);
     setBusy(true);
     setError(undefined);
     try {
-      await action();
+      await work(operation);
+      operation.cancel();
     } catch (failure) {
       setError(failure);
-      notifyError(message(failure));
+      notifyOperationFailure(failure, context, { operation });
     } finally {
       setBusy(false);
     }
   }
 
-  async function createCohort(body: CreateCohortRequest) {
-    if (body.endYear <= body.startYear)
-      throw Error("Năm kết thúc phải sau năm bắt đầu.");
+  async function createCohort(body: CreateCohortRequest, operation: ReturnType<typeof beginOperation>) {
     const created = await request<CohortResponse>(
       "cohortCreate",
       undefined,
@@ -146,35 +153,36 @@ export function Admission() {
     setNewCohort(created);
     selectScope(String(created.id), majorId);
     refreshCatalog((revision) => revision + 1);
-    notify(`Đã tạo niên khóa ${created.cohortCode}.`);
+    operation.finish(`Đã tạo khóa tuyển sinh ${created.cohortCode}.`);
   }
 
-  async function upload(file: File) {
+  async function upload(file: File, operation: ReturnType<typeof beginOperation>) {
     const data = new FormData();
     data.set("file", file);
-    if (plan) {
-      data.set("expectedRevision", String(plan.revision));
-      setSavedPlan(
-        await request<AdmissionPlanResponse>(
-          "admissionApplicants",
-          plan.id,
-          data,
-        ),
-      );
-    } else {
+    if (plan) data.set("expectedRevision", String(plan.revision));
+    else {
       data.set("majorId", majorId);
       data.set("cohortId", cohortId);
-      setSavedPlan(
-        await request<AdmissionPlanResponse>(
-          "admissionPlanImport",
-          undefined,
-          data,
-        ),
-      );
     }
+    const updated = await request<AdmissionPlanResponse>(
+      plan ? "admissionApplicants" : "admissionPlanImport",
+      plan?.id,
+      data,
+    );
+    setSavedPlan(updated);
     setConfirmation(undefined);
     open();
-    notify(plan ? "Đã bổ sung danh sách hồ sơ." : "Đã lập phương án nhập học.");
+    const invalid = updated.applicants.filter(({ state }) => state === "INVALID" || state === "CONFLICT");
+    const details = [
+      ...updated.warnings,
+      ...invalid.map(({ rowNumber, state }) => `Dòng Excel ${rowNumber} · ${state === "INVALID" ? "Hồ sơ không hợp lệ" : "Hồ sơ xung đột"}`),
+    ];
+    const message = [
+      updated.canSelectScenario && updated.selectedClassCount == null ? "Hãy chọn phương án phân lớp để tiếp tục." : "",
+      invalid.length ? `Có ${invalid.length} hồ sơ cần kiểm tra trong phương án.` : "",
+    ].filter(Boolean).join(" ");
+    operation.finish(message, details.length ? "warning" : "success",
+      plan ? "Đã bổ sung hồ sơ nhập học" : "Đã đọc danh sách trúng tuyển", { details });
   }
 
   const titles: Record<Panel, string> = {
@@ -220,7 +228,7 @@ export function Admission() {
           Khóa tuyển sinh
           <select
             value={cohortId}
-            disabled={!cohortOptions.length}
+            disabled={busy || !cohortOptions.length}
             onChange={(event) => selectScope(event.target.value, majorId)}
           >
             <option value="">
@@ -240,7 +248,7 @@ export function Admission() {
           Ngành đào tạo
           <select
             value={majorId}
-            disabled={!majors?.data?.length}
+            disabled={busy || !majors?.data?.length}
             onChange={(event) => selectScope(cohortId, event.target.value)}
           >
             <option value="">
@@ -276,10 +284,11 @@ export function Admission() {
       </div>
 
       {confirmation && (
-        <p className="admission-confirmation-result" role="status">
-          Lần xác nhận vừa rồi: {confirmation.enrolled} nhập học ·{" "}
-          {confirmation.failed} thất bại · {confirmation.skipped} bỏ qua.
-        </p>
+        <dl className="admission-metrics" aria-label="Kết quả lần xác nhận vừa rồi">
+          <div><dt>Đã nhập học</dt><dd>{confirmation.enrolled}</dd></div>
+          <div><dt>Thất bại</dt><dd>{confirmation.failed}</dd></div>
+          <div><dt>Bỏ qua</dt><dd>{confirmation.skipped}</dd></div>
+        </dl>
       )}
 
       {plan ? (
@@ -344,7 +353,7 @@ export function Admission() {
               selected={plan.selectedClassCount}
               busy={busy}
               onSelect={(classCount) =>
-                void run(async () => {
+                void run("chọn phương án phân lớp", async (operation) => {
                   const updated = await request<AdmissionPlanResponse>(
                     "admissionApplyScenario",
                     plan.id,
@@ -352,7 +361,8 @@ export function Admission() {
                   );
                   setSavedPlan(updated);
                   setConfirmation(undefined);
-                  notify(`Đã áp dụng phương án ${classCount} lớp.`);
+                  operation.finish("", updated.warnings.length ? "warning" : "success",
+                    `Đã cập nhật phương án phân lớp ${classCount} lớp`, { details: updated.warnings });
                 })
               }
             />
@@ -379,7 +389,7 @@ export function Admission() {
                 Xác nhận nhập học
               </button>
             )}
-            {plan.state === "CONFIRMING" && (
+            {(plan.state === "CONFIRMING" || planStale) && (
               <button type="button" className="btn" onClick={reloadPlan}>
                 Cập nhật trạng thái
               </button>
@@ -427,30 +437,31 @@ export function Admission() {
           wide={panel === "applicants" || panel === "delivery"}
         >
           <fieldset className="admission-dialog-fields" disabled={busy}>
-            {error != null && (
-              <div className="admission-error" role="alert">
-                <p>{message(error)}</p>
-                {Object.entries(errorMap(error)).map(([field, detail]) => (
-                  <p key={field}>{detail}</p>
-                ))}
-                {outdated && (
-                  <button type="button" className="btn" onClick={reloadPlan}>
-                    Cập nhật dữ liệu
-                  </button>
-                )}
-              </div>
+            {Object.keys(errorMap(error)).length > 0 && (
+              <details>
+                <summary>Chi tiết dữ liệu cần kiểm tra</summary>
+                <ul>
+                  {Object.entries(errorMap(error)).map(([field, detail]) => (
+                    <li key={field}>{detail}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {outdated && (
+              <button type="button" className="btn" onClick={reloadPlan}>Cập nhật dữ liệu</button>
             )}
             {panel === "cohort" && (
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
                   const data = new FormData(event.currentTarget);
-                  void run(() =>
-                    createCohort({
-                      startYear: Number(data.get("startYear")),
-                      endYear: Number(data.get("endYear")),
-                    }),
-                  );
+                  const startYear = Number(data.get("startYear"));
+                  const endYear = Number(data.get("endYear"));
+                  if (endYear <= startYear) {
+                    notify("Năm kết thúc phải sau năm bắt đầu.", "warning", "Chưa thể tạo khóa tuyển sinh");
+                    return;
+                  }
+                  void run("tạo khóa tuyển sinh", (operation) => createCohort({ startYear, endYear }, operation));
                 }}
               >
                 <p className="admission-note">
@@ -489,18 +500,11 @@ export function Admission() {
                 onSubmit={(event) => {
                   event.preventDefault();
                   const file = new FormData(event.currentTarget).get("file");
-                  void run(async () => {
-                    if (
-                      !(file instanceof File) ||
-                      !file.size ||
-                      !/\.xlsx$/i.test(file.name)
-                    ) {
-                      throw Error("Chọn tệp Excel .xlsx có dữ liệu.");
-                    }
-                    if (file.size > 10 * 1024 * 1024)
-                      throw Error("Tệp tối đa 10 MB.");
-                    await upload(file);
-                  });
+                  if (!(file instanceof File) || !file.size || !/\.xlsx$/i.test(file.name) || file.size > 10 * 1024 * 1024) {
+                    notify("Hãy chọn tệp Excel .xlsx có dữ liệu, tối đa 10 MB.", "warning", "Tệp danh sách chưa hợp lệ");
+                    return;
+                  }
+                  void run(plan ? "bổ sung hồ sơ" : "đọc danh sách trúng tuyển", (operation) => upload(file, operation));
                 }}
               >
                 <p className="admission-note">
@@ -512,10 +516,12 @@ export function Admission() {
                   className="btn"
                   type="button"
                   onClick={() =>
-                    void run(() =>
+                    void run("tải mẫu Excel nhập học", (operation) =>
                       download(
                         `${API_URLS.admissions.template}?${new URLSearchParams({ majorId, cohortId })}`,
                         "admission-template.xlsx",
+                        undefined,
+                        operation,
                       ),
                     )
                   }
@@ -549,23 +555,40 @@ export function Admission() {
               <ConfirmAdmission
                 plan={plan}
                 onConfirm={(body) =>
-                  void run(async () => {
+                  void run("xác nhận nhập học", async (operation) => {
                     const result = await request<AdmissionConfirmationResponse>(
                       "admissionPlanConfirm",
                       plan.id,
                       body,
                     );
                     setConfirmation(result);
-                    reloadPlan();
+                    open();
+                    let viewRefreshed = true;
+                    let emailQueued = false;
+                    try {
+                      const refreshed = (await loadPlan()).plan;
+                      setSavedPlan(refreshed ?? undefined);
+                      emailQueued = Boolean(refreshed?.canViewEmailProgress && result.enrolled);
+                    } catch {
+                      viewRefreshed = false;
+                      setPlanStale(true);
+                      setSavedPlan({
+                        ...plan,
+                        state: result.state,
+                        revision: result.revision,
+                        applicants: result.applicants,
+                        canConfirm: false,
+                        canSelectScenario: false,
+                        canImportApplicants: false,
+                      });
+                    }
+                    const notice = admissionConfirmationNotice(result, viewRefreshed, emailQueued);
+                    operation.finish(notice.message, notice.tone, notice.title, { details: notice.details });
                   })
                 }
               />
             )}
-            {busy && (
-              <p className="portal-loading" role="status">
-                Đang xử lý…
-              </p>
-            )}
+
           </fieldset>
         </PortalDialog>
       )}

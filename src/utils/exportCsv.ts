@@ -1,4 +1,5 @@
 import { announce } from "./notifications";
+import { logFrontendEvent } from "./logger";
 export function exportCsv(filename: string, rows: (string | number)[][]) {
   try {
     const quote = (value: string | number) => {
@@ -21,12 +22,8 @@ export function exportCsv(filename: string, rows: (string | number)[][]) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     announce(`Đã tạo tệp ${filename} và bắt đầu tải xuống.`);
-  } catch (error) {
-    announce(
-      error instanceof Error
-        ? `Xuất tệp thất bại: ${error.message}`
-        : "Không thể xuất tệp.",
-      "error",
-    );
+  } catch {
+    logFrontendEvent("download");
+    announce("Hãy kiểm tra trình duyệt và thử xuất lại.", "error", "Không thể xuất tệp CSV");
   }
 }

@@ -1,5 +1,4 @@
 import { useErrorToast } from "../../hooks/useErrorToast";
-import { announce } from "../../utils/notifications";
 import { validateTarget } from "../../utils/profileValidation";
 import { useEffect, useRef, useState } from "react";
 import { Card, Notice } from "../../components/common";
@@ -20,7 +19,7 @@ export default function ChatPage({
     if (kind === "graduation") {
       const error = validateTarget(draftTarget);
       setTargetErrors((old) => ({ ...old, [chat.owner]: error }));
-      if (error) return announce(error, "error");
+      if (error) return;
       setTarget(draftTarget);
     }
     return chat.send(kind, message, draftTarget);
@@ -251,7 +250,6 @@ export default function ChatPage({
               {pending && <p className="typing">Đang soạn phản hồi…</p>}
               <div ref={bottom} />
             </div>
-            {error && <Notice tone="red">{error}</Notice>}
             <form
               className="chat-form"
               onSubmit={(e) => {

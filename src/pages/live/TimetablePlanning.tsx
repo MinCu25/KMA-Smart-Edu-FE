@@ -1,11 +1,14 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { announce, beginOperation, removeNotification } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { logFrontendEvent } from "../../utils/logger";
+import { timetablePlanNotice, activePlanStates } from "./timetableFeedback";
 import { ApiError } from "../../services/api/httpClient";
-import { Megaphone, RotateCcw, Info, CheckCircle2 } from "lucide-react";
+import { Megaphone, RotateCcw, Info } from "lucide-react";
 import { useUI } from "../../context/UIContext";
 import { CalendarPlus, FolderOpen, Pin, ChevronDown } from "lucide-react";
 import "./planning-actions.css";
 import { DataTable } from "./LiveData";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "../../components/common";
 import type {
   ModuleClassPublicationResponse,
@@ -13,16 +16,16 @@ import type {
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
 
-const activeStates = new Set(["QUEUED", "RUNNING", "STOP_REQUESTED"]);
-
 export function TimetablePlanning({
   semesterId,
+  semesterName,
   onChanged,
   onContinue,
   onPlanReady,
   mode = "both",
 }: {
   semesterId: number;
+  semesterName?: string;
   mode?: "planning" | "publication" | "both";
   onChanged?: () => void;
   onContinue?: () => void;
@@ -35,41 +38,58 @@ export function TimetablePlanning({
   const [planId, setPlanId] = useState("");
   const [pinned, setPinned] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  useErrorToast(error);
+  const [pollFailed, setPollFailed] = useState(false);
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
-  const [notice, setNotice] = useState("");
-  const [changed, setChanged] = useState(false);
-  const active = !!plan && activeStates.has(plan.state);
+  const background = useRef<{ id: number; state: TimetablePlanResponse["state"]; operation: ReturnType<typeof beginOperation> }>(undefined);
+  const pollNotice = useRef<string>(undefined);
+  const mounted = useRef(false);
+  const scope = semesterName ?? `kỳ #${semesterId}`;
+  const active = !!plan && activePlanStates.has(plan.state);
   useEffect(() => {
-    if (!plan || !active || busy || error) return;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      background.current?.operation.cancel();
+      if (pollNotice.current) removeNotification(pollNotice.current);
+    };
+  }, []);
+  useEffect(() => {
+    if (!plan || !active || busy || pollFailed) return;
     let current = true;
     const timer = setTimeout(() => {
       request<TimetablePlanResponse>("readTimetablePlan", plan.id)
         .then((result) => {
-          if (current) setPlan(result);
+          if (!current) return;
+          setPlan(result);
+          reportPlan(result);
         })
         .catch((e) => {
-          if (current) setError(e.message);
+          if (!current) return;
+          const previous = background.current;
+          background.current = undefined;
+          setPollFailed(true);
+          pollNotice.current = notifyOperationFailure(e, `cập nhật trạng thái phương án #${plan.id} (${scope})`, {
+            operation: previous?.operation, key: `timetable.poll:${plan.id}`,
+          });
         });
     }, 2500);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [plan, active, busy, error, request]);
-  async function run(action: () => Promise<void>) {
+  }, [plan, active, busy, pollFailed, request, scope]);
+  async function run(action: string, work: (operation: ReturnType<typeof beginOperation>) => Promise<void>) {
+    if (busy) return;
+    const operation = beginOperation(`Đang ${action} (${scope})…`);
     setBusy(true);
-    setError("");
     setErrorDetails([]);
-    setNotice("");
     try {
-      await action();
+      await work(operation);
     } catch (e) {
-      setError((e as Error).message);
-      if (e instanceof ApiError) {
+      let details: string[] | undefined;
+      if (e instanceof ApiError && e.errors.length) {
         const labels = new Map<string, Promise<string>>();
-        const details = await Promise.all(
+        details = await Promise.all(
           e.errors.map(async (detail) => {
             const subject = /^subjects\[(\d+)\]/.exec(detail.field);
             const moduleClass = /^moduleClasses\[(\d+)\]/.exec(detail.field);
@@ -102,18 +122,47 @@ export function TimetablePlanning({
             return `${await labels.get(key)} · ${detail.message}`;
           }),
         );
-        setErrorDetails(details);
+        if (mounted.current) setErrorDetails(details);
       }
+      notifyOperationFailure(e, `${action} (${scope})`, { operation, details });
     } finally {
       setBusy(false);
     }
   }
+  function reportPlan(result: TimetablePlanResponse, fallback?: ReturnType<typeof beginOperation>) {
+    const tracked = background.current?.id === result.id ? background.current : undefined;
+    const operation = tracked?.operation ?? fallback;
+    if (!operation) return;
+    if (tracked && fallback && fallback !== operation) fallback.cancel();
+    const notice = timetablePlanNotice(result);
+    if (activePlanStates.has(result.state)) {
+      if (!mounted.current) {
+        operation.finish(notice.message, "info", notice.title);
+        return;
+      }
+      if (tracked?.state === result.state) return;
+      background.current = { id: result.id, state: result.state, operation };
+      operation.pending(notice.title, notice.message);
+    } else {
+      background.current = undefined;
+      operation.finish(notice.message, notice.tone, notice.title, { details: result.violations });
+      if (result.state === "FAILED") logFrontendEvent("timetableFailure");
+    }
+  }
+
   function update(result: TimetablePlanResponse) {
-    if (result.semesterId !== semesterId)
-      throw Error("Phương án thuộc kỳ học khác.");
+    if (result.semesterId !== semesterId) return false;
+    if (!mounted.current) return true;
+    if (background.current && background.current.id !== result.id) {
+      background.current.operation.cancel();
+      background.current = undefined;
+    }
+    if (pollNotice.current) removeNotification(pollNotice.current);
+    setPollFailed(false);
     setPlan(result);
     setPlanId(String(result.id));
     onPlanReady?.();
+    return true;
   }
   function publication(withdraw: boolean) {
     setDialog({
@@ -125,21 +174,20 @@ export function TimetablePlanning({
         : "Tất cả lớp đủ điều kiện trong kỳ đã chọn sẽ được công bố để sinh viên đăng ký.",
       confirm: withdraw ? "Thu hồi công bố" : "Công bố lớp",
       action: () =>
-        run(async () => {
+        run(withdraw ? "thu hồi công bố lớp học phần" : "công bố lớp học phần", async (operation) => {
           const result = await request<ModuleClassPublicationResponse>(
             withdraw ? "withdrawClasses" : "publishClasses",
             semesterId,
             { selectAll: true },
           );
-          setChanged(result.changedClassCount > 0);
-          setNotice(
-            result.changedClassCount > 0
-              ? `Đã ${withdraw ? "thu hồi công bố" : "công bố"} ${result.changedClassCount} lớp học phần.`
-              : withdraw
-                ? "Kỳ này không có lớp đang mở để thu hồi công bố."
-                : "Kỳ này không có lớp ở trạng thái đã xếp lịch để công bố.",
+          const count = result.changedClassCount;
+          operation.finish(
+            count > 0
+              ? `Đã ${withdraw ? "thu hồi công bố" : "công bố"} ${count} lớp học phần trong ${scope}.`
+              : `Không có lớp học phần nào thay đổi trạng thái trong ${scope}.`,
+            count > 0 ? "success" : "info",
           );
-          onChanged?.();
+          if (mounted.current) onChanged?.();
         }),
     });
   }
@@ -198,24 +246,20 @@ export function TimetablePlanning({
                   <button
                     className="btn primary"
                     disabled={active}
-                    onClick={() =>
-                      void run(async () => {
-                        const ids = pinned.trim()
-                          ? pinned.split(",").map((s) => Number(s.trim()))
-                          : [];
-                        if (
-                          ids.some((id) => !Number.isSafeInteger(id) || id < 1)
-                        )
-                          throw Error("ID lớp phải là số nguyên dương.");
-                        update(
-                          await request<TimetablePlanResponse>(
-                            "createTimetablePlan",
-                            semesterId,
-                            { pinnedModuleClassIds: [...new Set(ids)] },
-                          ),
+                    onClick={() => {
+                      const ids = pinned.trim() ? pinned.split(",").map((id) => Number(id.trim())) : [];
+                      if (ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {
+                        announce("ID lớp phải là số nguyên dương.", "warning", "Hãy kiểm tra lớp cần giữ nguyên");
+                        return;
+                      }
+                      void run("gửi yêu cầu xếp lịch", async (operation) => {
+                        const result = await request<TimetablePlanResponse>(
+                          "createTimetablePlan", semesterId, { pinnedModuleClassIds: [...new Set(ids)] },
                         );
-                      })
-                    }
+                        update(result);
+                        reportPlan(result, operation);
+                      });
+                    }}
                   >
                     Tạo phương án
                   </button>
@@ -239,13 +283,18 @@ export function TimetablePlanning({
                       Number(planId) < 1
                     }
                     onClick={() =>
-                      void run(async () => {
-                        update(
-                          await request<TimetablePlanResponse>(
-                            "readTimetablePlan",
-                            Number(planId),
-                          ),
-                        );
+                      void run("tải phương án", async (operation) => {
+                        const result = await request<TimetablePlanResponse>("readTimetablePlan", Number(planId));
+                        if (!mounted.current) {
+                          operation.cancel();
+                          return;
+                        }
+                        if (!update(result)) {
+                          operation.finish("Phương án thuộc kỳ học khác. Hãy chọn đúng kỳ để xem.", "warning");
+                          return;
+                        }
+                        if (activePlanStates.has(result.state)) reportPlan(result, operation);
+                        else operation.cancel();
                       })
                     }
                   >
@@ -268,6 +317,7 @@ export function TimetablePlanning({
                     <div>
                       <small>
                         Phương án #{plan.id} · Phiên bản {plan.revision}
+                        {pollFailed && " · Dữ liệu lần đọc trước"}
                       </small>
                       <h3 role="status">
                         {
@@ -304,13 +354,10 @@ export function TimetablePlanning({
                     className="btn"
                     disabled={!active || plan.state === "STOP_REQUESTED"}
                     onClick={() =>
-                      void run(async () => {
-                        update(
-                          await request<TimetablePlanResponse>(
-                            "stopTimetablePlan",
-                            plan.id,
-                          ),
-                        );
+                      void run("gửi yêu cầu dừng xếp lịch", async (operation) => {
+                        const result = await request<TimetablePlanResponse>("stopTimetablePlan", plan.id);
+                        update(result);
+                        reportPlan(result, operation);
                       })
                     }
                   >
@@ -318,22 +365,24 @@ export function TimetablePlanning({
                   </button>
                   <button
                     className="btn primary"
-                    disabled={!plan.canApply}
+                    disabled={!plan.canApply || pollFailed}
                     onClick={() => {
                       setDialog({
                         title: "Áp dụng thời khóa biểu?",
                         body: `Lịch học, giảng viên và phòng học trong phương án #${plan.id} sẽ được lưu thành thời khóa biểu chính thức của kỳ đã chọn.`,
                         confirm: "Áp dụng lịch",
                         action: () =>
-                          run(async () => {
-                            update(
-                              await request<TimetablePlanResponse>(
-                                "applyTimetablePlan",
-                                plan.id,
-                                { expectedRevision: plan.revision },
-                              ),
+                          run("áp dụng lịch chính thức", async (operation) => {
+                            const result = await request<TimetablePlanResponse>(
+                              "applyTimetablePlan", plan.id, { expectedRevision: plan.revision },
                             );
-                            onChanged?.();
+                            update(result);
+                            if (result.state === "APPLIED") {
+                              reportPlan(result, operation);
+                              if (mounted.current) onChanged?.();
+                            } else {
+                              operation.finish("Chưa có xác nhận lịch chính thức đã được áp dụng.", "warning");
+                            }
                           }),
                       });
                     }}
@@ -350,6 +399,22 @@ export function TimetablePlanning({
                     </button>
                   )}
                 </div>
+                {pollFailed && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void run("cập nhật trạng thái xếp lịch", async (operation) => {
+                      const result = await request<TimetablePlanResponse>("readTimetablePlan", plan.id);
+                      if (!mounted.current) operation.cancel();
+                      else {
+                        update(result);
+                        reportPlan(result, operation);
+                      }
+                    })}
+                  >
+                    Cập nhật trạng thái phương án
+                  </button>
+                )}
                 {plan.allocation && (
                   <details className="plan-allocation">
                     <summary>
@@ -404,27 +469,13 @@ export function TimetablePlanning({
           </div>
         )}
       </fieldset>
-      {error && (
-        <div className="planning-error" role="alert">
-          <strong>{error}</strong>
-          {!!errorDetails.length && (
-            <ul>
-              {Array.from(new Set(errorDetails)).map((detail) => (
-                <li key={detail}>{detail}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {notice && (
-        <p
-          role="status"
-          className={
-            changed ? "publication-result success" : "publication-result"
-          }
-        >
-          {changed ? <CheckCircle2 size={18} /> : <Info size={18} />} {notice}
-        </p>
+      {!!errorDetails.length && (
+        <details className="plan-issues">
+          <summary>Chi tiết lớp và học phần cần kiểm tra</summary>
+          <ul>
+            {Array.from(new Set(errorDetails)).map((detail) => <li key={detail}>{detail}</li>)}
+          </ul>
+        </details>
       )}
     </Card>
   );

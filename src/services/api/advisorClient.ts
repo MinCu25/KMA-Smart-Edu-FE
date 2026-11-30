@@ -1,5 +1,6 @@
 import { API_URLS, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
 import { ApiError, apiEventStream, apiRequest } from "./httpClient";
+import { failureNotice } from "../../utils/operationFeedback";
 
 type WithAccessToken = <T>(request: (token: string) => Promise<T>) => Promise<T>;
 type BridgeRequest = {
@@ -82,7 +83,7 @@ export async function advisorRequest(
     default:
       throw new Error("Thao tác trợ lý chưa được hỗ trợ.");
   }
-  return withAccessToken((token) => apiRequest(path, init, token));
+  return withAccessToken((token) => apiRequest(path, init, token, message.operation !== "deleteSession"));
 }
 
 export async function advisorStream(
@@ -149,15 +150,30 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
   }
 }
 
-export function advisorBridgeError(error: unknown) {
-  if (error instanceof ApiError) {
-    return {
-      message: error.message,
-      code: error.code,
-      errors: error.errors,
-      requestId: error.errors.find(({ field }) => field === "requestId")?.message,
-      retryAfter: error.retryAfter,
-    };
-  }
-  return { message: "Không thể hoàn thành yêu cầu trợ lý." };
+const advisorActions: Record<string, string> = {
+  sessions: "tải lịch sử hội thoại",
+  session: "tải hội thoại",
+  renameSession: "đổi tên hội thoại",
+  updateSessionPin: "cập nhật trạng thái ghim hội thoại",
+  deleteSession: "xóa hội thoại",
+  status: "xác minh trạng thái lượt trả lời",
+  cancel: "xác nhận dừng lượt trả lời",
+  snapshot: "tải dữ liệu mô phỏng GPA",
+  preview: "tạo bản xem trước GPA",
+  analyze: "tạo nhận xét AI về mô phỏng",
+  stream: "gửi câu hỏi cho trợ lý",
+};
+
+export function advisorBridgeError(error: unknown, operation = "") {
+  const notice = failureNotice(error, advisorActions[operation] ?? "hoàn tất yêu cầu trợ lý");
+  if (!(error instanceof ApiError)) return notice;
+  const requestId = error.code === 4612
+    ? error.errors.find(({ field, message }) => field === "requestId" && uuidPattern.test(message))?.message
+    : undefined;
+  return {
+    ...notice,
+    code: error.code,
+    errors: error.errors.filter(({ field }) => field !== "requestId"),
+    requestId,
+  };
 }

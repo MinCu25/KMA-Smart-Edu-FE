@@ -1,4 +1,6 @@
-import { announce } from "../../utils/notifications";
+import { beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { useUI } from "../../context/UIContext";
 import { RegistrationSummary } from "./SemesterSummaries";
 import { TranscriptStatistics } from "./TranscriptStatistics";
 import { useCallback, useState } from "react";
@@ -16,6 +18,7 @@ import type {
   StudentCurriculumResponse,
   EnrollmentRegistrationOptionsResponse,
   EnrollmentRegistrationResponse,
+  StudentSemesterRegistrationResponse,
 } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
 import {
@@ -24,6 +27,7 @@ import {
   SemesterPicker,
   useSemesters,
   useLiveData,
+  useScopeNotice,
 } from "./LiveData";
 import "./student-academics.css";
 import "./student-registration.css";
@@ -59,6 +63,8 @@ export function StudentAcademics() {
     ),
   );
   const summary = overview?.data;
+  const transcriptNotice = transcript?.data?.scopeNotice;
+  useScopeNotice(view === "results" ? transcriptNotice ?? summary?.scopeNotice : undefined, `transcript:${semester || "all"}`);
   const plannedSemesters = curriculum?.data?.semesters ?? [];
   const plannedSemester =
     plannedSemesters.find(
@@ -337,7 +343,13 @@ export function StudentRegistration() {
   const [selection, setSelection] = useState<string>();
   const [revision, reload] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { setDialog } = useUI();
+  const [refreshed, setRefreshed] = useState<{
+    semester: string;
+    data: EnrollmentRegistrationOptionsResponse;
+    summary?: StudentSemesterRegistrationResponse;
+    stale: boolean;
+  }>();
   const overview = useLiveData(
     useCallback(
       () => request<StudentAcademicOverviewResponse>("academicOverview"),
@@ -386,6 +398,13 @@ export function StudentRegistration() {
     [request, semester],
   );
   const result = useLiveData(semester ? load : undefined, revision);
+  const loadSummary = useCallback(
+    () => request<StudentSemesterRegistrationResponse>(
+      "academicRegistration", undefined, undefined, new URLSearchParams({ semesterId: semester }),
+    ),
+    [request, semester],
+  );
+  const academic = useLiveData(semester ? loadSummary : undefined, revision);
   const loadPublished = useCallback(
     () =>
       readAllPages<ModuleClassResponse>(
@@ -399,29 +418,46 @@ export function StudentRegistration() {
     semester && result?.error ? loadPublished : undefined,
     revision,
   );
-  const data = result?.data;
-  async function change(id: number, drop: boolean) {
-    setBusy(true);
+  const latest = refreshed?.semester === semester ? refreshed : undefined;
+  const data = latest?.data ?? result?.data;
+  const scopeNotice = data?.scope?.notice ?? latest?.summary?.scopeNotice ?? academic?.data?.scopeNotice;
+  useScopeNotice(scopeNotice, `registration:${semester}`);
 
-    setMessage("");
+  async function change(id: number, drop: boolean, classCode: string) {
+    if (busy || !data) return;
+    const action = `${drop ? "hủy đăng ký" : "đăng ký"} lớp ${classCode}`;
+    const operation = beginOperation(`Đang ${action}…`);
+    setBusy(true);
     try {
       const response = await (drop
         ? request<EnrollmentRegistrationResponse>("dropEnrollment", id)
-        : request<EnrollmentRegistrationResponse>(
-            "registerEnrollment",
-            undefined,
-            { moduleClassId: id },
-          ));
-      setMessage(
-        [
-          drop ? "Đã hủy đăng ký." : "Đã đăng ký học phần.",
-          ...(response.warnings ?? []),
-        ].join(" "),
+        : request<EnrollmentRegistrationResponse>("registerEnrollment", undefined, { moduleClassId: id }));
+      const enrollment = response.enrollment;
+      const stored = { ...data,
+        scope: response.scope,
+        registeredCredits: response.registeredCredits,
+        minimumCredits: response.minimumCredits,
+        maximumCredits: response.maximumCredits,
+        warnings: response.warnings,
+        enrollments: [...data.enrollments.filter((row) => row.id !== enrollment.id), enrollment],
+      };
+      const [options, term] = await Promise.allSettled([load(), loadSummary()]);
+      const stale = options.status === "rejected" || term.status === "rejected";
+      setRefreshed({
+        semester,
+        data: options.status === "fulfilled" ? options.value : stored,
+        summary: term.status === "fulfilled" ? term.value : latest?.summary ?? academic?.data,
+        stale,
+      });
+      const warnings = response.warnings ?? [];
+      operation.finish(stale ? "Thao tác đã được lưu. Hãy tải lại để xem dữ liệu mới nhất." : "",
+        stale || warnings.length ? "warning" : "success",
+        `Đã ${action}`,
+        { details: warnings },
       );
-    } catch (e) {
-      announce((e as Error).message, "error");
+    } catch (error) {
+      notifyOperationFailure(error, action, { operation });
     } finally {
-      reload((n) => n + 1);
       setBusy(false);
     }
   }
@@ -442,8 +478,7 @@ export function StudentRegistration() {
                 value={semester}
                 onChange={(value) => {
                   setSelection(value);
-
-                  setMessage("");
+                  setRefreshed(undefined);
                 }}
               />
             </fieldset>
@@ -469,26 +504,15 @@ export function StudentRegistration() {
             </dl>
           )}
         </div>
-        {message && (
-          <p className="registration-feedback" role="status">
-            {message}
-          </p>
+        {latest?.stale && (
+          <button type="button" className="btn" disabled={busy} onClick={() => {
+            setRefreshed(undefined);
+            reload((n) => n + 1);
+          }}>Tải lại dữ liệu đăng ký</button>
         )}
         {semester && !data && (
           <>
-            {result?.error ===
-            "Dữ liệu đăng ký hoặc chương trình đào tạo chưa đầy đủ" ? (
-              <div className="student-registration-notice" role="alert">
-                <strong>Chưa thể tải các lớp được phép đăng ký</strong>
-                <p>
-                  Hồ sơ hoặc chương trình đào tạo của sinh viên chưa đủ dữ liệu
-                  để xác định danh sách học phần. Vui lòng liên hệ phòng đào tạo
-                  để kiểm tra ngành, khóa và chương trình đào tạo.
-                </p>
-              </div>
-            ) : (
-              <DataStatus error={result?.error} />
-            )}
+            <DataStatus error={result?.error} />
             {result?.error && (
               <button
                 type="button"
@@ -500,6 +524,7 @@ export function StudentRegistration() {
             )}
           </>
         )}
+        {data?.scope?.notice && <p className="registration-scope">{data.scope.notice}</p>}
         {!!data?.warnings?.length && (
           <div className="registration-overview-notes">
             <ul>
@@ -510,11 +535,11 @@ export function StudentRegistration() {
           </div>
         )}
       </Card>
-      <RegistrationSummary
-        semesterId={semester}
-        revision={revision}
-        scopeNotice={data?.scope.notice}
-      />
+      {semester && <RegistrationSummary
+        data={latest?.summary ?? academic?.data}
+        error={academic?.error}
+        scopeNotice={data?.scope?.notice}
+      />}
       {data && (
         <Card title="Lớp học phần mở đăng ký" className="registration-classes">
           <DataTable
@@ -544,13 +569,13 @@ export function StudentRegistration() {
                   <button
                     className="btn registration-enroll-button"
                     disabled={
-                      busy ||
+                      busy || latest?.stale ||
                       !data.registrationAllowed ||
                       !prerequisitesMet ||
                       enrolled.has(r.id) ||
                       r.currentSize >= r.maxCapacity
                     }
-                    onClick={() => void change(r.id, false)}
+                    onClick={() => void change(r.id, false, r.moduleClassCode)}
                   >
                     Đăng ký
                   </button>,
@@ -619,13 +644,13 @@ export function StudentRegistration() {
                 r.status === "REGISTERED" && (
                   <button
                     className="btn"
-                    disabled={busy || !data.registrationAllowed}
-                    onClick={() => {
-                      if (
-                        window.confirm(`Hủy đăng ký lớp ${r.moduleClassCode}?`)
-                      )
-                        void change(r.id, true);
-                    }}
+                    disabled={busy || latest?.stale || !data.registrationAllowed}
+                    onClick={() => setDialog({
+                      title: `Hủy đăng ký lớp ${r.moduleClassCode}?`,
+                      body: "Lượt học sẽ chuyển sang trạng thái đã hủy.",
+                      confirm: "Hủy đăng ký",
+                      action: () => change(r.id, true, r.moduleClassCode),
+                    })}
                   >
                     Hủy đăng ký
                   </button>

@@ -1,4 +1,7 @@
-import { announce } from "../../utils/notifications";
+import { announce, beginOperation } from "../../utils/notifications";
+import { ApiError } from "../../services/api/httpClient";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { canEnterScores, checkGradeFile } from "./gradeFeedback";
 import { useCallback, useState } from "react";
 import {
   API_URLS,
@@ -28,9 +31,16 @@ export function CourseGrades() {
   const [semesterId, setSemesterId] = useState("");
   const [classId, setClassId] = useState("");
   const [page, setPage] = useState(0);
-  const [revision, reload] = useState(0);
-  const [message, setMessage] = useState("");
+  const [updated, setUpdated] = useState<{
+    load: () => Promise<PageResponse<CourseGradeResponse>>;
+    rows: CourseGradeResponse[];
+  }>();
   const [busy, setBusy] = useState(false);
+  const [verification, setVerification] = useState(false);
+  const [verified, setVerified] = useState<{
+    load: () => Promise<PageResponse<CourseGradeResponse>>;
+    data: PageResponse<CourseGradeResponse>;
+  }>();
 
   const loadClasses = useCallback(
     () =>
@@ -59,31 +69,43 @@ export function CourseGrades() {
       ),
     [request, classId, page],
   );
-  const result = useLiveData(selectedClass ? loadGrades : undefined, revision);
-  const grades = result?.data;
+  const result = useLiveData(selectedClass ? loadGrades : undefined);
+  const grades = verified?.load === loadGrades ? verified.data : result?.data;
+  const rows = updated?.load === loadGrades ? new Map(updated.rows.map((row) => [row.enrollmentId, row])) : null;
+  const gradeRows = grades?.content.map((row) => rows?.get(row.enrollmentId) ?? row);
 
   function selectClass(nextId: string) {
     setClassId(nextId);
     setPage(0);
-
-    setMessage("");
+    setUpdated(undefined);
+    setVerified(undefined);
+    setVerification(false);
   }
 
-  async function run(action: () => Promise<unknown>, success?: string) {
+  async function run(
+    action: string,
+    work: (operation: ReturnType<typeof beginOperation>) => Promise<CourseGradeResponse[] | void>,
+    success?: string,
+    atomicImport = false,
+  ) {
+    if (busy || !selectedClass || (verification && success)) return;
+    const scope = `${action} cho lớp ${selectedClass.moduleClassCode}`;
+    const operation = beginOperation(`Đang ${scope}…`);
     setBusy(true);
-
-    setMessage("");
     try {
-      await action();
-      if (success) {
-        setMessage(success);
-        reload((value) => value + 1);
-      }
+      const changed = await work(operation);
+      if (changed && success) {
+        setUpdated((previous) => ({
+          load: loadGrades,
+          rows: Array.from(new Map([
+            ...(previous?.load === loadGrades ? previous.rows : []), ...changed,
+          ].map((row) => [row.enrollmentId, row])).values()),
+        }));
+        operation.finish(atomicImport ? `${success} Đã cập nhật ${changed.length} lượt học.` : success);
+      } else operation.cancel();
     } catch (failure) {
-      announce(
-        failure instanceof Error ? failure.message : "Thao tác chưa hoàn tất.",
-        "error",
-      );
+      if (failure instanceof ApiError && failure.outcomeUnknown) setVerification(true);
+      notifyOperationFailure(failure, scope, { operation, atomicImport });
     } finally {
       setBusy(false);
     }
@@ -134,12 +156,6 @@ export function CourseGrades() {
         <p className="course-grade-state">Kỳ này chưa có lớp học phần.</p>
       )}
 
-      {message && (
-        <p className="course-grade-message" role="status">
-          {message}
-        </p>
-      )}
-
       {selectedClass ? (
         <section
           className="course-grade-results"
@@ -162,7 +178,28 @@ export function CourseGrades() {
             )}
           </header>
 
+          {verification && (
+            <button type="button" className="btn" disabled={busy} onClick={async () => {
+              setBusy(true);
+              try {
+                const data = await loadGrades();
+                setVerified({ load: loadGrades, data });
+                setUpdated(undefined);
+                setVerification(false);
+                announce(`Đã tải lại bảng điểm thi của lớp ${selectedClass.moduleClassCode}.`, "info");
+              } catch (error) {
+                notifyOperationFailure(error, "kiểm tra điểm thi đã lưu");
+              } finally {
+                setBusy(false);
+              }
+            }}>
+              Kiểm tra điểm đã lưu
+            </button>
+          )}
           <fieldset className="course-grade-excel" disabled={busy}>
+            {!canEnterScores(selectedClass.status) && (
+              <p>Lớp cần chốt đăng ký hoặc hoàn thành trước khi nhập điểm thi.</p>
+            )}
             <legend>Nhập điểm hàng loạt</legend>
             <form
               key={selectedClass.id}
@@ -171,10 +208,16 @@ export function CourseGrades() {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const data = new FormData(form);
-                void run(async () => {
-                  await request("courseGradeImport", selectedClass.id, data);
+                if (!checkGradeFile(data.get("file"))) return;
+                if (!canEnterScores(selectedClass.status)) {
+                  announce("Chỉ lớp đã chốt đăng ký hoặc đã hoàn thành mới được nhập điểm thi.", "warning");
+                  return;
+                }
+                void run("nhập điểm thi từ Excel", async () => {
+                  const changed = await request<CourseGradeResponse[]>("courseGradeImport", selectedClass.id, data);
                   form.reset();
-                }, "Đã nhập điểm từ Excel.");
+                  return changed;
+                }, `Đã nhập điểm thi từ Excel cho lớp ${selectedClass.moduleClassCode}.`, true);
               }}
             >
               <input
@@ -184,16 +227,18 @@ export function CourseGrades() {
                 accept=".xlsx"
                 required
               />
-              <button className="btn primary">Nhập điểm Excel</button>
+              <button className="btn primary" disabled={verification}>Nhập điểm Excel</button>
             </form>
             <button
               className="btn"
               type="button"
               onClick={() =>
-                void run(() =>
+                void run("tải mẫu điểm thi", (operation) =>
                   download(
                     API_URLS.courseGrades.template(selectedClass.id),
                     `${selectedClass.moduleClassCode}-diem-thi.xlsx`,
+                    undefined,
+                    operation,
                   ),
                 )
               }
@@ -215,7 +260,7 @@ export function CourseGrades() {
                     "Hệ 4",
                     "Cập nhật điểm",
                   ]}
-                  rows={grades.content.map((row) => ({
+                  rows={gradeRows!.map((row) => ({
                     id: row.enrollmentId,
                     cells: [
                       <span className="course-grade-student-code">
@@ -238,8 +283,13 @@ export function CourseGrades() {
                         <span className="course-grade-locked">
                           Đã khóa điểm
                         </span>
+                      ) : row.processScore == null ? (
+                        <span>Chưa có điểm quá trình</span>
+                      ) : !canEnterScores(selectedClass.status) ? (
+                        <span>Lớp chưa chốt đăng ký</span>
                       ) : (
                         <form
+                          key={`${row.enrollmentId}:${row.finalExamScore}`}
                           className="course-grade-edit"
                           onSubmit={(event) => {
                             event.preventDefault();
@@ -251,15 +301,17 @@ export function CourseGrades() {
                               score < 0 ||
                               score > 10
                             ) {
-                              announce("Điểm thi phải từ 0 đến 10.", "error");
+                              announce("Điểm thi phải từ 0 đến 10.", "warning", "Hãy kiểm tra điểm thi đã nhập");
                               return;
                             }
                             void run(
-                              () =>
-                                request("courseGradeUpdate", row.enrollmentId, {
+                              "lưu điểm thi",
+                              async () => [
+                                await request<CourseGradeResponse>("courseGradeUpdate", row.enrollmentId, {
                                   finalExamScore: score,
                                 }),
-                              `Đã lưu điểm cho ${row.studentCode}.`,
+                              ],
+                              `Đã lưu điểm thi cho lượt học của ${row.studentCode} trong lớp ${selectedClass.moduleClassCode}.`,
                             );
                           }}
                         >
@@ -287,7 +339,7 @@ export function CourseGrades() {
                                 : formatScore.format(row.finalExamScore)
                             }
                           />
-                          <button className="btn" disabled={busy}>
+                          <button className="btn" disabled={busy || verification}>
                             Lưu
                           </button>
                         </form>
@@ -297,7 +349,7 @@ export function CourseGrades() {
                 />
               ) : (
                 <p className="course-grade-state">
-                  Lớp này chưa có sinh viên trong bảng điểm.
+                  Không có lượt học phù hợp trong bảng điểm của lớp đã chọn.
                 </p>
               )}
               {grades.totalPages > 1 && (

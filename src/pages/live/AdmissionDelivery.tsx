@@ -1,5 +1,7 @@
 import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { announce, removeNotification } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AdmissionNotificationDetailResponse,
   AdmissionNotificationProgressResponse,
@@ -23,6 +25,8 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState("");
   const [revision, refresh] = useState(0);
+  const previousProgress = useRef<AdmissionNotificationProgressResponse>(undefined);
+  const readNotice = useRef<string>(undefined);
   const loadProgress = useCallback(
     () =>
       request<AdmissionNotificationProgressResponse>(
@@ -42,9 +46,11 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
 
   const progress = useLiveData(loadProgress, revision, false, {
     keepPreviousData: true,
+    notifyFailure: false,
   });
   const details = useLiveData(loadDetails, revision, false, {
     keepPreviousData: true,
+    notifyFailure: false,
   });
   const status = progress?.data;
   const sample = details?.data;
@@ -53,26 +59,57 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
   const refreshing = Boolean(progress?.pending || details?.pending);
   const canPoll = plan.canViewEmailProgress || plan.state === "CONFIRMING";
   useEffect(() => {
+    if (progress?.failure || details?.failure) {
+      if (readNotice.current) return;
+      readNotice.current = notifyOperationFailure(progress?.failure ?? details?.failure, "cập nhật tiến độ email nhập học", {
+        key: `admission.emailProgress:${plan.id}`,
+      });
+    } else if (!refreshing && status && readNotice.current) {
+      removeNotification(readNotice.current);
+      readNotice.current = undefined;
+    }
+  }, [plan.id, progress?.failure, details?.failure, status, refreshing]);
+  useEffect(() => () => {
+    if (readNotice.current) removeNotification(readNotice.current);
+  }, []);
+  useEffect(() => {
+    if (!status || previousProgress.current === status) return;
+    const previous = previousProgress.current;
+    previousProgress.current = status;
+    if (!status.dispatchEnabled && !status.isComplete &&
+        (!previous || previous.dispatchEnabled)) {
+      announce("Email còn chờ sẽ được xử lý khi hệ thống bật gửi trở lại.", "warning",
+        "Hệ thống đang tạm ngừng gửi email nhập học", { key: `admission.emailPaused:${plan.id}` });
+    } else if (previous && !previous.isComplete && status.isComplete && status.totalNotifications > 0) {
+      const warning = status.permanentlyFailedCount > 0 || status.skippedCount > 0;
+      announce(`${status.sentCount} đã gửi, ${status.permanentlyFailedCount} thất bại, ${status.skippedCount} bỏ qua.`,
+        warning ? "warning" : "success", "Đã kết thúc xử lý email nhập học",
+        { key: `admission.emailComplete:${plan.id}` });
+    }
+  }, [plan.id, status]);
+  useEffect(() => {
     if (
       !canPoll ||
       !status?.dispatchEnabled ||
       status.isComplete ||
       refreshing ||
+      progress?.error ||
       details?.error
     )
       return;
     const timer = window.setTimeout(() => refresh((n) => n + 1), 5000);
     return () => window.clearTimeout(timer);
-  }, [canPoll, status, refreshing, details?.error]);
+  }, [canPoll, status, refreshing, progress?.error, details?.error]);
 
   return (
     <>
       {status ? (
         <>
           <p className="admission-note">
-            {status.completedCount} / {status.totalNotifications} email đã xử lý
-            {status.totalNotifications > 0 &&
-              ` · ${status.completionPercentage}%`}
+            {status.isComplete && status.totalNotifications === 0
+              ? "Không có thông báo cần xử lý."
+              : `${status.completedCount} / ${status.totalNotifications} email đã xử lý${status.totalNotifications > 0 ? ` · ${status.completionPercentage}%` : ""}`}
+            {progress?.error && " · Dữ liệu lần đọc trước"}
           </p>
           {status.totalNotifications > 0 && (
             <progress
@@ -96,7 +133,7 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
               </div>
             ))}
           </dl>
-          {!status.dispatchEnabled && (
+          {!status.dispatchEnabled && !status.isComplete && (
             <p className="admission-note">
               Hệ thống đang tạm ngừng gửi email nhập học.
             </p>
@@ -135,6 +172,7 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
       </div>
       {rows ? (
         <>
+          {details?.error && <small>Dữ liệu lần đọc trước</small>}
           <DataTable
             headers={[
               "Họ và tên",

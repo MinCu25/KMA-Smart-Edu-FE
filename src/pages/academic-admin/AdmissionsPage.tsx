@@ -5,6 +5,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useDemoData } from "../../context/DemoDataContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
+import { beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure, UserActionError } from "../../utils/operationFeedback";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { validateEmail, validatePhone } from "../../utils/profileValidation";
 import { allocateByScore } from "../../utils/academicRules";
@@ -123,7 +125,8 @@ export default function AdmissionsPage() {
       errors.max = "Sĩ số tối đa phải là số nguyên và không nhỏ hơn tối thiểu.";
     setError(errors);
     const firstError = Object.values(errors)[0];
-    if (firstError) return notifyError(firstError);
+    if (firstError) return notify(firstError, "warning", "Hãy kiểm tra thông tin phân lớp");
+    const operation = beginOperation("Đang đọc danh sách nhập học…");
     setBusy(true);
     setResult([]);
     try {
@@ -137,7 +140,7 @@ export default function AdmissionsPage() {
         : await readXlsxFile(request.file!);
       const header = raw[0]?.map((v) => String(v ?? "").trim());
       if (!columns.every((c) => header?.includes(c)))
-        throw Error(`Thiếu cột. Các cột bắt buộc: ${columns.join(", ")}.`);
+        throw new UserActionError(`Thiếu cột. Các cột bắt buộc: ${columns.join(", ")}.`);
       const seenEmail = new Set<string>(),
         seenDossier = new Set<string>(),
         seenCitizen = new Set<string>();
@@ -235,11 +238,12 @@ export default function AdmissionsPage() {
           return r;
         });
       if (!parsed.length)
-        throw Error("Danh sách chưa có dòng dữ liệu sinh viên.");
+        throw new UserActionError("Danh sách chưa có dòng dữ liệu sinh viên.");
       const good = parsed.filter((r) => !r.errors.length);
       if (!good.length) {
         setRows(parsed);
         setGroups([]);
+        operation.finish("Mở danh sách hồ sơ để xem lỗi theo từng dòng.", "warning", "Chưa có hồ sơ hợp lệ");
         return;
       }
       const count = Math.ceil(good.length / max);
@@ -257,29 +261,32 @@ export default function AdmissionsPage() {
       setGroups(names);
       setRows(parsed);
       setAccepted(false);
+      const invalidCount = parsed.length - good.length;
+      operation.finish(`Đã đọc ${parsed.length} hồ sơ. ${invalidCount} hồ sơ cần kiểm tra.`,
+        invalidCount ? "warning" : "success");
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Không thể đọc danh sách.";
-      setError({ file: message });
-      notifyError(message);
+      if (e instanceof UserActionError) setError({ file: e.message });
+      notifyOperationFailure(e, "đọc danh sách nhập học", { operation });
     } finally {
       setBusy(false);
     }
   }
   async function commit() {
+    const operation = beginOperation("Đang xác nhận nhập học…");
     setBusy(true);
     try {
-      if (!valid.length) throw Error("Không có hồ sơ hợp lệ.");
+      if (!valid.length) throw new UserActionError("Không có hồ sơ hợp lệ.");
       if (groupRows.some((g) => g.length > max))
-        throw Error("Có lớp vượt sĩ số tối đa. Hãy điều chỉnh lại.");
+        throw new UserActionError("Có lớp vượt sĩ số tối đa. Hãy điều chỉnh lại.");
       if (duplicates.length)
-        throw Error(
-          `Trùng họ tên trong cùng lớp: ${duplicates.join("; ")}. Hãy chuyển lớp trước khi xác nhận.`,
+        throw new UserActionError(
+          "Có hồ sơ trùng họ tên trong cùng lớp. Hãy kiểm tra danh sách phân lớp trước khi xác nhận.",
         );
       if (under && !accepted)
-        throw Error("Vui lòng xác nhận các lớp dưới sĩ số tối thiểu.");
+        throw new UserActionError("Vui lòng xác nhận các lớp dưới sĩ số tối thiểu.");
       let nextClass = Math.max(0, ...a.adminClasses.map((c) => c.id));
       if (groupRows.some((g) => g.length === 0))
-        throw Error(
+        throw new UserActionError(
           "Có lớp trống. Hãy chuyển sinh viên vào lớp hoặc bỏ lớp trống trước khi xác nhận.",
         );
       const classes: AdministrativeClassResponse[] = groups.map((name, i) => ({
@@ -393,13 +400,12 @@ export default function AdmissionsPage() {
       );
       setRows([]);
       setGroups([]);
-      notify(
-        `Đã phân lớp ${created.length} sinh viên; tạo ${created.filter((x) => !x.candidate.existingId).length} tài khoản mới. Email cấp tài khoản chưa được gửi.`,
+      operation.finish(
+        `${created.filter((x) => !x.candidate.existingId).length} tài khoản mới. Email cấp tài khoản chưa được gửi.`,
+        "warning", `Đã phân lớp ${created.length} sinh viên`,
       );
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Không thể xác nhận nhập học.";
-      setError({ confirm: message });
-      notifyError(message);
+      notifyOperationFailure(e, "xác nhận nhập học", { operation });
     } finally {
       setBusy(false);
     }
@@ -660,7 +666,6 @@ export default function AdmissionsPage() {
               {duplicates.join("; ")}.
             </p>
           )}
-          <p className="field-error">{error.confirm}</p>
           <button
             className="btn primary"
             disabled={busy || !valid.length || !!duplicates.length}

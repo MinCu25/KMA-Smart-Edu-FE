@@ -1,4 +1,4 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { useLiveData } from "../live/LiveData";
 import { CourseGrades } from "../live/CourseGrades";
 import {
   StudentAcademics,
@@ -10,7 +10,7 @@ import AdvisorPage from "../student/AdvisorPage";
 import { LiveKnowledge } from "../live/LiveKnowledge";
 import { LiveSystemConfigs } from "../live/LiveSystemConfigs";
 import { LiveRoomsPage } from "../academic-admin/RoomsPage";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { catalog } from "../live/catalog";
 import { ListPage } from "../live/ListPage";
 import { ClassPlanningPage } from "../live/ClassPlanningPage";
@@ -28,25 +28,13 @@ import { Card } from "../../components/common/Card";
 import { normalizePhone } from "../../utils/profileValidation";
 import "../live/live.css";
 function StudentProfile() {
-  const request = useLiveRequest(),
-    [profile, setProfile] = useState<StudentResponse>(),
-    [error, setError] = useState(""),
-    [revision, reload] = useState(0);
-  useErrorToast(error);
-  useEffect(() => {
-    let active = true;
-    setError("");
-    request<StudentResponse>("myStudentGet")
-      .then((r) => {
-        if (active) setProfile(r);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [request, revision]);
+  const request = useLiveRequest();
+  const [savedProfile, setProfile] = useState<StudentResponse>();
+  const [revision, reload] = useState(0);
+  const read = useCallback(() => request<StudentResponse>("myStudentGet"), [request]);
+  const result = useLiveData(read, revision);
+  const profile = savedProfile ?? result?.data;
+  const error = result?.error;
   async function save(patch: UpdateMyStudentProfileRequest) {
     setProfile(
       await request<StudentResponse>("myStudentUpdate", undefined, patch),

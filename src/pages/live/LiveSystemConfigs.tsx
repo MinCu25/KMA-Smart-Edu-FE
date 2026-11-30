@@ -1,4 +1,5 @@
-import { announce } from "../../utils/notifications";
+import { announce, beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import {
   formatConfigDuration,
   parseConfigDuration,
@@ -9,6 +10,7 @@ import type {
   UpdateSystemConfigsRequest,
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
+import { ApiError } from "../../services/api/httpClient";
 import { DataStatus, useLiveData } from "./LiveData";
 import "./system-configs.css";
 
@@ -37,16 +39,19 @@ export function LiveSystemConfigs() {
     [request],
   );
   const result = useLiveData(load, revision);
+  const [saved, setSaved] = useState<SystemConfigResponse[]>();
+  const rows = saved ?? result?.data;
   return (
     <section className="system-config-page">
       <h1>Tham số hệ thống</h1>
-      {result?.data ? (
+      {rows ? (
         <ConfigForm
-          rows={result.data}
+          rows={rows}
           request={request}
           selectedGroup={selectedGroup}
           onSelectGroup={setSelectedGroup}
-          onSaved={() => reload((n) => n + 1)}
+          onSaved={setSaved}
+          onReload={async () => setSaved(await load())}
         />
       ) : (
         <>
@@ -68,15 +73,19 @@ function ConfigForm({
   selectedGroup,
   onSelectGroup,
   onSaved,
+  onReload,
 }: {
   rows: SystemConfigResponse[];
   request: ReturnType<typeof useLiveRequest>;
   selectedGroup?: string;
   onSelectGroup: (group: string) => void;
-  onSaved: () => void;
+  onSaved: (rows: SystemConfigResponse[]) => void;
+  onReload: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [stale, setStale] = useState(false);
   const groups = new Map<string, SystemConfigResponse[]>();
   for (const row of rows) {
     const group = groups.get(row.group) ?? [];
@@ -90,33 +99,55 @@ function ConfigForm({
     selectedGroup && groups.has(selectedGroup)
       ? selectedGroup
       : groups.keys().next().value;
-  async function save() {
-    if (!changedRows.length || busy) return;
+  async function reloadValues() {
+    if (busy) return;
     setBusy(true);
-
     try {
-      const configurations = changedRows.map((row) => {
-        const value =
-          row.dataType === "DURATION"
-            ? parseConfigDuration(draft[row.key])
-            : draft[row.key];
-        if (value === undefined) {
-          onSelectGroup(row.group);
-          throw Error(
-            `Nhập “${row.label}” kèm đơn vị và theo thứ tự ngày, giờ, phút, giây. Ví dụ 1 giờ 30 phút. Thời hạn tối thiểu là 1 giây.`,
-          );
-        }
-        return { key: row.key, value, expectedRevision: row.revision };
-      });
+      await onReload();
+      setStale(false);
+      setFieldErrors({});
+      announce("Hãy đối chiếu các thay đổi chưa lưu với cấu hình vừa tải.", "info", "Đã tải lại cấu hình");
+    } catch (error) {
+      notifyOperationFailure(error, "tải lại cấu hình hệ thống");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save() {
+    if (!changedRows.length || busy || stale) return;
+    const configurations = [];
+    for (const row of changedRows) {
+      const value = row.dataType === "DURATION" ? parseConfigDuration(draft[row.key]) : draft[row.key];
+      if (value === undefined) {
+        const message = "Nhập thời hạn theo thứ tự ngày, giờ, phút, giây. Ví dụ 1 giờ 30 phút.";
+        onSelectGroup(row.group);
+        setFieldErrors({ [row.key]: message });
+        announce(message, "warning", `Hãy kiểm tra ${row.label}`);
+        return;
+      }
+      configurations.push({ key: row.key, value, expectedRevision: row.revision });
+    }
+    const operation = beginOperation("Đang lưu cấu hình hệ thống…");
+    setBusy(true);
+    setFieldErrors({});
+    try {
       const body: UpdateSystemConfigsRequest = { configurations };
-      await request<SystemConfigResponse[]>(
-        "updateSystemConfigs",
-        undefined,
-        body,
-      );
-      onSaved();
-    } catch (e) {
-      announce((e as Error).message, "error");
+      const updated = await request<SystemConfigResponse[]>("updateSystemConfigs", undefined, body);
+      setDraft({});
+      onSaved(updated);
+      operation.finish("Đã lưu cấu hình hệ thống.");
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setStale(error.code === 4701 || error.outcomeUnknown);
+        const next: Record<string, string> = {};
+        for (const detail of error.errors) {
+          const match = /^configurations\[(\d+)\]/.exec(detail.field);
+          const key = match ? configurations[Number(match[1])]?.key : detail.field;
+          if (key) next[key] = detail.message;
+        }
+        setFieldErrors(next);
+      }
+      notifyOperationFailure(error, "lưu cấu hình hệ thống", { operation });
     } finally {
       setBusy(false);
     }
@@ -129,6 +160,7 @@ function ConfigForm({
       }}
     >
       <fieldset className="system-config-fields" disabled={busy}>
+        {stale && <button type="button" className="btn" onClick={() => void reloadValues()}>Tải lại cấu hình</button>}
         {!rows.length && <p>Chưa có tham số hệ thống.</p>}
         {!!rows.length && (
           <div className="system-config-layout">
@@ -155,10 +187,18 @@ function ConfigForm({
                   {entries.map((row) => {
                     const originalValue = fieldValue(row);
                     const value = draft[row.key] ?? originalValue;
-                    const update = (next: string) =>
+                    const update = (next: string) => {
                       setDraft((old) => ({ ...old, [row.key]: next }));
+                      if (fieldErrors[row.key]) setFieldErrors((old) => ({ ...old, [row.key]: "" }));
+                    };
                     const inputId = `system-config-${row.key}`;
                     const changed = value !== originalValue;
+                    const fieldError = fieldErrors[row.key];
+                    const fieldProps = {
+                      id: inputId,
+                      "aria-invalid": Boolean(fieldError),
+                      "aria-describedby": fieldError ? `${inputId}-error` : undefined,
+                    };
                     return (
                       <div
                         className="system-config-row"
@@ -168,7 +208,7 @@ function ConfigForm({
                         <label htmlFor={inputId}>{row.label}</label>
                         {row.dataType === "BOOLEAN" ? (
                           <select
-                            id={inputId}
+                            {...fieldProps}
                             value={value}
                             onChange={(e) => update(e.target.value)}
                           >
@@ -178,7 +218,7 @@ function ConfigForm({
                           </select>
                         ) : row.dataType === "STRING_MAP" ? (
                           <textarea
-                            id={inputId}
+                            {...fieldProps}
                             value={value}
                             onChange={(e) => update(e.target.value)}
                             spellCheck={false}
@@ -186,7 +226,7 @@ function ConfigForm({
                           />
                         ) : row.dataType === "DURATION" ? (
                           <input
-                            id={inputId}
+                            {...fieldProps}
                             type="text"
                             value={value}
                             placeholder="Ví dụ 1 giờ 30 phút"
@@ -194,7 +234,7 @@ function ConfigForm({
                           />
                         ) : (
                           <input
-                            id={inputId}
+                            {...fieldProps}
                             value={value}
                             placeholder={
                               row.value === null ? "Chưa thiết lập" : undefined
@@ -216,6 +256,7 @@ function ConfigForm({
                               ? "Đã cấu hình"
                               : "Mặc định"}
                         </span>
+                        {fieldError && <p className="field-error" id={`${inputId}-error`}>{fieldError}</p>}
                       </div>
                     );
                   })}
@@ -229,10 +270,10 @@ function ConfigForm({
               ? `${changedRows.length} thay đổi chưa lưu`
               : ""}
           </span>
-          <button type="button" className="btn" onClick={onSaved}>
+          <button type="button" className="btn" onClick={() => void reloadValues()}>
             Tải giá trị hiện tại
           </button>
-          <button className="btn primary" disabled={!changedRows.length}>
+          <button className="btn primary" disabled={!changedRows.length || stale}>
             {busy ? "Đang lưu…" : "Lưu thay đổi"}
           </button>
         </div>

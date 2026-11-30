@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "../../components/common";
 import {
   formatScheduleDate,
@@ -86,8 +86,14 @@ function LiveCalendar({
   const firstWeek = monday(start < term.startDate ? term.startDate : start);
   const lastWeek = monday(end > term.endDate ? term.endDate : end);
   const operation = operations[kind];
-  const classCode = moduleClassCode.trim();
-  const shouldLoad = kind !== "semester" || Boolean(classCode);
+  const enteredClassCode = moduleClassCode.trim();
+  const [classCode, setClassCode] = useState(enteredClassCode);
+  useEffect(() => {
+    if (kind !== "semester") return;
+    const timer = window.setTimeout(() => setClassCode(enteredClassCode), 350);
+    return () => window.clearTimeout(timer);
+  }, [kind, enteredClassCode]);
+  const shouldLoad = kind !== "semester" || (classCode === enteredClassCode && !!classCode);
   const load = useCallback(() => {
     const weeks: Promise<WeeklyTimetableResponse>[] = [];
     for (let week = firstWeek; week <= lastWeek; week = addDays(week, 7)) {
@@ -184,7 +190,7 @@ function LiveCalendar({
           lecturer: session.lecturerName,
         }))}
         status={
-          kind === "semester" && !classCode ? (
+          kind === "semester" && !enteredClassCode ? (
             <p className="schedule-status">
               Nhập mã lớp để xem lịch của lớp đó.
             </p>

@@ -5,6 +5,6 @@ export type Dialog = {
   title: string;
   body?: string;
   confirm?: string;
-  action?: () => void;
+  action?: () => void | Promise<void>;
   content?: ReactNode;
 };

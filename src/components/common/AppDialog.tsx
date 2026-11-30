@@ -1,17 +1,20 @@
 import { X } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useUI } from "../../context/UIContext";
 import { useAuth } from "../../context/AuthContext";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./admin-dialog.css";
 export function AppDialog() {
-  const { dialog, setDialog, notifyError } = useUI();
+  const { dialog, setDialog } = useUI();
+  const [busy, setBusy] = useState(false);
   const { role } = useAuth();
   const panel = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const activeDialog = useRef(dialog);
   useLayoutEffect(() => {
     activeDialog.current = dialog;
+    setBusy(false);
     if (!dialog) return;
 
     const trigger = document.activeElement;
@@ -32,6 +35,7 @@ export function AppDialog() {
     role === "lecturer";
   if (!dialog) return null;
   function close() {
+    if (busy) return;
     closePortalDialog(panel.current, () => {
       if (activeDialog.current === dialog) setDialog(null);
     });
@@ -71,20 +75,21 @@ export function AppDialog() {
               {dialog.action && (
                 <button
                   className="btn primary"
-                  onClick={() => {
+                  disabled={busy}
+                  onClick={async () => {
+                    if (busy) return;
+                    setBusy(true);
                     try {
-                      dialog.action?.();
-                      close();
+                      await dialog.action?.();
+                      if (activeDialog.current === dialog) close();
                     } catch (error) {
-                      notifyError(
-                        error instanceof Error
-                          ? error.message
-                          : "Thao tác thất bại. Vui lòng thử lại.",
-                      );
+                      notifyOperationFailure(error, "hoàn tất thao tác đã xác nhận");
+                    } finally {
+                      if (activeDialog.current === dialog) setBusy(false);
                     }
                   }}
                 >
-                  {dialog.confirm || "Xác nhận"}
+                  {busy ? "Đang xử lý…" : dialog.confirm || "Xác nhận"}
                 </button>
               )}
             </div>

@@ -47,12 +47,14 @@ export function createEduApi(options: {
     method = "GET",
     body?: unknown,
     authenticated = true,
+    expectData = false,
   ) {
     const send = (token?: string) =>
       apiRequest<T>(
         `/api/v1${path}`,
         { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) },
         token,
+        expectData,
       );
     if (authenticated && options.withAccessToken)
       return options.withAccessToken(send);
@@ -78,10 +80,7 @@ export function createEduApi(options: {
     body?: unknown,
     authenticated = true,
   ): Promise<T> {
-    const result = await call<T>(path, method, body, authenticated);
-    if (result === undefined || result === null)
-      throw new ApiError("Backend chưa trả dữ liệu cần thiết.", 502);
-    return result;
+    return (await call<T>(path, method, body, authenticated, true)) as T;
   }
   const pageKeys = ["page", "size"];
   return {

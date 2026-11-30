@@ -1,4 +1,5 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { removeNotification } from "../../utils/notifications";
 import { useCallback, useEffect, useState } from "react";
 import { useLiveRequest } from "./client";
 import { useLiveData } from "./LiveData";
@@ -53,7 +54,6 @@ export function AdministrativeClassSelect({
   const request = useLiveRequest();
   const [items, setItems] = useState<AdministrativeClass[]>();
   const [error, setError] = useState("");
-  useErrorToast(error);
   const [retry, setRetry] = useState(0);
   const [value, setValue] = useState(initialValue);
   const ready = [majorId, cohortId].every(
@@ -62,6 +62,7 @@ export function AdministrativeClassSelect({
   useEffect(() => {
     if (!ready) return;
     let active = true;
+    let toastId: string | undefined;
     setItems(undefined);
     setError("");
     const timer = setTimeout(() => {
@@ -75,15 +76,15 @@ export function AdministrativeClassSelect({
           if (active) setItems(rows.plan?.classes ?? []);
         })
         .catch((e) => {
-          if (active)
-            setError(
-              e instanceof Error ? e.message : "Không tải được danh sách lớp.",
-            );
+          if (!active) return;
+          setError("Chưa tải được danh sách lớp hành chính.");
+          toastId = notifyOperationFailure(e, "tải danh sách lớp hành chính của ngành và khóa đã chọn");
         });
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
+      if (toastId) removeNotification(toastId);
     };
   }, [request, majorId, cohortId, ready, retry]);
   const hint = !ready
@@ -117,8 +118,7 @@ export function AdministrativeClassSelect({
       </select>
       {hint && !compact && <small>{hint}</small>}
       {error && (
-        <span className="field-error" role="alert">
-          {error}{" "}
+        <span>
           <button
             className="text-link"
             type="button"

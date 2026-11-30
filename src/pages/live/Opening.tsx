@@ -1,8 +1,8 @@
-import { CheckCircle2, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { DataTable } from "./LiveData";
 import "./opening.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   SubjectResponse,
   OpeningSubjectResponse,
@@ -10,7 +10,9 @@ import type {
   ModuleClassCapacityResponse,
 } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
-import { message, errorMap } from "./ActionForm";
+import { errorMap } from "./ActionForm";
+import { beginOperation, removeNotification } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useUI } from "../../context/UIContext";
 type Group = { subjectId: string; capacities: string[]; confirmed: boolean };
 const empty = (defaultCapacity: number): Group => ({
@@ -29,8 +31,9 @@ export function Opening({
   onPlan: () => void;
   onStageChange: (step: 1 | 2) => void;
 }) {
-  const request = useLiveRequest(),
-    { notify, notifyError } = useUI();
+  const request = useLiveRequest();
+  const { notify } = useUI();
+  const mounted = useRef(false);
   const [subjects, setSubjects] = useState<SubjectResponse[]>([]),
     [groups, setGroups] = useState<Group[]>([]),
     [errors, setErrors] = useState<Record<string, string>>({}),
@@ -41,7 +44,12 @@ export function Opening({
     [capacity, setCapacity] = useState<ModuleClassCapacityResponse>(),
     [retry, setRetry] = useState(0);
   useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
     let active = true;
+    let toastId: string | undefined;
     Promise.all([
       request<ModuleClassCapacityResponse>("moduleClassConfiguration"),
       readAllPages<SubjectResponse>(
@@ -60,15 +68,15 @@ export function Opening({
       })
       .catch((e) => {
         if (active) {
-          const error = message(e);
-          setErrors({ general: error });
-          notifyError(error);
+          setErrors({ general: "Chưa tải được dữ liệu mở lớp." });
+          toastId = notifyOperationFailure(e, `tải danh mục học phần và cấu hình sức chứa (${semesterName})`);
         }
       });
     return () => {
       active = false;
+      if (toastId) removeNotification(toastId);
     };
-  }, [request, retry, notifyError]);
+  }, [request, retry, semesterName]);
   function edit(i: number, patch: Partial<Group>) {
     setGroups(groups.map((g, j) => (i === j ? { ...g, ...patch } : g)));
   }
@@ -116,13 +124,6 @@ export function Opening({
       )}
       {created ? (
         <>
-          <div className="opening-success" role="status">
-            <CheckCircle2 size={25} aria-hidden="true" />
-            <div>
-              <h3>Đã tạo {created.length} lớp học phần</h3>
-              <p>{semesterName}</p>
-            </div>
-          </div>
           <details className="opening-created">
             <summary>Xem {created.length} lớp vừa tạo</summary>
             <DataTable
@@ -163,21 +164,21 @@ export function Opening({
               <button
                 className="btn primary"
                 onClick={async () => {
+                  const operation = beginOperation(`Đang tải gợi ý mở lớp của ${semesterName}…`);
                   setBusy(true);
                   setErrors({});
                   try {
-                    setSuggest(
-                      await request<OpeningSubjectResponse[]>(
-                        "openingSubjects",
-                        semesterId,
-                      ),
-                    );
+                    const suggestions = await request<OpeningSubjectResponse[]>("openingSubjects", semesterId);
+                    if (!mounted.current) return;
+                    setSuggest(suggestions);
+                    if (!suggestions.length) operation.finish("Kỳ đã chọn chưa có học phần được đề xuất mở lớp.", "info");
                     onStageChange(2);
                   } catch (e) {
-                    setErrors({ suggest: message(e) });
-                    notifyError(message(e));
+                    if (!mounted.current) return;
+                    notifyOperationFailure(e, `tải gợi ý mở lớp của ${semesterName}`, { operation });
                     onStageChange(2);
                   } finally {
+                    operation.cancel();
                     setBusy(false);
                   }
                 }}
@@ -190,11 +191,6 @@ export function Opening({
                 </span>
               )}
             </div>
-            {errors.suggest && (
-              <p role="alert">
-                {errors.suggest} Bạn vẫn có thể chọn học phần bên dưới.
-              </p>
-            )}
             {suggest && (
               <details className="opening-suggestions" open={!groups.length}>
                 <summary>Gợi ý môn cần mở · {suggest.length} học phần</summary>
@@ -473,20 +469,19 @@ export function Opening({
                         };
                         setErrors(err);
                         const firstError = Object.values(err)[0];
-                        if (firstError) return notifyError(firstError);
+                        if (firstError) return notify(firstError, "warning", "Hãy kiểm tra thông tin mở lớp");
+                        if (busy) return;
+                        const operation = beginOperation(`Đang mở lớp học phần cho ${semesterName}…`);
                         setBusy(true);
                         try {
-                          setCreated(
-                            await request<ModuleClassResponse[]>(
-                              "moduleClassesCreateBatch",
-                              semesterId,
-                              body,
-                            ),
-                          );
-                          notify("Đã mở các lớp học phần.");
+                          const added = await request<ModuleClassResponse[]>("moduleClassesCreateBatch", semesterId, body);
+                          if (mounted.current) setCreated(added);
+                          operation.finish(added.length
+                            ? `Đã mở ${added.length} lớp học phần cho ${semesterName}.`
+                            : `Không có lớp học phần nào được mở cho ${semesterName}.`, added.length ? "success" : "info");
                         } catch (e) {
-                          setErrors({ ...errorMap(e), general: message(e) });
-                          notifyError(message(e));
+                          if (mounted.current) setErrors(errorMap(e));
+                          notifyOperationFailure(e, `mở lớp học phần cho ${semesterName}`, { operation });
                         } finally {
                           setBusy(false);
                         }
@@ -496,7 +491,7 @@ export function Opening({
                     </button>
                   </div>
                 )}
-                {errors.general && <p role="alert">{errors.general}</p>}
+
               </PortalDialog>
             )}
           </fieldset>

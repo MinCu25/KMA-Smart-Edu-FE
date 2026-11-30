@@ -1,9 +1,10 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
+import { removeNotification, beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { readAllPages, useLiveRequest } from "../live/client";
 import { Users, GraduationCap, BookOpen, UserCog, Shield } from "lucide-react";
 import "./accounts.css";
 import { useAcademic } from "../../context/AcademicContext";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
 import { useManagement } from "../../context/ManagementContext";
@@ -68,8 +69,8 @@ function AccountScreen({
   live?: boolean;
   log?: (actor: string, action: string, detail: string) => void;
 }) {
-  const { setUsers, session, resetPassword } = useAuth();
-  const { notify, notifyError, setDialog } = useUI();
+  const { setUsers, session, resetPassword, clearSession } = useAuth();
+  const { setDialog } = useUI();
   const request = useLiveRequest();
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
@@ -96,33 +97,54 @@ function AccountScreen({
   const [remote, setRemote] = useState<UserAccountSummaryResponse[]>(),
     [error, setError] = useState(""),
     [revision, refresh] = useState(0);
-  useErrorToast(error);
+  const activeQuery = useRef(query);
+  activeQuery.current = query;
+  const selectedRequest = useRef(0);
+  useEffect(() => () => { selectedRequest.current++; }, []);
+
+  function fetchAccounts(active = () => true) {
+    return readAllPages<UserAccountSummaryResponse>(
+      request, "adminUsersSearch", new URLSearchParams({ keyword: query.trim() }), active,
+    );
+  }
+
+  async function reloadAfterWrite() {
+    try {
+      const result = await fetchAccounts();
+      if (activeQuery.current === query) {
+        setRemote(result);
+        setError("");
+      }
+      return true;
+    } catch {
+      if (activeQuery.current === query) setError("Dữ liệu danh sách tài khoản chưa được cập nhật.");
+      return false;
+    }
+  }
+
   useEffect(() => {
     if (!live) return;
     let active = true;
+    let toastId: string | undefined;
     setRemote(undefined);
     setError("");
     const timer = setTimeout(() => {
-      readAllPages<UserAccountSummaryResponse>(
-        request,
-        "adminUsersSearch",
-        new URLSearchParams({
-          keyword: query.trim(),
-        }),
-        () => active,
-      )
+      fetchAccounts(() => active)
         .then((r) => {
           if (active) {
             setRemote(r);
           }
         })
         .catch((e) => {
-          if (active) setError(e.message);
+          if (!active) return;
+          setError("Chưa tải được danh sách tài khoản.");
+          toastId = notifyOperationFailure(e, "tải danh sách tài khoản");
         });
     }, 150);
     return () => {
       active = false;
       clearTimeout(timer);
+      if (toastId) removeNotification(toastId);
     };
   }, [live, request, query, revision]);
   const source: AccountRow[] = live ? (remote ?? []) : users;
@@ -147,25 +169,25 @@ function AccountScreen({
   }
   async function open(user: AccountRow, mode: "lock" | "reset") {
     form.reset();
+    const version = ++selectedRequest.current;
     try {
       const account = live
         ? await request<UserAccountDetailResponse>("adminUserGet", user.id)
         : user;
-      setModal({ user: account, mode });
+      if (version === selectedRequest.current) setModal({ user: account, mode });
     } catch (e) {
-      notifyError((e as Error).message);
+      if (version === selectedRequest.current) notifyOperationFailure(e, "tải chi tiết tài khoản");
     }
   }
   async function showDetail(user: AccountRow) {
+    const version = ++selectedRequest.current;
     try {
       const account = live
         ? await request<UserAccountDetailResponse>("adminUserGet", user.id)
         : users.find((item) => item.id === user.id);
-      if (account) setDetail(account);
+      if (account && version === selectedRequest.current) setDetail(account);
     } catch (e) {
-      notifyError(
-        e instanceof Error ? e.message : "Không tải được chi tiết tài khoản.",
-      );
+      if (version === selectedRequest.current) notifyOperationFailure(e, "tải chi tiết tài khoản");
     }
   }
   function unlock(user: AccountRow) {
@@ -174,12 +196,14 @@ function AccountScreen({
       body: `Cho phép ${user.fullName || user.username} đăng nhập trở lại.`,
       confirm: "Mở khóa",
       action: async () => {
+        const operation = beginOperation("Đang mở khóa tài khoản…");
+        let refreshed = true;
         if (live) {
           try {
             await request("adminUserUnlock", user.id);
-            refresh((n) => n + 1);
+            refreshed = await reloadAfterWrite();
           } catch (e) {
-            notifyError(e instanceof Error ? e.message : "Mở khóa thất bại.");
+            notifyOperationFailure(e, `mở khóa tài khoản ${user.username}`, { operation });
             return;
           }
         } else
@@ -187,7 +211,8 @@ function AccountScreen({
             old.map((u) => (u.id === user.id ? { ...u, status: "ACTIVE" } : u)),
           );
         log(session?.user.username ?? "", "Mở khóa tài khoản", user.username);
-        notify(`Đã mở khóa ${user.username}.`);
+        operation.finish(refreshed ? "" : "Chưa tải lại được danh sách tài khoản.", refreshed ? "success" : "warning",
+          `Đã mở khóa tài khoản ${user.username}`);
       },
     });
   }
@@ -485,15 +510,19 @@ function AccountScreen({
                 e.preventDefault();
                 if (pending || !form.check(e.currentTarget)) return;
                 const f = new FormData(e.currentTarget);
+                const action = modal.mode === "lock" ? "khóa tài khoản" : "đặt lại mật khẩu";
+                const operation = beginOperation(`Đang ${action}…`);
                 setPending(true);
                 try {
+                  let refreshed = true;
                   if (live) {
                     if (modal.mode === "lock")
                       await request("adminUserLock", modal.user.id, {
                         reason: String(f.get("reason")).trim(),
                       });
                     else await request("adminUserResetPassword", modal.user.id);
-                    refresh((n) => n + 1);
+                    if (modal.user.id === session?.user.id) clearSession();
+                    else refreshed = await reloadAfterWrite();
                   } else if (modal.mode === "lock")
                     setUsers((old) =>
                       old.map((u) =>
@@ -514,15 +543,15 @@ function AccountScreen({
                       : "Đặt lại mật khẩu",
                     `${modal.user.username} · ${String(f.get("reason") ?? "").trim()}`,
                   );
-                  notify(
-                    modal.mode === "lock"
-                      ? `Đã khóa ${modal.user.username}.`
-                      : `Đã đặt lại mật khẩu và gửi email cho ${modal.user.username}.`,
-                  );
+                  const title = modal.mode === "lock"
+                    ? `Đã khóa tài khoản ${modal.user.username}`
+                    : `Đã đặt lại mật khẩu và gửi email cho ${modal.user.username}`;
+                  operation.finish(refreshed ? "" : "Chưa tải lại được danh sách tài khoản.",
+                    refreshed ? "success" : "warning", title);
                   setModal(null);
                   form.reset();
                 } catch (e) {
-                  form.applyError(e);
+                  form.applyError(e, `${action} ${modal.user.username}`, operation);
                 } finally {
                   setPending(false);
                 }
@@ -558,11 +587,7 @@ function AccountScreen({
                   </label>
                 ))}
               </div>
-              {form.formError && (
-                <p className="field-error" role="alert">
-                  {form.formError}
-                </p>
-              )}
+
               <div className="dialog-actions">
                 <button
                   type="button"

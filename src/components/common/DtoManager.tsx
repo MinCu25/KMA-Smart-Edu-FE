@@ -741,11 +741,7 @@ export default function DtoManager({ entity }: { entity: Kind }) {
                   </label>
                 ))}
               </div>
-              {form.formError && (
-                <p className="field-error" role="alert">
-                  {form.formError}
-                </p>
-              )}
+
               <div className="dialog-actions">
                 <button
                   type="button"

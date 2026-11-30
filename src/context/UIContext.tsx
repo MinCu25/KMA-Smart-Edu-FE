@@ -1,69 +1,29 @@
 import { useAuth } from "./AuthContext";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
-import {
-  type Notification,
-  type NotificationTone,
-} from "../utils/notifications";
+import { announce } from "../utils/notifications";
 import type { Dialog } from "../types/ui";
+
+const notifyError = (message: string) => announce(message, "error");
 
 function useUIState() {
   const { session } = useAuth();
+  const user = session?.user;
   const [scheduleTarget, setScheduleTarget] = useState<number | null>(null);
-  const [planningSemesterId, setPlanningSemesterId] = useState<number | null>(null);
-  const [dialog, setDialogState] = useState<Dialog | null>(null);
-  const [toasts, setToasts] = useState<(Notification & { id: number })[]>([]);
-  const nextToastId = useRef(0);
+  const [planningSemesterId, setPlanningSemesterId] = useState<number | null>(
+    null,
+  );
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   useEffect(() => {
-    setDialogState(null);
+    setDialog(null);
     setScheduleTarget(null);
     setPlanningSemesterId(null);
-  }, [session]);
-  const dismissToast = useCallback(() => setToasts([]), []);
-  const removeToast = useCallback((id: number) => {
-    setToasts((current) => current.filter((item) => item.id !== id));
-  }, []);
-  const notify = useCallback(
-    (message: string, tone: NotificationTone = "success", title?: string) => {
-      if (!message.trim()) return;
-      const id = ++nextToastId.current;
-      setToasts((current) =>
-        [
-          ...current.filter(
-            (item) => item.message !== message || item.tone !== tone,
-          ),
-          { id, message, tone, title },
-        ].slice(-3),
-      );
-    },
-    [],
-  );
-  function setDialog(value: Dialog | null) {
-    if (value) dismissToast();
-    setDialogState(value);
-  }
-  const notifyError = useCallback(
-    (message: string) => notify(message, "error"),
-    [notify],
-  );
-  useEffect(() => {
-    const receive = (event: Event) => {
-      const { message, tone, title } = (event as CustomEvent<Notification>)
-        .detail;
-      notify(message, tone, title);
-    };
-    window.addEventListener("kma:notification", receive);
-    return () => {
-      window.removeEventListener("kma:notification", receive);
-    };
-  }, [notify]);
+  }, [user]);
   return {
     scheduleTarget,
     setScheduleTarget,
@@ -71,10 +31,7 @@ function useUIState() {
     setPlanningSemesterId,
     dialog,
     setDialog,
-    toasts,
-    removeToast,
-    dismissToast,
-    notify,
+    notify: announce,
     notifyError,
   };
 }

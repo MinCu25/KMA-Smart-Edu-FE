@@ -1,5 +1,6 @@
 import { useAcademic } from "../../context/AcademicContext";
 import { announce } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useTeaching } from "../../hooks/useTeaching";
 import {
   updateProcessScore,
@@ -41,7 +42,7 @@ export default function GradesPage() {
   const [drafts, setDrafts] = useState<Record<string, Record<string, Grade>>>(
     {},
   );
-  const [error, setErrorState] = useState("");
+
   const roster = studentData.filter((s) =>
     (rosters[selected] ?? []).includes(s.id),
   );
@@ -56,10 +57,6 @@ export default function GradesPage() {
   const dirty =
     !historical &&
     JSON.stringify(values) !== JSON.stringify(grades[selected] ?? {});
-  function setError(message: string) {
-    setErrorState(message);
-    if (message) announce(message, "error");
-  }
   function update(id: string, key: keyof Grade, value: string) {
     setDrafts((old) => ({
       ...old,
@@ -71,11 +68,16 @@ export default function GradesPage() {
         },
       },
     }));
-    setError("");
+
   }
   function save() {
-    if (readonly || !own.some((c) => c.id === selected))
-      return setError("Kỳ đã khóa hoặc lớp không thuộc quyền phụ trách.");
+    if (!selected)
+      return announce("Hãy chọn lớp học phần trước khi lưu điểm.", "info");
+    if (!own.some((c) => c.id === selected))
+      return announce("Lớp học phần này không thuộc phân công của bạn.", "warning");
+    if (readonly)
+      return announce(historical ? "Đây là bảng điểm lịch sử, chỉ có thể xem và xuất dữ liệu."
+        : "Kỳ học hiện chỉ cho phép xem và xuất điểm.", "warning");
     setAttempted(true);
     if (
       roster.some((s) =>
@@ -84,11 +86,11 @@ export default function GradesPage() {
         ),
       )
     )
-      return announce("Điểm phải là số từ 0 đến 10.", "error");
+      return announce("Điểm phải là số từ 0 đến 10.", "warning", "Hãy kiểm tra điểm quá trình");
     const moduleClassId = academicData.classes.find(
       (c) => c.moduleClassCode === selected,
     )?.id;
-    if (!moduleClassId) return setError("Chưa có dữ liệu đăng ký cho lớp này.");
+    if (!moduleClassId) return announce("Chưa có dữ liệu đăng ký của lớp để đối chiếu.", "warning", "Chưa thể lưu điểm quá trình");
     try {
       for (const student of roster) {
         const g = values[student.id];
@@ -104,8 +106,8 @@ export default function GradesPage() {
           note: g.note,
         });
       }
-    } catch {
-      setError("Không thể lưu điểm. Vui lòng kiểm tra dữ liệu và thử lại.");
+    } catch (error) {
+      notifyOperationFailure(error, `lưu điểm quá trình lớp ${selected}`);
       return;
     }
     const before = grades[selected] ?? {};
@@ -154,7 +156,6 @@ export default function GradesPage() {
               value={teachingTerm}
               onChange={(e) => {
                 changePeriod(e.target.value);
-                setError("");
                 setAttempted(false);
               }}
             >
@@ -172,7 +173,6 @@ export default function GradesPage() {
               onChange={(e) => {
                 setSelected(e.target.value);
                 setAttempted(false);
-                setError("");
               }}
             >
               {own.map((c) => (
@@ -260,11 +260,6 @@ export default function GradesPage() {
           </div>
           {!roster.length && (
             <div className="empty-state">Chưa có sinh viên trong lớp này.</div>
-          )}
-          {error && (
-            <div className="notice red" role="alert">
-              {error}
-            </div>
           )}
           <div className="grade-save">
             <span>

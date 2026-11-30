@@ -1,18 +1,19 @@
 import { useAcademic } from "../context/AcademicContext";
 import { schedulesOverlap } from "../utils/classSchedules";
 import { useState } from "react";
+import { notifyOperationFailure } from "../utils/operationFeedback";
 
 import { useManagement } from "../context/ManagementContext";
 import { useDemoData } from "../context/DemoDataContext";
 import { useUI } from "../context/UIContext";
-import type { AlertMessage } from "../types/ui";
+
 import type { Course } from "../types/course";
 export function useEnrollment() {
   const { ids, saveIds, selected, credits } = useDemoData();
-  const [alert, setAlert] = useState<AlertMessage | null>(null);
+
   const { term } = useManagement();
   const academic = useAcademic();
-  const { setDialog, notify, notifyError } = useUI();
+  const { setDialog, notify } = useUI();
   const [inspectedId, setInspectedId] = useState<string | null>(null);
   function occupancy(c: Course) {
     return c.dto.currentSize;
@@ -64,26 +65,15 @@ export function useEnrollment() {
     return reasons.join(" ");
   }
   function fail(message: string) {
-    notifyError(message);
+    notify(message, "warning");
   }
   function showReason(c: Course) {
     setInspectedId(c.id);
     const state = condition(c);
     const reasons = conditionDetails(c);
-    if (state === "creditLimit") {
-      setAlert({ tone: "red", text: reasons });
-      return;
-    }
-    setAlert(null);
-    notify(
-      `Lớp ${c.id}: ${reasons || "Đợt đăng ký đã đóng hoặc chưa mở."}`,
-      state === "missing"
-        ? "warning"
-        : state === "available"
-          ? "info"
-          : "error",
-      "",
-    );
+    notify(reasons || "Hãy kiểm tra điều kiện đăng ký học phần.",
+      state === "available" || state === "registered" ? "info" : "warning",
+      `Điều kiện đăng ký lớp ${c.id}`, { key: `demo.registration:${c.id}:${state}` });
   }
   function register(c: Course) {
     setInspectedId(c.id);
@@ -98,7 +88,7 @@ export function useEnrollment() {
       showReason(c);
       return;
     }
-    setAlert(null);
+
     setDialog({
       title: "Xác nhận đăng ký học phần",
       body: `${c.id} · ${c.name}\n${c.credits} tín chỉ · Thứ ${c.day}, tiết ${c.start}-${c.end} · Phòng ${c.room}`,
@@ -118,12 +108,11 @@ export function useEnrollment() {
             old.includes(c.id) ? old : [...old, c.id],
           );
           saveIds([...ids, c.id]);
-          setAlert(null);
-          notify(
-            `Đã đăng ký lớp ${c.id} – ${c.name}. Thời khóa biểu đã cập nhật.`,
-          );
+          const remaining = 12 - (credits + c.credits);
+          notify(remaining > 0 ? `Còn thiếu ${remaining} tín chỉ so với mức tối thiểu.` : "Thời khóa biểu đã cập nhật.",
+            remaining > 0 ? "warning" : "success", `Đã đăng ký lớp ${c.id}`);
         } catch (e) {
-          fail(e instanceof Error ? e.message : "Không thể đăng ký học phần.");
+          notifyOperationFailure(e, `đăng ký lớp ${c.id}`);
         }
       },
     });
@@ -148,8 +137,9 @@ export function useEnrollment() {
               : x,
           ),
         }));
-        notify(`Đã hủy đăng ký lớp ${c.id}.`);
-        setAlert(null);
+        const remaining = 12 - (credits - c.credits);
+        notify(remaining > 0 ? `Còn thiếu ${remaining} tín chỉ so với mức tối thiểu.` : "",
+          remaining > 0 ? "warning" : "success", `Đã hủy đăng ký lớp ${c.id}`);
         setInspectedId(null);
         onCancelled?.();
       },
@@ -165,7 +155,7 @@ export function useEnrollment() {
             tone: "red" as const,
             text: `Bạn đang đăng ký ${credits} tín chỉ, dưới ngưỡng tối thiểu 12 tín chỉ. Cần đăng ký thêm ít nhất ${12 - credits} tín chỉ.`,
           }
-        : alert,
+        : null,
     inspectedId,
     occupancy,
     condition,

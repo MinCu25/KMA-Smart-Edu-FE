@@ -12,7 +12,7 @@ import { updateStudent } from "../../services/mock/dtoService";
 import { studentView } from "../../services/adapters";
 import { Card } from "../../components/common";
 import { useDemoData } from "../../context/DemoDataContext";
-import { useUI } from "../../context/UIContext";
+import { beginOperation } from "../../utils/notifications";
 import "./student-profile.css";
 export default function ProfilePage() {
   const { target, setTarget, studentData, updateStudents } = useDemoData();
@@ -86,7 +86,6 @@ export function ProfileForm({
   saveContact: (email: string, phone: string) => void | Promise<void>;
   saveTarget: (value: string, semesterValue?: string) => void | Promise<void>;
 }) {
-  const { notify } = useUI();
   const [pending, setPending] = useState(false);
   const contactForm = useFormErrors((f) => {
     const email = String(f.get("email") ?? "").trim().toLowerCase();
@@ -154,6 +153,7 @@ export function ProfileForm({
               e.preventDefault();
               if (pending || !contactForm.check(e.currentTarget)) return;
               const f = new FormData(e.currentTarget);
+              const operation = beginOperation("Đang lưu thông tin liên hệ…");
               setPending(true);
               try {
                 await saveContact(
@@ -162,9 +162,9 @@ export function ProfileForm({
                     .toLowerCase(),
                   normalizePhone(String(f.get("phone") ?? "")),
                 );
-                notify("Đã lưu thông tin liên hệ.");
+                operation.finish("Đã lưu thông tin liên hệ.");
               } catch (e) {
-                contactForm.applyError(e);
+                contactForm.applyError(e, "lưu thông tin liên hệ", operation);
               } finally {
                 setPending(false);
               }
@@ -198,11 +198,7 @@ export function ProfileForm({
               </label>
             </div>
             <div className="student-profile-actions">
-              {contactForm.formError && (
-                <p className="field-error" role="alert">
-                  {contactForm.formError}
-                </p>
-              )}
+
               <button disabled={pending} className="btn primary">
                 Lưu liên hệ
               </button>
@@ -219,12 +215,21 @@ export function ProfileForm({
               const data = new FormData(e.currentTarget);
               const value = String(data.get("targetGpa") ?? "");
               const semesterValue = data.get("semesterTargetGpa");
+              const hasSemesterValue = typeof semesterValue === "string";
+              const operation = beginOperation("Đang lưu GPA mục tiêu…");
               setPending(true);
               try {
-                await saveTarget(value, typeof semesterValue === "string" ? semesterValue : undefined);
-                notify("Đã cập nhật GPA mục tiêu.");
+                await saveTarget(value, hasSemesterValue ? semesterValue : undefined);
+                const changes = [];
+                if (value !== target) changes.push(value
+                  ? live ? "Đã cập nhật mục tiêu tốt nghiệp." : "Đã cập nhật GPA mục tiêu."
+                  : live ? "Đã xóa mục tiêu tốt nghiệp." : "Đã xóa GPA mục tiêu.");
+                if (hasSemesterValue && semesterValue !== semesterTarget)
+                  changes.push(semesterValue ? "Đã cập nhật mục tiêu học kỳ." : "Đã xóa mục tiêu học kỳ.");
+                operation.finish(changes.join(" ") || "GPA mục tiêu không có thay đổi.",
+                  changes.length ? "success" : "info");
               } catch (e) {
-                targetForm.applyError(e);
+                targetForm.applyError(e, "lưu GPA mục tiêu", operation);
               } finally {
                 setPending(false);
               }
@@ -259,11 +264,7 @@ export function ProfileForm({
                 {fieldError(targetForm, "semesterTargetGpa")}
               </label>
             )}
-            {targetForm.formError && (
-              <p className="field-error" role="alert">
-                {targetForm.formError}
-              </p>
-            )}
+
             <div className="student-profile-actions">
               <button disabled={pending} className="btn primary">
                 Lưu mục tiêu

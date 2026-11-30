@@ -1,3 +1,34 @@
+function reportAdvisorDiagnostic(event, code) {
+  if (window.parent !== window)
+    window.parent.postMessage({ type: "eduhub:advisor-diagnostic", event, code }, window.location.origin);
+}
+
+function advisorFailureToast(toast, error, title) {
+  if (error?.suppressed) return;
+  toast(error?.message || "Hãy kiểm tra trạng thái trước khi tiếp tục.", error?.tone || "error", title || error?.title);
+}
+
+function advisorTerminalOutcome(state, code) {
+  switch (state) {
+    case "COMPLETED": return { title: "", message: "", tone: "success" };
+    case "CANCELLED": return { title: "Đã dừng lượt trả lời", message: "", tone: "info" };
+    case "LIMIT_REACHED": return {
+      title: "Lượt trả lời đã chạm giới hạn xử lý",
+      message: "Hãy thu hẹp câu hỏi nếu muốn gửi một lượt mới.",
+      tone: "warning",
+    };
+    default: return code === 4609 ? {
+      title: "Hội thoại đã thay đổi",
+      message: "Hãy tải lại hội thoại trước khi gửi câu hỏi lần nữa.",
+      tone: "warning",
+    } : {
+      title: "Trợ lý chưa hoàn tất lượt trả lời",
+      message: "Hãy kiểm tra hội thoại trước khi tiếp tục.",
+      tone: "error",
+    };
+  }
+}
+
 function createAdvisorBridge() {
   const pending = new Map();
   const origin = window.location.origin;
@@ -11,7 +42,8 @@ function createAdvisorBridge() {
       if (frame) entry.onFrame?.(frame);
     } catch {
       window.parent.postMessage({ type: "eduhub:advisor-abort", id }, origin);
-      entry.finish({ message: "Không thể hiển thị dữ liệu trả về từ trợ lý." });
+      reportAdvisorDiagnostic("stream");
+      entry.finish({ message: "Không thể hiển thị dữ liệu trả về từ trợ lý.", tone: "error" });
       return;
     }
     if (done || error) entry.finish(error, result);
@@ -29,8 +61,14 @@ function createAdvisorBridge() {
       const timeout = setTimeout(() => {
         const entry = pending.get(id);
         if (!entry) return;
-        entry.finish({ message: "Yêu cầu trợ lý quá thời gian chờ." });
-        window.parent.postMessage({ type: "eduhub:advisor-abort", id }, origin);
+        const mayWrite = ["stream", "cancel", "renameSession", "updateSessionPin", "deleteSession"].includes(operation);
+        entry.finish({
+          message: mayWrite
+            ? "Máy chủ chưa trả lời. Hãy kiểm tra kết quả trước khi thực hiện lại."
+            : "Đã hết thời gian chờ phản hồi từ trợ lý.",
+          title: mayWrite ? "Chưa xác định được kết quả thao tác" : "Yêu cầu trợ lý quá thời gian chờ",
+        });
+        window.parent.postMessage({ type: "eduhub:advisor-abort", id, timeout: true }, origin);
       }, operation === "stream" || operation === "analyze" ? 95000 : 20000);
       pending.set(id, {
         onFrame,
@@ -208,12 +246,12 @@ function focusHistoryAction(id, action) {
   (target || fallback).focus({ preventScroll: true });
 }
 
-function manageAdvisorHistory(title, { modal, serverBacked = false, onRename, onDelete, onRestoreFocus }) {
+function manageAdvisorHistory(title, { modal, toast, serverBacked = false, onRename, onDelete, onRestoreFocus }) {
   modal("Tùy chọn hội thoại",
     `<form id="historyRenameForm" class="history-rename-form">
       <label for="historyRename">Tên hội thoại</label>
-      <input id="historyRename" name="title" type="text" maxlength="255" required>
-    </form><p class="history-action-error" role="alert" hidden></p>`,
+      <input id="historyRename" name="title" type="text" maxlength="255" aria-describedby="historyTitleError" required>
+    </form><p id="historyTitleError" class="history-action-error" hidden></p>`,
     `<button type="button" class="btn history-delete">Xóa hội thoại</button>
       <button type="submit" class="btn primary" form="historyRenameForm">Lưu tên</button>`);
   const dialog = document.getElementById("modal");
@@ -237,9 +275,13 @@ function manageAdvisorHistory(title, { modal, serverBacked = false, onRename, on
       dialog.close();
       onRestoreFocus();
     } catch (error) {
-      errorNotice.textContent = error.errors?.find(({ field }) => field === "title")?.message
-        || error.message || "Chưa thể cập nhật hội thoại. Hãy thử lại.";
-      errorNotice.hidden = false;
+      const fieldError = error.errors?.find(({ field }) => field === "title")?.message;
+      if (fieldError) {
+        errorNotice.textContent = fieldError;
+        errorNotice.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+      }
+      advisorFailureToast(toast, error, error.title || "Chưa thể cập nhật hội thoại");
     } finally {
       isSubmitting = false;
       dialog.removeAttribute("aria-busy");
@@ -253,7 +295,11 @@ function manageAdvisorHistory(title, { modal, serverBacked = false, onRename, on
   input.value = title;
   input.focus();
   input.select();
-  input.addEventListener("input", () => input.setCustomValidity(""));
+  input.addEventListener("input", () => {
+    input.setCustomValidity("");
+    input.removeAttribute("aria-invalid");
+    dialog.querySelector(".history-action-error").hidden = true;
+  });
   input.form.addEventListener("submit", (event) => {
     event.preventDefault();
     const next = input.value.normalize("NFC").trim().replace(/\s+/gu, " ");
@@ -277,7 +323,7 @@ function manageAdvisorHistory(title, { modal, serverBacked = false, onRename, on
   });
 }
 
-function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openSession, supportsDateFilters = true }) {
+function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openSession, toast, supportsDateFilters = true }) {
   const dialog = $("#historySearchDialog");
   const input = $("#historySearchInput");
   const fromDate = $("#historySearchFromDate");
@@ -396,7 +442,8 @@ function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openS
       isLastPage = response.last;
     } catch (error) {
       if (!dialog.open || revision !== searchRevision) return;
-      loadError = error.message || "Không tải được danh sách hội thoại.";
+      loadError = "Chưa tải được kết quả tìm kiếm.";
+      if (toast) advisorFailureToast(toast, error, "Chưa thể tìm hội thoại");
     } finally {
       if (dialog.open && revision === searchRevision) {
         searchRequest = undefined;
@@ -492,7 +539,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
   let historyError;
   let historyLoading = false;
   const historySearch = createAdvisorHistorySearch({
-    $, ico,
+    $, ico, toast,
     getRecentSessions: () => ({ content: [...sessions.values()], page: historyPage, last: historyLast, hasLoaded: historyHasLoaded }),
     loadPage: (query) => bridge.start("sessions", query),
     openSession(id) {
@@ -720,7 +767,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
           await updateSession("updateSessionPin", session, { pinned: !session.pinned },
             session.pinned ? "Đã bỏ ghim hội thoại." : "Đã ghim hội thoại.");
         } catch (error) {
-          toast(error.message, "error");
+          advisorFailureToast(toast, error);
         } finally {
           focusHistoryAction(session.id, ".pin");
         }
@@ -751,6 +798,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     // Bỏ lựa chọn và kết nối phía FE; DELETE không tự hủy lượt model đang chạy trên BE.
     const previousTurn = active;
     active = undefined;
+    clearTimeout(previousTurn?.statusTimer);
     previousTurn?.stream?.abort();
     setBusy(false);
     newChat();
@@ -764,13 +812,15 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       const summary = await request(operation, { sessionId: session.id, ...changes });
       if (operation === "deleteSession") forgetSession(session.id);
       else if (sessions.has(session.id)) sessions.set(session.id, summary);
-      toast(successMessage, "success");
       // Đọc lại từ trang đầu để thứ tự ghim và ranh giới phân trang luôn do BE quyết định.
-      await loadSessions();
+      const refreshed = await loadSessions(0, false);
+      if (refreshed === false) {
+        toast("Thao tác đã được lưu, nhưng chưa tải lại được lịch sử.", "warning", successMessage);
+      } else toast(successMessage, "success");
     } catch (error) {
       if (error.code === 4602) {
         forgetSession(session.id);
-        await loadSessions();
+        await loadSessions(0, false);
       }
       throw error;
     } finally {
@@ -785,14 +835,14 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       return;
     }
     manageAdvisorHistory(row.title, {
-      modal, serverBacked: true,
+      modal, toast, serverBacked: true,
       onRename: (title) => updateSession("renameSession", row, { title }, "Đã đổi tên hội thoại."),
       onDelete: () => updateSession("deleteSession", row, {}, "Đã xóa hội thoại."),
       onRestoreFocus: () => focusHistoryAction(row.id, ".history-manage"),
     });
   }
 
-  async function loadSessions(page = 0) {
+  async function loadSessions(page = 0, reportFailure = true) {
     const version = ++listVersion;
     historyRequest?.abort();
     historyRetryPage = page;
@@ -809,9 +859,12 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       historyLast = result.last;
       historyHasLoaded = true;
       historySearch.refreshRecent();
+      return true;
     } catch (error) {
       if (version !== listVersion) return;
-      historyError = error.message;
+      historyError = "Chưa tải được lịch sử hội thoại.";
+      if (reportFailure) advisorFailureToast(toast, error);
+      return false;
     } finally {
       if (version === listVersion) {
         historyRequest = undefined;
@@ -821,7 +874,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     }
   }
 
-  async function open(id) {
+  async function open(id, reportFailure = true) {
     if (active) {
       toast("Hãy dừng hoặc chờ phản hồi hiện tại.");
       return;
@@ -841,7 +894,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     } catch (error) {
       if (version !== selectedVersion) return;
       render();
-      showNotice(error.message);
+      if (reportFailure) advisorFailureToast(toast, error);
     } finally {
       if (version === selectedVersion) loading = false;
     }
@@ -861,16 +914,6 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     render();
     onOpen();
     $("#prompt").focus();
-  }
-
-  function showNotice(text) {
-    toast(text, "error");
-    const note = document.createElement("p");
-    note.className = "live-advisor-notice";
-    note.setAttribute("role", "status");
-    note.textContent = text;
-    $("#thread").append(note);
-    scroll();
   }
 
   function showTrace(turn) {
@@ -902,12 +945,15 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     void loadSessions();
   }
 
-  function conclude(turn, notice = "", tone) {
+  function conclude(turn, outcome) {
     if (active !== turn) return;
-    if (notice && tone) toast(notice, tone);
+    clearTimeout(turn.statusTimer);
+    if (outcome && !outcome.suppressed) toast(outcome.message || outcome.title, outcome.tone, outcome.message ? outcome.title : undefined);
     if (!turn.final) {
       turn.final = true;
-      turn.node.querySelector(".prose").textContent = notice || "Lượt trả lời đã dừng.";
+      turn.node.querySelector(".prose").textContent = outcome?.tone === "info" && outcome.title === "Đã dừng lượt trả lời"
+        ? "Lượt trả lời đã dừng."
+        : "Lượt trả lời chưa hoàn tất.";
     }
     for (const tool of turn.tools.values()) if (tool.state === "Đang chạy") tool.state = "Đã kết thúc";
     showTrace(turn);
@@ -916,32 +962,57 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     scroll();
   }
 
+  const unknownTurn = {
+    title: "Chưa xác định được kết quả lượt trả lời",
+    message: "Hãy kiểm tra lịch sử hội thoại trước khi gửi lại.",
+    tone: "error",
+  };
+
+  function settleTurn(turn, state, code, response) {
+    if (active !== turn) return;
+    if (state === "COMPLETED" && response) {
+      accept(turn, response);
+      conclude(turn);
+      return;
+    }
+    if (state === "FAILED") reportAdvisorDiagnostic("agentFailure", code);
+    const outcome = state === "COMPLETED" ? unknownTurn : advisorTerminalOutcome(state, code);
+    conclude(turn, outcome);
+    if (code === 4609 && sessionId) void open(sessionId, false);
+  }
+
   async function recover(turn, requestId) {
     if (!requestId) return false;
     const status = await request("status", { requestId });
     if (active !== turn || turn.stopping) return true;
     if (status.clientRequestId !== turn.clientRequestId) {
-      conclude(turn, status.state === "RUNNING" ? "Một lượt khác của bạn đang chạy." : "Lượt trước đã kết thúc. Hãy kiểm tra lịch sử.");
-      void loadSessions();
+      conclude(turn, {
+        title: "Lượt gửi trùng đã được đối chiếu",
+        message: status.state === "RUNNING" ? "Một lượt khác của bạn đang xử lý." : "Hãy xem kết quả lượt trước trong lịch sử.",
+        tone: "info",
+      });
+      void loadSessions(0, false);
       return true;
     }
-    if (status.state === "COMPLETED" && status.response) {
-      accept(turn, status.response);
-      conclude(turn);
-      return true;
+    turn.requestId = requestId;
+    if (status.state === "RUNNING") {
+      turn.node.querySelector(".prose").textContent = "Đang xác minh trạng thái lượt trả lời…";
+      clearTimeout(turn.statusTimer);
+      turn.statusTimer = setTimeout(() => recover(turn, requestId).catch((error) => {
+        if (active === turn && !turn.stopping)
+          conclude(turn, error.suppressed ? error : unknownTurn);
+      }), 2500);
+    } else {
+      settleTurn(turn, status.state, status.errorCode, status.response);
     }
-    if (status.state === "CANCELLED") {
-      conclude(turn, "Lượt trả lời đã dừng.");
-      return true;
-    }
-    return false;
+    return true;
   }
 
   async function send(raw) {
     const question = raw.trim();
     if (!question || active || loading) return;
     if (question.length > 2000) {
-      showNotice("Câu hỏi tối đa 2.000 ký tự.");
+      toast("Câu hỏi tối đa 2.000 ký tự.", "warning", "Câu hỏi quá dài");
       return;
     }
     $(".welcome")?.remove();
@@ -959,7 +1030,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       prerequisite_impact: "prerequisiteImpact", exam_score: "examScore",
     };
     turn.stream = bridge.start("stream", { message: question, sessionId, clientRequestId: turn.clientRequestId }, ({ event, data: envelope }) => {
-      if (active !== turn || turn.stopping) return;
+      if (active !== turn || turn.stopInitiated) return;
       const data = envelope.data;
       if (!turn.requestId && event === "agent.started" && data.clientRequestId === turn.clientRequestId) turn.requestId = envelope.requestId;
       if (turn.requestId !== envelope.requestId || envelope.sequence <= turn.sequence) return;
@@ -979,28 +1050,38 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       } else if (event === "ui.component" && data.schemaVersion === 1 && Object.hasOwn(componentFields, data.type)) {
         turn.payload[componentFields[data.type]] = data.payload;
       } else if (event === "agent.completed") {
-        accept(turn, data);
-        conclude(turn);
+        settleTurn(turn, "COMPLETED", undefined, data);
       } else if (event === "agent.error") {
-        conclude(turn, data.message || "Trợ lý chưa thể hoàn tất câu trả lời.", "error");
-        if (data.code === 4609 && sessionId) void open(sessionId);
+        settleTurn(turn, "FAILED", data.code);
       } else if (event === "agent.cancelled" || event === "agent.limit_reached") {
-        conclude(turn, event === "agent.cancelled" ? "Lượt trả lời đã dừng." : "Lượt trả lời đã chạm giới hạn xử lý.", event === "agent.limit_reached" ? "warning" : undefined);
+        settleTurn(turn, event === "agent.cancelled" ? "CANCELLED" : "LIMIT_REACHED");
       }
     });
     try {
       await turn.stream.promise;
-      if (active === turn && !turn.stopping && !(await recover(turn, turn.requestId)))
-        conclude(turn, "Kết nối trả lời đã ngắt. Kiểm tra lịch sử trước khi gửi lại.", "error");
-    } catch (error) {
-      if (active !== turn || turn.stopping) return;
-      try {
-        if (await recover(turn, turn.requestId || error.requestId)) return;
-      } catch {
-        void loadSessions();
+      if (active !== turn || turn.stopInitiated) return;
+      if (!(await recover(turn, turn.requestId))) {
+        reportAdvisorDiagnostic("stream");
+        conclude(turn, unknownTurn);
       }
-      const wait = Number(error.retryAfter);
-      conclude(turn, wait > 0 ? `${error.message} Hãy thử lại sau ${wait} giây.` : error.message, "error");
+    } catch (error) {
+      if (active !== turn || turn.stopInitiated) return;
+      if (error.suppressed) {
+        conclude(turn, error);
+        return;
+      }
+      const requestId = turn.requestId || error.requestId;
+      try {
+        if (requestId && await recover(turn, requestId)) return;
+      } catch {
+        void loadSessions(0, false);
+      }
+      conclude(turn, requestId || error.code === 4612 ? unknownTurn : {
+        title: error.title || unknownTurn.title,
+        message: error.message || unknownTurn.message,
+        tone: error.tone || "error",
+      });
+      if (error.code === 4609 && sessionId) void open(sessionId, false);
     }
   }
 
@@ -1008,17 +1089,32 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     const turn = active;
     if (!turn || turn.stopping) return;
     turn.stopping = true;
+    turn.stopInitiated = true;
+    clearTimeout(turn.statusTimer);
+    const unknownStop = { ...unknownTurn, title: "Chưa xác nhận được việc dừng lượt trả lời" };
     try {
-      if (turn.requestId) {
-        const status = await request("cancel", { requestId: turn.requestId });
-        if (status.state === "COMPLETED" && status.response) accept(turn, status.response);
-        conclude(turn, status.state === "CANCELLED" ? "Đã dừng trả lời." : "Lượt trả lời đã kết thúc.");
+      if (!turn.requestId) {
+        conclude(turn, unknownStop);
+        return;
+      }
+      const status = await request("cancel", { requestId: turn.requestId });
+      if (status.state === "RUNNING") {
+        turn.stopping = false;
+        await recover(turn, turn.requestId);
       } else {
-        conclude(turn, "Đã đóng kết nối trước khi nhận mã lượt trả lời.");
+        settleTurn(turn, status.state, status.errorCode, status.response);
       }
     } catch (error) {
-      conclude(turn, "Chưa xác nhận được việc dừng. " + error.message, "error");
-      void loadSessions();
+      if (error.suppressed) conclude(turn, error);
+      else {
+        turn.stopping = false;
+        try {
+          if (!(await recover(turn, turn.requestId))) conclude(turn, unknownStop);
+        } catch {
+          conclude(turn, unknownStop);
+          void loadSessions(0, false);
+        }
+      }
     } finally {
       turn.stream?.abort();
     }

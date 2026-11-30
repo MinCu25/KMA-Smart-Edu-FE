@@ -11,6 +11,8 @@ import {
 import { roleHome, roleNames } from "../../config/navigation";
 import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
+import { beginOperation } from "../../utils/notifications";
+import { notifyOperationFailure } from "../../utils/operationFeedback";
 import type { PageProps } from "../../types/navigation";
 import template from "./home.html?raw";
 import { initializeHome } from "./homeBehavior.js";
@@ -57,7 +59,7 @@ const PortalShell = memo(function PortalShell({
 
 function HomeLogin({ onNavigate }: PageProps) {
   const { login } = useAuth();
-  const { notify, notifyError } = useUI();
+  const { notify } = useUI();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -93,11 +95,12 @@ function HomeLogin({ onNavigate }: PageProps) {
           };
           setErrors(nextErrors);
           if (nextErrors.username || nextErrors.password) {
-            notifyError(nextErrors.username || nextErrors.password);
+            notify(nextErrors.username || nextErrors.password, "warning", "Hãy kiểm tra thông tin đăng nhập");
             (nextErrors.username ? usernameRef : passwordRef).current?.focus();
             return;
           }
           submitting.current = true;
+          const operation = beginOperation("Đang đăng nhập…");
           setPending(true);
           try {
             // Authorization and the destination always come from the role
@@ -106,12 +109,12 @@ function HomeLogin({ onNavigate }: PageProps) {
             if (result.ok) {
               setPassword("");
               onNavigate(result.page);
-              notify("Đăng nhập thành công.");
-            } else notifyError(result.message);
+              if (result.requirePasswordChange)
+                operation.finish("Bạn cần đổi mật khẩu trước khi sử dụng hệ thống.", "info");
+              else operation.finish("Đăng nhập thành công.");
+            } else operation.finish(result.message, result.tone, result.title);
           } catch (cause) {
-            notifyError(
-              cause instanceof Error ? cause.message : "Đăng nhập thất bại.",
-            );
+            notifyOperationFailure(cause, "đăng nhập", { operation });
           } finally {
             submitting.current = false;
             setPending(false);

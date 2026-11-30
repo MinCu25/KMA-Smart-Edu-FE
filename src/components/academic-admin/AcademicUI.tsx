@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useFormErrors, type FieldErrors } from "../../hooks/useFormErrors";
+import { beginOperation } from "../../utils/notifications";
 import { validateEmail, validatePhone } from "../../utils/profileValidation";
 import "./academic-edit.css";
 export type Field = {
@@ -72,10 +73,12 @@ export function EditForm({
   submit = "Lưu thay đổi",
   children,
   onValuesChange,
+  operationLabel,
 }: {
   fields: Field[];
   validate?: (f: FormData, e: FieldErrors) => FieldErrors;
-  save: (f: FormData) => void | Promise<void>;
+  save: (f: FormData, operation?: ReturnType<typeof beginOperation>) => void | Promise<void>;
+  operationLabel?: string;
   close: () => void;
   submit?: string;
   children?: ReactNode;
@@ -107,12 +110,14 @@ export function EditForm({
         if (busy || e.currentTarget.closest("[data-closing]")) return;
         if (!form.check(e.currentTarget)) return;
         const f = new FormData(e.currentTarget);
+        const operation = operationLabel ? beginOperation(`Đang ${operationLabel}…`) : undefined;
         setBusy(true);
         try {
-          await save(f);
+          await save(f, operation);
         } catch (error) {
-          form.applyError(error);
+          form.applyError(error, operationLabel, operation);
         } finally {
+          operation?.cancel();
           setBusy(false);
         }
       }}
@@ -175,7 +180,7 @@ export function EditForm({
       ))}
       {children}
       {form.errors._form?.length ? (
-        <div className="form-error-summary" role="alert">
+        <div className="form-error-summary" role="group">
           <strong>{form.errors._form[0]}</strong>
           {form.errors._form.length > 1 && (
             <ul>
@@ -186,11 +191,7 @@ export function EditForm({
           )}
         </div>
       ) : null}
-      {form.formError && (
-        <p className="field-error" role="alert">
-          {form.formError}
-        </p>
-      )}
+
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={close} disabled={busy}>
           Hủy

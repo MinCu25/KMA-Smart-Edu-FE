@@ -1,11 +1,10 @@
 import { useFormErrors } from "../../hooks/useFormErrors";
+import { beginOperation } from "../../utils/notifications";
 import { useState } from "react";
-import { useUI } from "../../context/UIContext";
 import { Brand } from "../../components/common";
 import { useAuth } from "../../context/AuthContext";
 import type { PageProps } from "../../types/navigation";
 export default function LoginPage({ onNavigate }: PageProps) {
-  const { notify, notifyError, dismissToast } = useUI();
   const { login } = useAuth();
   const [pending, setPending] = useState(false);
   const [username, setUsername] = useState("");
@@ -25,20 +24,20 @@ export default function LoginPage({ onNavigate }: PageProps) {
         <h1>Đăng nhập</h1>
         <form
           noValidate
-          onChange={(e) => {
-            dismissToast();
-            form.onChange(e);
-          }}
+          onChange={form.onChange}
           onSubmit={async (e) => {
             e.preventDefault();
             if (!form.check(e.currentTarget)) return;
             if (pending) return;
+            const operation = beginOperation("Đang đăng nhập…");
             setPending(true);
             const result = await login(username.trim(), password);
             if (result.ok) {
               onNavigate(result.page);
-              notify("Đăng nhập thành công.");
-            } else notifyError(result.message);
+              if (result.requirePasswordChange)
+                operation.finish("Bạn cần đổi mật khẩu trước khi sử dụng hệ thống.", "info");
+              else operation.finish("Đăng nhập thành công.");
+            } else operation.finish(result.message, result.tone, result.title);
             setPending(false);
           }}
         >

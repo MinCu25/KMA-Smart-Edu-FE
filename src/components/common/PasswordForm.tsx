@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { brandLogo, brandName } from "../../config/branding";
 import { roleNames } from "../../config/navigation";
 import { useAuth } from "../../context/AuthContext";
-import { useUI } from "../../context/UIContext";
+import { beginOperation } from "../../utils/notifications";
 import { useFormErrors } from "../../hooks/useFormErrors";
 import { passwordRequest } from "../../services/api/requestBuilders";
 import { validatePasswordForm } from "../../utils/profileValidation";
@@ -25,7 +25,6 @@ const passwordFields = [
 
 export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
   const { changePassword, session, role } = useAuth();
-  const { notify } = useUI();
   const firstLogin = !!session?.requirePasswordChange;
   const title = firstLogin ? "Đổi mật khẩu lần đầu" : "Đổi mật khẩu";
   const fields = firstLogin ? passwordFields.slice(1) : passwordFields;
@@ -48,12 +47,14 @@ export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
     const element = event.currentTarget;
     if (pending || !form.check(element)) return;
     const request = passwordRequest(new FormData(element), firstLogin);
+    const operation = beginOperation("Đang đổi mật khẩu…");
     setPending(true);
     try {
       if (!(await changePassword(request))) {
         if (firstLogin) {
-          form.setFormError("Không thể lưu mật khẩu mới. Vui lòng thử lại.");
+          operation.finish("Hãy kiểm tra lại thông tin đổi mật khẩu.", "warning", "Chưa thể đổi mật khẩu");
         } else {
+          operation.finish("Mật khẩu hiện tại không đúng.", "warning", "Chưa thể đổi mật khẩu");
           form.setErrors((errors) => ({
             ...errors,
             currentPassword: ["Mật khẩu hiện tại không đúng."],
@@ -62,11 +63,9 @@ export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
         return;
       }
       element.reset();
-      notify(
-        "Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.",
-      );
+      operation.finish("Đã đổi mật khẩu. Vui lòng đăng nhập lại.");
     } catch (error) {
-      form.applyError(error);
+      form.applyError(error, "đổi mật khẩu", operation);
     } finally {
       setPending(false);
     }
@@ -181,11 +180,7 @@ export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
               );
             })}
           </div>
-          {form.formError && (
-            <p role="alert" className="password-error">
-              {form.formError}
-            </p>
-          )}
+
           <div className="password-footer">
             <p>Hệ thống sẽ yêu cầu bạn đăng nhập lại bằng mật khẩu mới.</p>
             <div className="password-actions">

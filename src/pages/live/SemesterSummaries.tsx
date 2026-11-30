@@ -1,31 +1,15 @@
-import {useCallback} from "react";
-import {useLiveRequest} from "./client";
-import {useLiveData,DataStatus,DataTable} from "./LiveData";
+import { DataStatus, DataTable } from "./LiveData";
 import {Card} from "../../components/common";
 import type {StudentSemesterRegistrationResponse} from "../../services/api/backendContract";
 export function RegistrationSummary({
-  semesterId,
-  revision,
+  data,
+  error,
   scopeNotice,
 }: {
-  semesterId: string;
-  revision: number;
+  data?: StudentSemesterRegistrationResponse;
+  error?: string;
   scopeNotice?: string;
 }) {
-  const request = useLiveRequest();
-  const load = useCallback(
-    () =>
-      request<StudentSemesterRegistrationResponse>(
-        "academicRegistration",
-        undefined,
-        undefined,
-        new URLSearchParams({ semesterId }),
-      ),
-    [request, semesterId],
-  );
-  const result = useLiveData(semesterId ? load : undefined, revision);
-  if (!semesterId) return null;
-  const data = result?.data;
   return (
     <Card
       title="Học phần đã đăng ký trong kỳ"
@@ -59,7 +43,7 @@ export function RegistrationSummary({
           />
         </>
       ) : (
-        <DataStatus error={result?.error} />
+        <DataStatus error={error} />
       )}
     </Card>
   );

@@ -17,7 +17,7 @@ import {
   studentImportForm,
   scoreImportForm,
 } from "../src/services/api/uploads";
-import { apiRequest, ApiError } from "../src/services/api/httpClient";
+import { apiRequest, apiDownload, apiSpreadsheet, ApiError } from "../src/services/api/httpClient";
 const created = createStudent(
   {
     fullName: "Sinh viên kiểm thử",
@@ -120,15 +120,113 @@ console.log(
 import {
   notificationDuration,
   SUCCESS_NOTICE_MS,
+  updateNotifications,
+  visibleNotifications,
+  type Notification,
 } from "../src/utils/notifications";
-assert.equal(SUCCESS_NOTICE_MS, 2500);
-assert.equal(notificationDuration("success"), 2500);
-assert.equal(notificationDuration("info"), 2500);
+assert.equal(SUCCESS_NOTICE_MS, 5000);
+assert.equal(notificationDuration("success"), 5000);
+assert.equal(notificationDuration("info"), 5000);
 assert.equal(notificationDuration("error"), null);
-assert.equal(notificationDuration("warning"), null);
-console.log(
-  "Notification policy passed: success/info 2.5s; error/warning persistent.",
-);
+assert.equal(notificationDuration("loading"), null);
+assert.equal(notificationDuration("warning"), 8000);
+assert.equal(notificationDuration("warning", true), null);
+
+const pendingNotice: Notification = { id: "1", message: "Đang lưu", tone: "loading" };
+const completedNotice: Notification = { id: "1", message: "Đã lưu", tone: "success" };
+const updatedQueue = updateNotifications([pendingNotice], { notice: completedNotice });
+assert.deepEqual(updatedQueue, [completedNotice]);
+assert.strictEqual(updateNotifications(updatedQueue, { notice: { ...completedNotice, message: "Đi muộn" } }), updatedQueue);
+const distinctScopes: Notification[] = [
+  { id: "1", message: "Chưa tải được", tone: "error", key: "scoreRoster:class1" },
+  { id: "2", message: "Chưa tải được", tone: "error", key: "scoreRoster:class2" },
+];
+let queue = updateNotifications([], { notice: distinctScopes[0] });
+queue = updateNotifications(queue, { notice: distinctScopes[1] });
+assert.strictEqual(updateNotifications(queue, { notice: { ...distinctScopes[0], id: "3" } }), queue);
+assert.equal(queue.length, 2);
+const retryQueue = updateNotifications([...queue, { ...pendingNotice, id: "retry" }], {
+  notice: { ...distinctScopes[0], id: "retry" },
+});
+assert.deepEqual(retryQueue, queue);
+assert.deepEqual(updateNotifications([...queue, pendingNotice], { clearLoading: true }), queue);
+const queued = [pendingNotice, { ...pendingNotice, id: "2" }, { ...pendingNotice, id: "3" }, { ...distinctScopes[0], id: "4" }];
+assert.deepEqual(visibleNotifications(queued).map(({ id }) => id), ["1", "2", "4"]);
+assert.deepEqual(visibleNotifications(queued.filter(({id}) => id !== "4")).map(({ id }) => id), ["1", "2", "3"]);
+
+const secretDetail = "token-do-not-log";
+const apiDiagnostics: unknown[] = [];
+const origWarn = console.warn, origError = console.error;
+console.warn = (_heading, entry) => apiDiagnostics.push(entry);
+console.error = console.warn;
+try {
+  globalThis.fetch = async () => Response.json({
+    success: false, code: 4503, message: secretDetail,
+  }, {status: 409});
+  await assert.rejects(
+    apiRequest("/api/v1/module-classes/987654/process-scores/import?payload=" + secretDetail, {method: "POST"}),
+    (error: unknown) => error instanceof ApiError && error.kind === "business-rule" &&
+      error.message.includes("chốt đăng ký") && !error.message.includes(secretDetail),
+  );
+  globalThis.fetch = async () => Response.json({
+    success: false, code: 4502,
+    errors: [{ field: "processScore", message: "Không có điểm quá trình." }],
+  }, {status: 400});
+  await assert.rejects(
+    apiRequest("/api/v1/enrollments/987654/course-grade", {method: "PATCH"}),
+    (error: unknown) => error instanceof ApiError && error.message.includes("Chưa có điểm quá trình"),
+  );
+  globalThis.fetch = async () => { throw new DOMException(secretDetail, "TimeoutError"); };
+  await assert.rejects(
+    apiRequest("/api/v1/course-grades", {method: "PATCH"}),
+    (error: unknown) => error instanceof ApiError && error.outcomeUnknown &&
+      error.kind === "timeout" && error.status === undefined,
+  );
+  await assert.rejects(
+    apiRequest("/api/v1/course-grades"),
+    (error: unknown) => error instanceof ApiError && !error.outcomeUnknown,
+  );
+  globalThis.fetch = async () => new Response(secretDetail, { status: 200, headers: { "Content-Type": "text/html" } });
+  await assert.rejects(apiDownload("/api/v1/ai/documents/987654/download", "ignored", "file.txt"), ApiError);
+  const excelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: false, code: 4501, message: secretDetail,
+  }), { status: 400, headers: { "Content-Type": "application/problem+json" } });
+  await assert.rejects(apiSpreadsheet("/api/v1/module-classes/987654/process-scores/template", {}, "ignored"),
+    (error: unknown) => error instanceof ApiError && error.code === 4501);
+  globalThis.fetch = async () => new Response(new Uint8Array([0x50, 0x4b, 3, 4]), {
+    headers: { "Content-Type": excelType },
+  });
+  assert.equal((await apiSpreadsheet("/api/v1/module-classes/987654/process-scores/template", {}, "ignored")).size, 4);
+  const diagnosticOutput = JSON.stringify(apiDiagnostics);
+  assert.ok(diagnosticOutput.includes("/module-classes/:id/process-scores/import"));
+  assert.ok(!diagnosticOutput.includes("987654") && !diagnosticOutput.includes(secretDetail));
+} finally {
+  console.warn = origWarn;
+  console.error = origError;
+}
+
+import { canEnterScores } from "../src/pages/live/gradeFeedback";
+import { timetablePlanNotice } from "../src/pages/live/timetableFeedback";
+import { admissionConfirmationNotice } from "../src/pages/live/admissionFeedback";
+import { accountEmailOutcome } from "../src/pages/live/accountFeedback";
+import type { TimetablePlanResponse } from "../src/services/api/backendContract";
+assert.equal(canEnterScores("CLOSED"), true);
+assert.equal(canEnterScores("COMPLETED"), true);
+assert.equal(canEnterScores("OPEN"), false);
+assert.equal(timetablePlanNotice({ id: 1, state: "STOP_REQUESTED" } as TimetablePlanResponse).tone, "loading");
+assert.equal(timetablePlanNotice({ id: 1, state: "STOPPED" } as TimetablePlanResponse).tone, "info");
+assert.match(timetablePlanNotice({ id: 1, state: "NO_FEASIBLE_SOLUTION" } as TimetablePlanResponse).message, /giới hạn tìm kiếm/);
+const partialAdmission = admissionConfirmationNotice({
+  planId: 1, revision: 2, state: "PARTIALLY_CONFIRMED", enrolled: 2, failed: 1, skipped: 3, applicants: [],
+}, false, true);
+assert.equal(partialAdmission.tone, "warning");
+assert.match(partialAdmission.message, /2 đã nhập học, 1 thất bại, 3 bỏ qua/);
+assert.match(partialAdmission.message, /Chưa tải lại/);
+assert.match(accountEmailOutcome("FAILED", true, []).message, /Hồ sơ đã được tạo/);
+assert.equal(accountEmailOutcome("FAILED", true, []).warning, true);
+assert.match(accountEmailOutcome("SKIPPED", false, []).message, /chưa có địa chỉ email/);
+console.log("Notification, API failure, score phase and partial outcome tests passed.");
 
 import { DEMO_ACCOUNTS } from "../src/services/mock/authService";
 for (const account of Object.values(DEMO_ACCOUNTS)) {
@@ -1141,13 +1239,23 @@ globalThis.fetch = async () =>
   new Response(JSON.stringify({ success: false, message: "Expired" }), {
     status: 401,
   });
-await assert.rejects(api.students.detail(5), /Expired/);
+await assert.rejects(api.students.detail(5), (error: unknown) =>
+  error instanceof ApiError && error.status === 401 && !error.message.includes("Expired"),
+);
 assert.equal(expired, 1);
 console.log(
   "PASS: account isolation, score visibility, legacy status migration, invalid-account quarantine, HTTP paths/bodies/query/401",
 );
 
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+const advisorTerminal = runInNewContext(`${readFileSync("public/advisor-live.js", "utf8")}\nadvisorTerminalOutcome`) as
+  (state: string, code?: number) => { title: string; message: string; tone: string };
+assert.equal(advisorTerminal("CANCELLED").tone, "info");
+assert.equal(advisorTerminal("LIMIT_REACHED").tone, "warning");
+assert.equal(advisorTerminal("FAILED").tone, "error");
+assert.match(advisorTerminal("FAILED", 4609).message, /tải lại hội thoại/);
+assert.equal(advisorTerminal("COMPLETED").message, "");
 import { ENDPOINTS } from "../src/services/api/backendContract";
 import { legacyRoomCodes, roomCodeFor, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
 const integrationDocs = readFileSync("docs/LIVE_API_COVERAGE.md","utf8");

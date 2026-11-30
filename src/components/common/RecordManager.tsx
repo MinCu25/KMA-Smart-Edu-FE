@@ -14,8 +14,7 @@ export default function RecordManager({ entity }: { entity: Entity }) {
     [status, setStatus] = useState(""),
     [page, setPage] = useState(1),
     [draft, setDraft] = useState<RecordRow | null>(null),
-    [editing, setEditing] = useState(false),
-    [error, setErrorState] = useState("");
+    [editing, setEditing] = useState(false);
   const filtered = records[entity].filter(
     (r) =>
       Object.values(r)
@@ -26,13 +25,11 @@ export default function RecordManager({ entity }: { entity: Entity }) {
   );
   const count = Math.max(1, Math.ceil(filtered.length / 8));
   const current = Math.min(page, count);
-  function setError(message: string) {
-    setErrorState(message);
-    if (message) notifyError(message);
+  function warn(message: string) {
+    notify(message, "warning", `Chưa thể lưu ${config.singular}`);
   }
   function open(row?: RecordRow) {
     setEditing(!!row);
-    setError("");
     setDraft(
       row
         ? { ...row }
@@ -52,12 +49,12 @@ export default function RecordManager({ entity }: { entity: Entity }) {
       Object.entries(draft).map(([k, v]) => [k, v.trim()]),
     ) as RecordRow;
     if (Object.values(value).some((v) => !v))
-      return setError("Vui lòng điền đầy đủ thông tin.");
+      return warn("Vui lòng điền đầy đủ thông tin.");
     if (
       !editing &&
       records[entity].some((r) => r.id.toLowerCase() === value.id.toLowerCase())
     )
-      return setError("Mã đã tồn tại. Vui lòng sử dụng mã khác.");
+      return warn("Mã đã tồn tại. Vui lòng sử dụng mã khác.");
     if (
       entity === "subjects" &&
       records.subjects.some(
@@ -66,18 +63,18 @@ export default function RecordManager({ entity }: { entity: Entity }) {
           r.name.toLowerCase() === value.name.toLowerCase(),
       )
     )
-      return setError("Tên học phần đã tồn tại.");
+      return warn("Tên học phần đã tồn tại.");
     if (
       entity === "accounts" &&
       value.id === "admin" &&
       (value.role !== "Admin hệ thống" || value.status !== "Đang hoạt động")
     )
-      return setError(
+      return warn(
         "Không được thay đổi quyền hoặc khóa tài khoản quản trị đang dùng.",
       );
     if (entity === "classes") {
       if (+value.start > +value.end)
-        return setError("Tiết kết thúc phải lớn hơn hoặc bằng tiết bắt đầu.");
+        return warn("Tiết kết thúc phải lớn hơn hoặc bằng tiết bắt đầu.");
       const room = records.rooms.find((r) => r.id === value.room);
       const teacher = records.teachers.find((r) => r.id === value.teacher);
       const subject = records.subjects.find((r) => r.id === value.subject);
@@ -87,11 +84,11 @@ export default function RecordManager({ entity }: { entity: Entity }) {
         teacher?.status !== "Đang hoạt động" ||
         subject?.status !== "Đang sử dụng"
       )
-        return setError(
+        return warn(
           "Phòng, giảng viên và học phần phải ở trạng thái hoạt động.",
         );
       if (+value.capacity > +room.capacity)
-        return setError("Sĩ số vượt quá sức chứa của phòng.");
+        return warn("Sĩ số vượt quá sức chứa của phòng.");
       const clash = records.classes.find(
         (r) =>
           r.id !== value.id &&
@@ -103,7 +100,7 @@ export default function RecordManager({ entity }: { entity: Entity }) {
           (r.room === value.room || r.teacher === value.teacher),
       );
       if (clash)
-        return setError(
+        return warn(
           "Trùng lịch phòng hoặc giảng viên với lớp " + clash.id + ".",
         );
     }
@@ -376,11 +373,6 @@ export default function RecordManager({ entity }: { entity: Entity }) {
                   </label>
                 ))}
               </div>
-              {error && (
-                <p className="notice red" role="alert">
-                  {error}
-                </p>
-              )}
               <div className="dialog-actions">
                 <button
                   type="button"

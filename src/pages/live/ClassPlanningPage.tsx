@@ -121,6 +121,7 @@ export function ClassPlanningPage({ onNavigate }: PageProps) {
             </div>
             <TimetablePlanning
               semesterId={selectedTerm.id}
+              semesterName={selectedTerm.semesterName}
               mode="planning"
               onPlanReady={() =>
                 setStep((current) => (current < 4 ? 4 : current))
@@ -150,6 +151,7 @@ export function ClassPlanningPage({ onNavigate }: PageProps) {
             </p>
             <TimetablePlanning
               semesterId={selectedTerm.id}
+              semesterName={selectedTerm.semesterName}
               mode="publication"
             />
           </div>

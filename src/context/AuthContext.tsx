@@ -21,6 +21,7 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -30,8 +31,16 @@ import { API_URLS, type RefreshTokenResponse } from "../services/api/apiContract
 import type { LoginResponse } from "../types/dto";
 import { connectAdvisorSession, createSessionStore, getOpenerSession } from "./sessionStore";
 
-function needsNewAccessToken(error: unknown) {
-  return error instanceof ApiError && error.status === 401 && error.code !== 4003;
+import { announce, removeNotification } from "../utils/notifications";
+import { failureNotice } from "../utils/operationFeedback";
+import { logFrontendEvent, logOperationFailure } from "../utils/logger";
+
+function isBearerFailure(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 401 && (error.code === 4000 || error.code === 4009);
+}
+
+function staleSession() {
+  return new ApiError("Phiên đăng nhập không còn hiệu lực.", undefined, undefined, [], undefined, "session");
 }
 
 function useAuthState() {
@@ -48,11 +57,28 @@ function useAuthState() {
   const session = useSyncExternalStore(subscribe, getSession, getSession);
   const sessionUser = session?.user;
   useEffect(() => connectAdvisorSession(store), [store]);
+  const seenExpiry = useRef(store.getExpiryRevision());
+  useEffect(() => {
+    const revision = store.getExpiryRevision();
+    if (revision === seenExpiry.current) return;
+    seenExpiry.current = revision;
+    if (!session) announce("Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.", "warning", undefined, {
+      key: "auth.sessionExpired",
+      persistent: true,
+    });
+  }, [session, store]);
+
+  const expireSession = useCallback((previous: LoginResponse, cause?: unknown) => {
+    if (getSession() !== previous) return;
+    setSession(null, true);
+    if (cause instanceof ApiError && cause.kind !== "business-rule") logOperationFailure(cause);
+    else logFrontendEvent("sessionExpired", "warn");
+  }, [getSession, setSession]);
 
   const refreshSession = useCallback(async (previous: LoginResponse) => {
     const current = getSession();
     if (!current || current.user !== previous.user)
-      throw new ApiError("Phiên đăng nhập đã hết hạn.", 401);
+      throw staleSession();
     if (store.pendingRefresh?.session === current)
       return store.pendingRefresh.promise;
     if (current !== previous) return current;
@@ -62,51 +88,57 @@ function useAuthState() {
         const tokens = await apiRequest<RefreshTokenResponse>(API_URLS.auth.refresh, {
           method: "POST",
           body: JSON.stringify({ refreshToken: previous.refreshToken }),
-        });
+        }, undefined, true);
         if (!tokens?.accessToken || !tokens.refreshToken || !Number.isFinite(tokens.expiresIn))
-          throw new ApiError("Backend không trả về phiên đăng nhập hợp lệ.", 502);
+          throw new ApiError("Máy chủ không trả về phiên hợp lệ.", undefined, undefined, [], undefined, "response");
         if (getSession() !== previous)
-          throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
+          throw staleSession();
         const next = { ...previous, ...tokens, user: previous.user };
         setSession(next);
         return next;
       } catch (error) {
         // A lost response may already have rotated the token.
-        if (getSession() === previous) setSession(null);
-        throw error;
+        expireSession(previous, error);
+        throw staleSession();
       } finally {
         if (store.pendingRefresh?.session === previous) store.pendingRefresh = null;
       }
     })();
     store.pendingRefresh = { session: previous, promise };
     return promise;
-  }, [getSession, setSession, store]);
+  }, [getSession, setSession, store, expireSession]);
 
   const withSession = useCallback(async <T,>(
     request: (active: LoginResponse) => Promise<T>,
   ): Promise<T> => {
     let active = getSession();
     if (!active || active.user !== sessionUser)
-      throw new ApiError("Phiên đăng nhập đã hết hạn.", 401);
+      throw staleSession();
     if (store.pendingRefresh?.session === active) active = await store.pendingRefresh.promise;
     if (getSession() !== active)
-      throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
+      throw staleSession();
     try {
       return await request(active);
     } catch (error) {
-      if (!backendEnabled || !needsNewAccessToken(error)) throw error;
-      const renewed = await refreshSession(active);
+      if (!backendEnabled || !isBearerFailure(error)) throw error;
+      const latest = getSession();
+      if (!latest || latest.user !== active.user) throw staleSession();
+      if (latest === active && error.code !== 4009) {
+        expireSession(active, error);
+        throw staleSession();
+      }
+      const renewed = latest !== active ? latest : await refreshSession(active);
       try {
         if (getSession() !== renewed)
-          throw new ApiError("Phiên đăng nhập đã thay đổi.", 401);
+          throw staleSession();
         return await request(renewed);
       } catch (retryError) {
-        if (needsNewAccessToken(retryError) && getSession() === renewed)
-          setSession(null);
-        throw retryError;
+        if (!isBearerFailure(retryError)) throw retryError;
+        expireSession(renewed, retryError);
+        throw staleSession();
       }
     }
-  }, [getSession, refreshSession, sessionUser, setSession, store]);
+  }, [getSession, refreshSession, sessionUser, expireSession, store]);
 
   const withAccessToken = useCallback(<T,>(request: (token: string) => Promise<T>) =>
     withSession(active => request(active.accessToken)), [withSession]);
@@ -119,10 +151,20 @@ function useAuthState() {
         : await authenticateAccount(users, username, password);
       const role = accountRole(data.user.role);
       setSession(data);
-      return { ok: true, page: data.requirePasswordChange ? passwordPage[role] : roleHome[role] } as const;
+      removeNotification("notice:auth.sessionExpired");
+      return {
+        ok: true,
+        page: data.requirePasswordChange ? passwordPage[role] : roleHome[role],
+        requirePasswordChange: data.requirePasswordChange,
+      } as const;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Đăng nhập thất bại.";
-      return { ok: false, message } as const;
+      if (backendEnabled && !(error instanceof ApiError)) logFrontendEvent("runtime");
+      const notice = backendEnabled ? failureNotice(error, "đăng nhập") : {
+        message: error instanceof Error ? error.message : "Không thể đăng nhập.",
+        title: "Chưa thể đăng nhập",
+        tone: "warning" as const,
+      };
+      return { ok: false, ...notice } as const;
     }
   }
   const clearSession = useCallback(() => {
@@ -137,14 +179,20 @@ function useAuthState() {
     [getSession, withAccessToken],
   );
   async function logout() {
-    if (backendEnabled && session)
-      await withSession(active =>
-        apiRequest<void>(API_URLS.auth.logout, {
-          method: "POST",
-          body: JSON.stringify({ refreshToken: active.refreshToken }),
-        }, active.accessToken),
-      );
-    clearSession();
+    try {
+      if (backendEnabled && session)
+        await withSession(active =>
+          apiRequest<void>(API_URLS.auth.logout, {
+            method: "POST",
+            body: JSON.stringify({ refreshToken: active.refreshToken }),
+          }, active.accessToken),
+        );
+      return { confirmed: backendEnabled, error: undefined };
+    } catch (error) {
+      return { confirmed: false, error };
+    } finally {
+      clearSession();
+    }
   }
   useEffect(() => {
     if (!session) return;
@@ -152,7 +200,7 @@ function useAuthState() {
       if (backendEnabled) {
         if (getSession() === session) void refreshSession(session).catch(() => {});
       } else {
-        clearSession();
+        expireSession(session);
       }
     }, Math.max(1, session.expiresIn) * 1000);
     if (backendEnabled) return () => clearTimeout(timer);
@@ -190,7 +238,7 @@ function useAuthState() {
       clearTimeout(timer);
       window.removeEventListener("storage", invalidate);
     };
-  }, [session, clearSession, getSession, refreshSession]);
+  }, [session, clearSession, getSession, refreshSession, expireSession]);
   useEffect(() => {
     if (
       !backendEnabled &&

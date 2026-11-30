@@ -1,21 +1,21 @@
 import type { ApiResponse, FieldErrorDetail } from "../../types/dto";
+import { newOperationId } from "../../utils/notifications";
+import { logOperationFailure, logRequestProgress } from "../../utils/logger";
+import {
+  ApiError,
+  classifyHttpFailure,
+  formatApiFailure,
+  requestContext,
+} from "./apiFailure";
+
+export { ApiError } from "./apiFailure";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim().replace(
   /\/+$/,
   "",
 );
 export const backendEnabled = import.meta.env?.VITE_AUTH_MODE === "api";
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-    public code?: number,
-    public errors: FieldErrorDetail[] = [],
-    public retryAfter?: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+
 /** Paths/methods must come from the backend Controller once implemented. */
 async function request<T>(
   path: string,
@@ -24,11 +24,25 @@ async function request<T>(
   readResponse: (response: Response) => T | Promise<T>,
   accept = "application/json",
 ): Promise<T> {
-  const startedAt = performance.now();
+  const method = (init.method ?? "GET").toUpperCase();
+  const context = {
+    ...requestContext(path, method),
+    clientOperationId: newOperationId(),
+  };
+  const writes =
+    ["POST", "PATCH", "PUT", "DELETE"].includes(method) &&
+    ![
+      "login",
+      "refresh",
+      "exportStudents",
+      "simulationPreview",
+      "simulationAnalyze",
+    ].includes(context.operation);
+  let sent = false;
   let response: Response | undefined;
   try {
     if (API_BASE_URL === undefined)
-      throw new Error("Chưa cấu hình VITE_API_BASE_URL.");
+      throw new ApiError("", undefined, undefined, [], undefined, "runtime");
     const headers = new Headers(init.headers);
     if (
       init.body &&
@@ -38,41 +52,48 @@ async function request<T>(
       headers.set("Content-Type", "application/json");
     headers.set("Accept", accept);
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-    try {
-      response = await fetch(`${API_BASE_URL}/${path.replace(/^\//, "")}`, {
-        ...init,
-        headers,
-      });
-    } catch (error) {
-      if (init.signal?.aborted) throw error;
-      throw new ApiError(
-        "Không kết nối được backend. Kiểm tra địa chỉ API và CORS.",
-        0,
-      );
-    }
+    if (init.signal?.aborted) throw init.signal.reason;
+    sent = true;
+    logRequestProgress(context);
+    response = await fetch(`${API_BASE_URL}/${path.replace(/^\//, "")}`, {
+      ...init,
+      headers,
+    });
+    logRequestProgress(context, response.status);
     return await readResponse(response);
-  } catch (error) {
-    if (!init.signal?.aborted) {
-      const apiError = error instanceof ApiError ? error : undefined;
-      const requestId =
-        response?.headers.get("X-Request-ID") ??
-        response?.headers.get("X-Correlation-ID") ??
-        response?.headers.get("traceparent");
-      // Keep diagnostics independent of tokens, form data and backend error messages.
-      console.error("[API] Request failed", {
-        method: (init.method ?? "GET").toUpperCase(),
-        path: path.split(/[?#]/, 1)[0],
-        status: response?.status ?? apiError?.status,
-        code: typeof apiError?.code === "number" ? apiError.code : undefined,
-        kind: response
-          ? response.ok ? "response" : "http"
-          : apiError?.status === 0 ? "network" : "request",
-        durationMs: Math.round(performance.now() - startedAt),
-        timestamp: new Date().toISOString(),
-        requestId:
-          requestId && /^[\w.:-]{1,128}$/.test(requestId) ? requestId : undefined,
-      });
-    }
+  } catch (cause) {
+    const name = cause instanceof Error ? cause.name : undefined;
+    const kind =
+      name === "TimeoutError"
+        ? "timeout"
+        : init.signal?.aborted || name === "AbortError"
+          ? "aborted"
+          : response
+            ? "response"
+            : sent
+              ? "network"
+              : "runtime";
+    const error =
+      cause instanceof ApiError
+        ? cause
+        : new ApiError("", response?.status, undefined, [], undefined, kind);
+    error.context = context;
+    error.outcomeUnknown =
+      writes &&
+      sent &&
+      (["network", "timeout", "aborted"].includes(error.kind) ||
+        (error.kind === "response" && !!response?.ok));
+    error.message = formatApiFailure(error);
+    // Lỗi xác thực Bearer do luồng phiên xử lý sau khi thử refresh theo contract.
+    if (
+      !(
+        accessToken &&
+        error.status === 401 &&
+        (error.code === 4000 || error.code === 4009)
+      ) &&
+      context.operation !== "refresh"
+    )
+      logOperationFailure(error);
     throw error;
   }
 }
@@ -81,8 +102,32 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
   accessToken?: string,
+  expectData = false,
 ): Promise<T | undefined> {
-  return request(path, init, accessToken, responseData<T>);
+  return request(path, init, accessToken, async (response) => {
+    const data = await responseData<T>(response);
+    if (expectData && data == null)
+      throw new ApiError(
+        "",
+        response.status,
+        undefined,
+        [],
+        undefined,
+        "response",
+      );
+    return data;
+  });
+}
+
+function unexpectedResponse(response: Response) {
+  return new ApiError(
+    "",
+    response.status,
+    undefined,
+    [],
+    undefined,
+    "response",
+  );
 }
 
 export async function apiEventStream(
@@ -95,10 +140,10 @@ export async function apiEventStream(
     init,
     accessToken,
     async (response) => {
-      if (!response.ok) await responseData(response);
-      if (!response.body || !response.headers.get("Content-Type")?.includes("text/event-stream")) {
-        throw new ApiError("Backend chưa trả luồng SSE.", response.status);
-      }
+      const type = contentType(response);
+      if (!response.ok || isJson(type)) await responseData(response);
+      if (!response.body || type !== "text/event-stream")
+        throw unexpectedResponse(response);
       return response.body;
     },
     "text/event-stream, application/json",
@@ -108,33 +153,74 @@ export async function apiEventStream(
 const spreadsheetType =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-export async function apiDownload(path: string, accessToken: string, fallbackName: string) {
+function contentType(response: Response) {
+  return (response.headers.get("Content-Type") ?? "")
+    .split(";", 1)[0]
+    .trim()
+    .toLowerCase();
+}
+
+function isJson(type: string) {
+  return type === "application/json" || type.endsWith("+json");
+}
+
+export async function apiDownload(
+  path: string,
+  accessToken: string,
+  fallbackName: string,
+) {
   return request(
     path,
     {},
     accessToken,
-    (response) => downloadData(response, fallbackName),
+    async (response) => {
+      const type = contentType(response);
+      if (!response.ok || isJson(type)) {
+        await responseData(response);
+        throw unexpectedResponse(response);
+      }
+      if (type === "text/html" || type === "application/xhtml+xml")
+        throw unexpectedResponse(response);
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const blob = await response.blob();
+      if (!disposition && (!type || type === "application/octet-stream")) {
+        const prefix = (await blob.slice(0, 256).text()).trimStart();
+        if (
+          prefix.startsWith("{") ||
+          /^<!doctype html|^<html[\s>]/i.test(prefix)
+        ) {
+          await responseData(
+            new Response(blob, {
+              status: response.status,
+              headers: response.headers,
+            }),
+          );
+          throw unexpectedResponse(response);
+        }
+      }
+      const encodedName =
+        /(?:^|;)\s*filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i.exec(
+          disposition,
+        )?.[1];
+      const plainName =
+        /(?:^|;)\s*filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(
+          disposition,
+        );
+      let filename =
+        plainName?.[1]?.replace(/\\(["\\])/g, "$1") ??
+        plainName?.[2]?.trim() ??
+        fallbackName;
+      if (encodedName) {
+        try {
+          filename = decodeURIComponent(encodedName.trim());
+        } catch {
+          // Fall back to filename when filename* is malformed.
+        }
+      }
+      return { blob, filename };
+    },
     "*/*",
   );
-}
-
-async function downloadData(response: Response, fallbackName: string) {
-  if (!response.ok || response.headers.get("Content-Type")?.includes("application/json")) {
-    await responseData(response);
-    throw new ApiError("Backend chưa trả tệp tải xuống.", response.status);
-  }
-  const disposition = response.headers.get("Content-Disposition") ?? "";
-  const encodedName = /(?:^|;)\s*filename\*\s*=\s*UTF-8'[^']*'([^;]+)/i.exec(disposition)?.[1];
-  const plainName = /(?:^|;)\s*filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(disposition);
-  let filename = plainName?.[1]?.replace(/\\(["\\])/g, "$1") ?? plainName?.[2]?.trim() ?? fallbackName;
-  if (encodedName) {
-    try {
-      filename = decodeURIComponent(encodedName.trim());
-    } catch {
-      // Fall back to filename when filename* is malformed.
-    }
-  }
-  return { blob: await response.blob(), filename };
 }
 
 export async function apiSpreadsheet(
@@ -147,10 +233,24 @@ export async function apiSpreadsheet(
     init,
     accessToken,
     async (response) => {
-      if (response.ok && response.headers.get("Content-Type")?.includes(spreadsheetType))
-        return response.blob();
-      await responseData(response);
-      throw new ApiError("Backend chưa trả tệp Excel.", response.status);
+      if (response.ok && contentType(response) === spreadsheetType) {
+        const blob = await response.blob();
+        const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        if (
+          signature[0] === 0x50 &&
+          signature[1] === 0x4b &&
+          signature[2] === 3 &&
+          signature[3] === 4
+        )
+          return blob;
+        await responseData(
+          new Response(blob, {
+            status: response.status,
+            headers: response.headers,
+          }),
+        );
+      } else await responseData(response);
+      throw unexpectedResponse(response);
     },
     `${spreadsheetType}, application/json`,
   );
@@ -161,35 +261,48 @@ async function responseData<T>(response: Response): Promise<T | undefined> {
   let body: ApiResponse<T>;
   try {
     body = await response.json();
-  } catch {
-    throw new ApiError("Backend không trả về JSON hợp lệ.", response.status);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError")
+    )
+      throw error;
+    throw unexpectedResponse(response);
   }
-  if (!body || typeof body !== "object" || Array.isArray(body))
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    typeof body.success !== "boolean"
+  )
+    throw unexpectedResponse(response);
+  if (!response.ok || !body.success) {
+    const code = Number.isSafeInteger(body.code) ? body.code! : undefined;
+    const errors: FieldErrorDetail[] =
+      response.status < 500 ||
+      [4317, 4325, 4413, 4702, 4703].includes(code ?? 0)
+        ? Array.isArray(body.errors) &&
+          (code === undefined ||
+            classifyHttpFailure(response.status, code) === "business-rule" ||
+            [4317, 4325, 4413, 4702, 4703].includes(code))
+          ? body.errors
+              .filter(
+                (item) =>
+                  item &&
+                  typeof item.field === "string" &&
+                  typeof item.message === "string",
+              )
+              .map(({ field, message }) => ({ field, message }))
+          : []
+        : [];
     throw new ApiError(
-      "Backend trả dữ liệu không đúng định dạng.",
+      "",
       response.status,
-    );
-  if (!response.ok || body.success === false)
-    throw new ApiError(
-      typeof body.message === "string" && body.message
-        ? body.message
-        : `Lỗi HTTP ${response.status}`,
-      response.status,
-      body.code ?? undefined,
-      Array.isArray(body.errors)
-        ? body.errors.filter(
-            (item) =>
-              item &&
-              typeof item.field === "string" &&
-              typeof item.message === "string",
-          )
-        : [],
+      code,
+      errors,
       response.headers.get("Retry-After") ?? undefined,
+      classifyHttpFailure(response.status, code),
     );
-  if (body.success !== true)
-    throw new ApiError(
-      "Response không đúng cấu trúc ApiResponse.",
-      response.status,
-    );
+  }
   return body.data;
 }
