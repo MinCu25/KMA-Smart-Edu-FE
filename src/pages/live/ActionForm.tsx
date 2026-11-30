@@ -2,6 +2,8 @@ import type {
   FacultyResponse,
   TrainingTypeResponse,
   CreateStudentResponse,
+  CreateLecturerResponse,
+  SubjectSimpleResponse,
 } from "../../services/api/backendContract";
 import { TeachingSubjectPicker } from "./TeachingSubjectPicker";
 import {
@@ -13,12 +15,15 @@ import type {
   ModuleClassCapacityResponse,
   SubjectResponse,
 } from "../../services/api/backendContract";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { accountEmailOutcome } from "./accountFeedback";
-import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { operationActions } from "./operationActions";
-import { removeNotification } from "../../utils/notifications";
 import { ApiError } from "../../services/api/httpClient";
+import { formatScore } from "../../utils/formatScore";
+import {
+  formatTargetGpaInput,
+  validateTarget,
+} from "../../utils/profileValidation";
 import { semesterWireName } from "../../services/api/eduApi";
 import { semesterFormName } from "../../utils/semesterValidation";
 import { names, labels, type Action, type Row } from "./catalog";
@@ -45,12 +50,20 @@ const createSections: Partial<Record<Action["op"], Record<string, string>>> = {
   lecturerCreate: {
     fullName: "Thông tin cá nhân",
     dateOfBirth: "Thông tin cá nhân",
-    email: "Thông tin cá nhân",
-    phone: "Thông tin cá nhân",
     citizenId: "Thông tin cá nhân",
+    email: "Liên hệ",
+    phone: "Liên hệ",
     facultyId: "Thông tin công tác",
     recruitmentYear: "Thông tin công tác",
     reason: "Thông tin công tác",
+  },
+  lecturerUpdate: {
+    fullName: "Thông tin cá nhân",
+    dateOfBirth: "Thông tin cá nhân",
+    citizenId: "Thông tin cá nhân",
+    email: "Liên hệ",
+    phone: "Liên hệ",
+    reason: "Ghi nhận cập nhật",
   },
   semesterCreate: {
     semesterName: "Thông tin kỳ học",
@@ -94,6 +107,10 @@ export function show(key: string, v: unknown): string {
         .join(", ") || "—"
     );
   if (typeof v === "boolean") return v ? "Có" : "Không";
+  if (["entranceScore", "targetGpa", "semesterTargetGpa"].includes(key))
+    return formatScore(
+      typeof v === "number" || typeof v === "string" ? v : null,
+    );
   if (key === "semesterName") return semesterFormName(String(v));
   return labels[String(v)] ?? String(v);
 }
@@ -103,7 +120,6 @@ export const fieldType = (k: string) =>
     ? "checkbox"
     : (k.endsWith("Id") && k !== "citizenId") ||
         [
-          "targetGpa",
           "entranceScore",
           "maxCapacity",
           "credits",
@@ -126,6 +142,7 @@ function initial(k: string, row: Row) {
   if (k === "prerequisiteSubjectIds")
     return ((row.prerequisites as Row[]) ?? []).map((x) => x.id).join(", ");
   if (k === "semesterName" && row[k]) return semesterFormName(String(row[k]));
+  if (k === "targetGpa") return formatTargetGpaInput(String(row[k] ?? ""));
   if (["reason", "statusReason"].includes(k)) return "";
   return String(row[k] ?? "");
 }
@@ -134,11 +151,15 @@ export function ActionForm({
   row = {},
   done,
   cancel,
+  showTitle = true,
+  onBusyChange,
 }: {
   action: Action;
   row?: Row;
   done: () => Promise<boolean>;
   cancel: () => void;
+  showTitle?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const request = useLiveRequest();
   const needsCapacity = action.op === "moduleClassUpdate";
@@ -154,42 +175,38 @@ export function ActionForm({
   const lecturerSubjects = ["lecturerCreate", "lecturerUpdate"].includes(
     action.op,
   );
+  const editingLecturer = action.op === "lecturerUpdate";
   const isPrereq = action.op === "subjectSetPrerequisites";
   const studentClassForm = action.op === "studentCreate";
   const scopes = useAdministrativeClassScopes(studentClassForm);
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
-  const [selected, setSelected] = useState<number[]>(
-      (
-        ((lecturerSubjects
-          ? row.teachingSubjects
-          : row.prerequisites) as SubjectResponse[]) ?? []
-      ).map((s) => s.id),
-    ),
-    [options, setOptions] = useState<SubjectResponse[]>(),
-    [loadError, setLoadError] = useState("");
-  useEffect(() => {
-    if (!isPrereq && !lecturerSubjects) return;
-    let active = true;
-    let toastId: string | undefined;
-    async function load() {
-      const rows = await readAllPages<SubjectResponse>(
+  const initialSubjects =
+    ((lecturerSubjects ? row.teachingSubjects : row.prerequisites) as
+      SubjectSimpleResponse[] | undefined) ?? [];
+  const [selected, setSelected] = useState(() =>
+    initialSubjects.map(({ id }) => id),
+  );
+  const [subjectRevision, retrySubjects] = useState(0);
+  const loadSubjects = useCallback(
+    (active: () => boolean) =>
+      readAllPages<SubjectResponse>(
         request,
         "subjectsSearch",
         new URLSearchParams({ status: "ACTIVE" }),
-        () => active,
-      );
-      if (active) setOptions(rows);
-    }
-    load().catch((e) => {
-      if (!active) return;
-      setLoadError("Chưa tải được danh mục học phần.");
-      toastId = notifyOperationFailure(e, "tải danh mục học phần");
-    });
-    return () => {
-      active = false;
-      if (toastId) removeNotification(toastId);
-    };
-  }, [request, isPrereq, lecturerSubjects]);
+        active,
+      ),
+    [request],
+  );
+  const subjectCatalog = useLiveData(
+    isPrereq || lecturerSubjects ? loadSubjects : undefined,
+    subjectRevision,
+  );
+  const options = subjectCatalog?.data;
+  const loadError = subjectCatalog?.error;
+  const activeSubjectIds = new Set(options?.map(({ id }) => id));
+  const historicalSubjects = initialSubjects.filter(
+    ({ id }) => !activeSubjectIds.has(id),
+  );
   const [facultyRevision, retryFaculties] = useState(0);
   const loadFaculties = useCallback(
     () => request<FacultyResponse[]>("facultyOptions"),
@@ -230,7 +247,7 @@ export function ActionForm({
               string
             >
           )[key] ?? names[key],
-        type: fieldType(key),
+        type: key === "targetGpa" ? "target-gpa" : fieldType(key),
         required: f.endsWith("!"),
         max:
           key === "maxCapacity" ? capacity?.data?.maximumCapacity : undefined,
@@ -239,11 +256,11 @@ export function ActionForm({
             ? "Nhập đủ 12 chữ số CCCD, giữ nguyên số 0 ở đầu."
             : undefined,
         value: fieldType(key) === "checkbox" ? "yes" : initial(key, row),
-        step: ["targetGpa", "entranceScore"].includes(key) ? "0.01" : "1",
+        step: key === "entranceScore" ? "0.01" : "1",
         options:
           key === "facultyId"
-            ? faculties?.data
-                ?.filter((item) => item.active)
+            ? (faculties?.data ?? [])
+                .filter((item) => item.active)
                 .map((item) => ({
                   value: String(item.id),
                   label: item.facultyName,
@@ -272,8 +289,17 @@ export function ActionForm({
         raw = String(f.get(k) ?? "").trim(),
         type = fieldType(k);
       if (k === "teachingSubjectIds") {
-        if (!selected.length)
+        const unchanged =
+          selected.length === initialSubjects.length &&
+          initialSubjects.every(({ id }) => selected.includes(id));
+        if (editingLecturer && unchanged) continue;
+        if (!options)
+          err._form = "Hãy tải danh mục học phần trước khi lưu danh sách.";
+        else if (!selected.length)
           err._form = "Chọn ít nhất một học phần giảng dạy.";
+        else if (selected.some((subjectId) => !activeSubjectIds.has(subjectId)))
+          err._form =
+            "Hãy bỏ các học phần ngoài danh mục đang mở trước khi lưu danh sách mới.";
         else body[k] = selected;
         continue;
       }
@@ -290,13 +316,16 @@ export function ActionForm({
         continue;
       }
       if (
-        ["studentUpdate", "myStudentUpdate"].includes(action.op) &&
-        raw === initial(k, row)
+        ["studentUpdate", "myStudentUpdate", "lecturerUpdate"].includes(
+          action.op,
+        ) &&
+        (k === "targetGpa" ? formatTargetGpaInput(raw) : raw) ===
+          initial(k, row).trim()
       )
         continue;
       const limitedReason =
         (k === "reason" &&
-          ["studentCreate", "lecturerCreate"].includes(action.op)) ||
+          (lecturerSubjects || action.op === "studentCreate")) ||
         k === "statusReason";
       if (
         (limitedReason && raw.length > 500) ||
@@ -305,6 +334,12 @@ export function ActionForm({
       )
         err[k] = "Nội dung vượt quá độ dài cho phép.";
       if (!raw) {
+        if (editingLecturer) {
+          if (k === "email" || k === "phone") body[k] = "";
+          if (k === "fullName" || k === "citizenId")
+            err[k] = "Vui lòng nhập thông tin hợp lệ.";
+          continue;
+        }
         if (action.op === "studentUpdate" && ["email", "fullName"].includes(k))
           err[k] = "Vui lòng nhập thông tin hợp lệ.";
         if (action.op === "myStudentUpdate") body[k] = null;
@@ -324,10 +359,20 @@ export function ActionForm({
         err[k] = "Email chưa hợp lệ.";
       if (
         k === "phone" &&
+        !lecturerSubjects &&
         !/^(?:0|\+84)(?:3[2-9]|5[25689]|7[06-9]|8[1-9]|9[0-9])\d{7}$/.test(raw)
       )
         err[k] = "Số điện thoại di động Việt Nam chưa hợp lệ.";
-      if (type === "number") {
+      if (k === "targetGpa") {
+        const message = validateTarget(raw);
+        if (message) err[k] = message;
+        else body[k] = Number(formatTargetGpaInput(raw));
+      } else if (lecturerSubjects && k === "citizenId") {
+        const citizenId = raw.replace(/\s/g, "");
+        if (!/^\d{12}$/.test(citizenId))
+          err[k] = "CCCD phải có đúng 12 chữ số.";
+        body[k] = citizenId;
+      } else if (type === "number") {
         const n = Number(raw);
         if (
           !Number.isFinite(n) ||
@@ -341,7 +386,7 @@ export function ActionForm({
           (k === "maxCapacity" &&
             capacity?.data &&
             n > capacity.data.maximumCapacity) ||
-          (k === "targetGpa" && (n > 4 || !/^\d+(?:\.\d{1,2})?$/.test(raw)))
+          (k === "recruitmentYear" && (n < 1000 || !/^\d{4}$/.test(raw)))
         )
           err[k] = "Giá trị ngoài phạm vi cho phép.";
         body[k] = n;
@@ -363,7 +408,7 @@ export function ActionForm({
           err[b] = "Ngày này phải sau " + names[a].toLowerCase() + ".";
     }
     if (
-      ["lecturerCreate", "studentUpdate"].includes(action.op) &&
+      (lecturerSubjects || action.op === "studentUpdate") &&
       body.dateOfBirth &&
       String(body.dateOfBirth) >= new Date().toLocaleDateString("sv-SE")
     )
@@ -372,13 +417,15 @@ export function ActionForm({
   }
   return (
     <>
-      <h2>
-        {action.title}
-        {row.studentCode || row.subjectCode || row.moduleClassCode
-          ? " · " +
-            String(row.studentCode || row.subjectCode || row.moduleClassCode)
-          : ""}
-      </h2>
+      {showTitle && (
+        <h2>
+          {action.title}
+          {row.studentCode || row.subjectCode || row.moduleClassCode
+            ? " · " +
+              String(row.studentCode || row.subjectCode || row.moduleClassCode)
+            : ""}
+        </h2>
+      )}
       {studentClassForm && scopes.loading && !scopes.error && (
         <p role="status">Đang tải danh sách ngành và khóa…</p>
       )}
@@ -391,12 +438,13 @@ export function ActionForm({
         </p>
       )}
       {action.op === "lecturerCreate" && (
-        <div role="status">
+        <>
           {!faculties && <p>Đang tải danh sách khoa…</p>}
           {faculties?.error && (
             <p role="alert">
               {faculties.error}{" "}
               <button
+                type="button"
                 className="btn"
                 onClick={() => retryFaculties((n) => n + 1)}
               >
@@ -404,12 +452,10 @@ export function ActionForm({
               </button>
             </p>
           )}
-          {faculties?.data?.length === 0 && (
-            <p>
-              Chưa có khoa hoạt động có mã khoa chính thức để cấp mã giảng viên.
-            </p>
+          {faculties?.data && !faculties.data.some(({ active }) => active) && (
+            <p>Chưa có khoa đang hoạt động để thêm giảng viên.</p>
           )}
-        </div>
+        </>
       )}
       {needsCapacity && !capacity?.data ? (
         <>
@@ -426,6 +472,15 @@ export function ActionForm({
       ) : isPrereq && !options ? (
         <>
           <p>{loadError || "Đang tải danh mục học phần…"}</p>
+          {loadError && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => retrySubjects((n) => n + 1)}
+            >
+              Thử lại
+            </button>
+          )}
           <button className="btn" onClick={cancel}>
             Đóng
           </button>
@@ -433,6 +488,7 @@ export function ActionForm({
       ) : (
         <EditForm
           fields={fields}
+          onBusyChange={onBusyChange}
           onValuesChange={
             studentClassForm
               ? (data) =>
@@ -452,6 +508,17 @@ export function ActionForm({
                 : "Xác nhận")
           }
           validate={(f, errors) => {
+            if (lecturerSubjects) {
+              // Áp dụng quy tắc của hồ sơ giảng viên và giữ nguyên dữ liệu cũ.
+              delete errors.phone;
+              delete errors.citizenId;
+              if (editingLecturer)
+                for (const { key } of fields)
+                  if (
+                    String(f.get(key) ?? "").trim() === initial(key, row).trim()
+                  )
+                    delete errors[key];
+            }
             for (const [key, text] of Object.entries(parse(f).err))
               errors[key] = [text];
             if (
@@ -464,8 +531,18 @@ export function ActionForm({
           operationLabel={operationActions[action.op]}
           save={async (f, operation) => {
             const { body } = parse(f);
-            const result = await request<Partial<Pick<CreateStudentResponse, "warnings" | "notificationStatus">> | undefined>(
-              action.op, row.id as number, action.fields.length ? body : undefined,
+            const result = await request<
+              | Partial<
+                  Pick<
+                    CreateStudentResponse | CreateLecturerResponse,
+                    "warnings" | "notificationStatus"
+                  >
+                >
+              | undefined
+            >(
+              action.op,
+              row.id as number,
+              action.fields.length ? body : undefined,
             );
             const refreshed = await done();
             const outcome = accountEmailOutcome(
@@ -475,10 +552,18 @@ export function ActionForm({
             );
             const description = [
               outcome.message,
-              !refreshed ? "Đã lưu thay đổi, nhưng chưa tải lại được danh sách mới." : "",
-            ].filter(Boolean).join(" ");
-            operation?.finish(description, outcome.warning || !refreshed ? "warning" : "success",
-              `Đã ${operationActions[action.op]}`, { details: outcome.details });
+              !refreshed
+                ? "Đã lưu thay đổi, nhưng chưa tải lại được danh sách mới."
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            operation?.finish(
+              description,
+              outcome.warning || !refreshed ? "warning" : "success",
+              `Đã ${operationActions[action.op]}`,
+              { details: outcome.details },
+            );
           }}
         >
           {studentClassForm && (
@@ -503,19 +588,30 @@ export function ActionForm({
             </p>
           )}
           {lecturerSubjects && (
-            <section>
-              {loadError && <DataStatus error={loadError} />}
-              {!options && !loadError && (
-                <p role="status">Đang tải học phần…</p>
-              )}
-              {options && (
+            <>
+              {options ? (
                 <TeachingSubjectPicker
                   subjects={options}
+                  historicalSubjects={historicalSubjects}
                   selected={selected}
                   onChange={setSelected}
                 />
+              ) : (
+                <section className="teaching-picker">
+                  <h3>Học phần có thể giảng dạy</h3>
+                  <DataStatus error={loadError} />
+                  {loadError && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => retrySubjects((n) => n + 1)}
+                    >
+                      Tải lại học phần
+                    </button>
+                  )}
+                </section>
               )}
-            </section>
+            </>
           )}
           {isPrereq && (
             <PrerequisiteChoices

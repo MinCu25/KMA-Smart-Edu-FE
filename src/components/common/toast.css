@@ -1,8 +1,8 @@
 .portal-toast-stack {
   --toast-inset: 24px;
   position: fixed;
-  inset: calc(var(--toast-inset) + env(safe-area-inset-top))
-    calc(var(--toast-inset) + env(safe-area-inset-right)) auto auto;
+  inset: auto auto calc(var(--toast-inset) + env(safe-area-inset-bottom))
+    calc(var(--toast-inset) + env(safe-area-inset-left));
   z-index: 1000;
   display: grid;
   gap: 10px;
@@ -124,7 +124,7 @@
 @keyframes portal-toast-enter {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(6px);
   }
 }
 @keyframes portal-toast-spin {

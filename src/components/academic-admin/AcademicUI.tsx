@@ -1,7 +1,8 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { useFormErrors, type FieldErrors } from "../../hooks/useFormErrors";
 import { beginOperation } from "../../utils/notifications";
-import { validateEmail, validatePhone } from "../../utils/profileValidation";
+import { validateEmail, validatePhone, validateTarget } from "../../utils/profileValidation";
+import { TargetGpaInput } from "../common/TargetGpaInput";
 import "./academic-edit.css";
 export type Field = {
   key: string;
@@ -27,6 +28,10 @@ export function baseValidation(fields: Field[], f: FormData): FieldErrors {
     if (x.required && !v)
       e[x.key].push(`Vui lòng nhập ${x.label.toLowerCase()}.`);
     if (!v) continue;
+    if (x.type === "target-gpa") {
+      const message = validateTarget(v);
+      if (message) e[x.key].push(message);
+    }
     if (
       x.type === "number" &&
       (!Number.isFinite(+v) ||
@@ -74,6 +79,7 @@ export function EditForm({
   children,
   onValuesChange,
   operationLabel,
+  onBusyChange,
 }: {
   fields: Field[];
   validate?: (f: FormData, e: FieldErrors) => FieldErrors;
@@ -83,6 +89,7 @@ export function EditForm({
   submit?: string;
   children?: ReactNode;
   onValuesChange?: (data: FormData) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const form = useFormErrors((f) =>
     validate
@@ -112,6 +119,7 @@ export function EditForm({
         const f = new FormData(e.currentTarget);
         const operation = operationLabel ? beginOperation(`Đang ${operationLabel}…`) : undefined;
         setBusy(true);
+        onBusyChange?.(true);
         try {
           await save(f, operation);
         } catch (error) {
@@ -119,6 +127,7 @@ export function EditForm({
         } finally {
           operation?.cancel();
           setBusy(false);
+          onBusyChange?.(false);
         }
       }}
     >
@@ -155,6 +164,14 @@ export function EditForm({
                       </option>
                     ))}
                   </select>
+                ) : x.type === "target-gpa" ? (
+                  <TargetGpaInput
+                    name={x.key}
+                    required={x.required}
+                    defaultValue={x.value}
+                    disabled={busy}
+                    {...form.props(x.key)}
+                  />
                 ) : (
                   <input
                     name={x.key}

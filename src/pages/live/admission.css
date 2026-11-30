@@ -309,6 +309,29 @@
   border: 0;
 }
 
+.academic-portal .admission-data-dialog {
+  height: min(46rem, calc(100dvh - 1.5rem));
+}
+
+.admission-data-dialog .portal-dialog-body {
+  flex: 1;
+  scrollbar-gutter: stable;
+}
+
+.admission-list-skeleton > :first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.admission-progress-skeleton > .skeleton + .skeleton {
+  margin-top: 0.65rem;
+}
+
+.admission-progress-skeleton .admission-metrics .skeleton + .skeleton {
+  margin-top: 0.35rem;
+}
+
 .admission-dialog-fields h3 {
   margin: 0 0 0.65rem;
 }

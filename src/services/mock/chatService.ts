@@ -1,4 +1,5 @@
 import type { Course } from "../../types/course";
+import { formatScore } from "../../utils/formatScore";
 type ChatInput = {
   question: string;
   target: string;
@@ -20,7 +21,7 @@ export async function getDemoReply({
     const remaining = summary.totalRequiredCredits - summary.accumulatedCredits;
     if (remaining <= 0) return "Không còn tín chỉ trong phép tính dự kiến. Điều kiện tốt nghiệp cần được đối chiếu với chương trình đào tạo và kết quả chính thức.";
     const needed = (+target * summary.totalRequiredCredits - summary.cumulativeGpa * summary.accumulatedCredits) / remaining;
-    return `Theo dữ liệu học vụ đang có: GPA tích lũy ${summary.cumulativeGpa}, đã hoàn thành ${summary.accumulatedCredits}/${summary.totalRequiredCredits} tín chỉ. ${needed > 4 ? "Mục tiêu này vượt khả năng đạt được chỉ bằng các tín chỉ còn lại." : needed <= 0 ? "GPA hiện tại đã đáp ứng mức mục tiêu trong phép tính dự kiến." : `GPA trung bình cần đạt cho ${remaining} tín chỉ còn lại là ${needed.toFixed(2)}/4.00.`} Đây là ước tính; chưa xét học cải thiện và các điều kiện tốt nghiệp khác.`;
+    return `Theo dữ liệu học vụ đang có: GPA tích lũy ${formatScore(summary.cumulativeGpa)}, đã hoàn thành ${summary.accumulatedCredits}/${summary.totalRequiredCredits} tín chỉ. ${needed > 4 ? "Mục tiêu này vượt khả năng đạt được chỉ bằng các tín chỉ còn lại." : needed <= 0 ? "GPA hiện tại đã đáp ứng mức mục tiêu trong phép tính dự kiến." : `GPA trung bình cần đạt cho ${remaining} tín chỉ còn lại là ${formatScore(Number(needed.toFixed(6)))}/4.00.`} Đây là ước tính; chưa xét học cải thiện và các điều kiện tốt nghiệp khác.`;
   }
   if (/lịch/i.test(q))
     return `Bạn đã đăng ký ${selected.length} học phần (${credits} tín chỉ). ${selected.map((c) => `${c.name}: thứ ${c.day}, tiết ${c.start}-${c.end}`).join("; ")}.`;

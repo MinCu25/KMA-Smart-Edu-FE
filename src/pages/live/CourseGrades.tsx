@@ -1,6 +1,7 @@
 import { announce, beginOperation } from "../../utils/notifications";
 import { ApiError } from "../../services/api/httpClient";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { formatScore } from "../../utils/formatScore";
 import { canEnterScores, checkGradeFile } from "./gradeFeedback";
 import { useCallback, useState } from "react";
 import {
@@ -20,9 +21,6 @@ import {
 import "./course-grades.css";
 
 const formatCount = new Intl.NumberFormat("vi-VN");
-const formatScore = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 3,
-});
 
 export function CourseGrades() {
   const request = useLiveRequest();
@@ -268,17 +266,11 @@ export function CourseGrades() {
                       </span>,
                       row.fullName,
                       <span className="course-grade-score">
-                        {row.finalExamScore == null
-                          ? "—"
-                          : formatScore.format(row.finalExamScore)}
+                        {formatScore(row.finalExamScore)}
                       </span>,
-                      row.courseScore10 == null
-                        ? "—"
-                        : formatScore.format(row.courseScore10),
+                      formatScore(row.courseScore10),
                       row.courseScoreLetter,
-                      row.courseScore4 == null
-                        ? "—"
-                        : row.courseScore4.toFixed(1),
+                      formatScore(row.courseScore4),
                       row.gradeLocked ? (
                         <span className="course-grade-locked">
                           Đã khóa điểm
@@ -333,11 +325,7 @@ export function CourseGrades() {
                             }}
                             required
                             disabled={busy}
-                            defaultValue={
-                              row.finalExamScore == null
-                                ? ""
-                                : formatScore.format(row.finalExamScore)
-                            }
+                            defaultValue={formatScore(row.finalExamScore, "")}
                           />
                           <button className="btn" disabled={busy || verification}>
                             Lưu

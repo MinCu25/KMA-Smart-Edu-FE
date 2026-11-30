@@ -3,7 +3,7 @@
 .student-portal .academic-nav button:disabled { color:#e0bcc2; cursor:not-allowed; }
 .student-portal .academic-account strong,.student-portal .academic-account small { display:block; }
 .student-portal .card { margin-bottom:24px; }
-.student-portal .card-heading h2 { color:#751324; font-family:"Noto Serif",Georgia,serif; }
+.student-portal .card-heading h2 { color:#751324; font-family:inherit; }
 .student-portal .empty-state { padding:48px 20px; color:#657080; font-size:13px; line-height:1.8; }
 .student-portal .management-toolbar { display:flex; gap:16px; flex-wrap:wrap; padding-bottom:20px; }
 .student-portal .management-toolbar label { min-width:180px; }
@@ -27,7 +27,7 @@
   height: 100%;
   min-height: 0;
 }
-.student-portal #student-content h1 {font:700 clamp(1.65rem,3vw,2.25rem)/1.2 Georgia,serif;color:#52192b;margin:0 0 18px;}
+.student-portal #student-content h1 {font:700 clamp(1.65rem,3vw,2.25rem)/1.2 var(--font-app);color:#52192b;margin:0 0 18px;}
 .student-portal #student-content .card {border-radius:12px;padding:clamp(16px,2.5vw,28px);margin-bottom:16px;min-width:0;}
 .student-portal #student-content .card-heading h2 {font:650 1.12rem/1.4 inherit;font-family:inherit;font-size:1.12rem;color:#263449;}
 .student-portal #student-content select {max-width:30rem;}

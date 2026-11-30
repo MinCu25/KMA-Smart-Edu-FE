@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./portal-dialog.css";
 
@@ -11,6 +11,7 @@ export function PortalDialog({
   busy = false,
   wide = false,
   className = "",
+  dialogRef,
 }: {
   title: string;
   subtitle?: string;
@@ -19,14 +20,16 @@ export function PortalDialog({
   busy?: boolean;
   wide?: boolean;
   className?: string;
+  dialogRef?: RefObject<HTMLDialogElement | null>;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const localRef = useRef<HTMLDialogElement>(null);
+  const ref = dialogRef ?? localRef;
   const titleId = useId();
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
     return () => dialog?.close();
-  }, []);
+  }, [ref]);
 
   function close() {
     if (!busy) closePortalDialog(ref.current, onClose);

@@ -1,4 +1,7 @@
-import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
+import {
+  failureNotice,
+  notifyOperationFailure,
+} from "../../utils/operationFeedback";
 import { removeNotification } from "../../utils/notifications";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
@@ -7,7 +10,14 @@ import { catalog, names, labels, type Row, type Action } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { ActionForm, fieldType, show } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
-import type { PageResponse } from "../../services/api/backendContract";
+import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
+import { PortalDialog } from "../../components/common/PortalDialog";
+import { TableSkeleton } from "../../components/common/Skeleton";
+import type {
+  LecturerDetailResponse,
+  LecturerSimpleResponse,
+  PageResponse,
+} from "../../services/api/backendContract";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./directory-filters.css";
 import {
@@ -33,12 +43,72 @@ const headings: Record<string, [string, string]> = {
 };
 const short: Record<string, string> = {
   studentUpdate: "Sửa",
+  lecturerUpdate: "Cập nhật hồ sơ",
   subjectUpdate: "Sửa",
   subjectSetPrerequisites: "Tiên quyết",
   subjectDelete: "Xóa",
   semesterUpdate: "Cập nhật",
   moduleClassUpdate: "Đổi sức chứa",
 };
+
+function ProfileDetails({ row, lecturer }: { row: Row; lecturer: boolean }) {
+  const section = (title: string, keys: string[]) => ({
+    title,
+    items: keys.map((key): [string, string] => [
+      names[key],
+      show(key, row[key]),
+    ]),
+  });
+  const status = lecturer ? row.status : row.activityStatus;
+  return (
+    <DirectoryProfile
+      kind={lecturer ? "lecturer" : "student"}
+      name={show("fullName", row.fullName)}
+      code={show(
+        lecturer ? "lecturerCode" : "studentCode",
+        lecturer ? row.lecturerCode : row.studentCode,
+      )}
+      status={show("status", status)}
+      active={status === "ACTIVE" || status === "STUDYING"}
+      sections={[
+        section("Thông tin cá nhân", ["dateOfBirth", "citizenId"]),
+        section("Liên hệ", ["email", "phone"]),
+        lecturer
+          ? section("Công tác", [
+              "facultyName",
+              "facultyCode",
+              "recruitmentYear",
+            ])
+          : section("Học vụ", [
+              "majorName",
+              "cohortCode",
+              "className",
+              "trainingType",
+              "entranceScore",
+              "targetGpa",
+              ...("semesterTargetGpa" in row ? ["semesterTargetGpa"] : []),
+            ]),
+        ...(!lecturer
+          ? [
+              section("Hồ sơ sinh viên", [
+                "academicWarningStatus",
+                "academicWarningReason",
+                "statusReason",
+                "createdAt",
+              ]),
+            ]
+          : []),
+      ]}
+      teachingSubjects={
+        lecturer
+          ? ((row.teachingSubjects as
+              LecturerDetailResponse["teachingSubjects"] | undefined) ?? [])
+          : undefined
+      }
+    />
+  );
+}
+
 function enabled(a: Action, row: Row) {
   if (
     a.op.startsWith("moduleClass") &&
@@ -68,6 +138,8 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
     [action, setAction] = useState<Action>(),
     [id, select] = useState<number>(),
     [detailError, setDetailError] = useState("");
+  const [detailRevision, retryDetail] = useState(0);
+  const [formBusy, setFormBusy] = useState(false);
   const noticeScope = useRef({ index, query });
   noticeScope.current = { index, query };
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
@@ -95,13 +167,26 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   }, [page, request]);
   const dialog = useRef<HTMLDialogElement>(null),
     modal = !!(id || action);
+  const profileDialog = page === "teachers" || (page === "admin" && !action);
   useEffect(() => {
-    if (modal) dialog.current?.showModal();
-  }, [modal]);
-  function fetchList(targetPage = index) {
+    if (modal && !profileDialog) dialog.current?.showModal();
+  }, [modal, profileDialog]);
+  async function fetchList(targetPage = index) {
     const q = new URLSearchParams(query);
     q.set("page", String(targetPage));
     q.set("size", "10");
+    if (page === "teachers") {
+      const response = await request<PageResponse<LecturerSimpleResponse>>(
+        "lecturersSearch",
+        undefined,
+        undefined,
+        q,
+      );
+      return {
+        ...response,
+        content: response.content.map((lecturer) => ({ ...lecturer })),
+      };
+    }
     return request<PageResponse<Row>>(s.list, undefined, undefined, q);
   }
   useEffect(() => {
@@ -132,7 +217,13 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
     let active = true;
     let toastId: string | undefined;
     setDetailError("");
-    request<Row>(s.detail, id)
+    const detail =
+      page === "teachers"
+        ? request<LecturerDetailResponse>("lecturerGet", id).then(
+            (lecturer) => ({ ...lecturer }),
+          )
+        : request<Row>(s.detail, id);
+    detail
       .then((r) => {
         if (active) setRow(r);
       })
@@ -145,20 +236,49 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
       active = false;
       if (toastId) removeNotification(toastId);
     };
-  }, [request, s, id]);
+  }, [request, s, id, page, detailRevision]);
   function open(r: Row, a?: Action) {
     setRow(undefined);
     setDetailError("");
     select(Number(r.id));
     setAction(a);
   }
+  function clearDialog() {
+    select(undefined);
+    setRow(undefined);
+    setAction(undefined);
+    setDetailError("");
+    setFormBusy(false);
+  }
   function close() {
-    closePortalDialog(dialog.current, () => {
-      select(undefined);
-      setRow(undefined);
-      setAction(undefined);
-      setDetailError("");
-    });
+    closePortalDialog(dialog.current, clearDialog);
+  }
+  async function refreshAfterAction() {
+    try {
+      let loaded = await fetchList();
+      if (index && index >= loaded.totalPages) {
+        const next = Math.max(0, loaded.totalPages - 1);
+        loaded = await fetchList(next);
+        if (
+          noticeScope.current.index === index &&
+          noticeScope.current.query === query
+        )
+          setIndex(next);
+      }
+      if (
+        noticeScope.current.index === index &&
+        noticeScope.current.query === query
+      ) {
+        setResult(loaded);
+        setError("");
+      }
+      return true;
+    } catch {
+      setError("Dữ liệu danh sách chưa được cập nhật.");
+      return false;
+    } finally {
+      close();
+    }
   }
   const cols = s.columns.split(" "),
     applied = new URLSearchParams(query);
@@ -357,7 +477,9 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
                               : page === "classes"
                                 ? "Nhập mã lớp hoặc tên học phần…"
                                 : "Nhập mã hoặc tên học phần…"
-                        : undefined
+                        : k === "facultyCode"
+                          ? "Ví dụ CNTT"
+                          : undefined
                     }
                   />
                 )}
@@ -468,7 +590,52 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
           <Pager total={result.totalElements} page={index} setPage={setIndex} />
         )}
       </section>
-      {modal && (
+      {modal && profileDialog && (
+        <PortalDialog
+          dialogRef={dialog}
+          className="directory-profile-dialog"
+          title={
+            action?.title ??
+            (page === "teachers" ? "Chi tiết giảng viên" : "Chi tiết sinh viên")
+          }
+          subtitle={
+            action?.op === "lecturerUpdate" && row
+              ? `${row.fullName} · ${row.lecturerCode}`
+              : undefined
+          }
+          busy={formBusy}
+          onClose={clearDialog}
+        >
+          {id && !row ? (
+            detailError ? (
+              <>
+                <p role="alert">{detailError}</p>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => retryDetail((value) => value + 1)}
+                >
+                  Thử lại
+                </button>
+              </>
+            ) : (
+              <TableSkeleton rows={3} columns={2} />
+            )
+          ) : action ? (
+            <ActionForm
+              action={action}
+              row={row}
+              cancel={close}
+              done={refreshAfterAction}
+              showTitle={false}
+              onBusyChange={setFormBusy}
+            />
+          ) : row ? (
+            <ProfileDetails row={row} lecturer={page === "teachers"} />
+          ) : null}
+        </PortalDialog>
+      )}
+      {modal && !profileDialog && (
         <dialog
           className={`dialog record-dialog live-dialog${action && action.op === s.create?.op ? " academic-create-dialog" : ""}`}
           ref={dialog}
@@ -490,26 +657,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               action={action}
               row={row}
               cancel={close}
-              done={async () => {
-                try {
-                  let loaded = await fetchList();
-                  if (index && index >= loaded.totalPages) {
-                    const next = Math.max(0, loaded.totalPages - 1);
-                    loaded = await fetchList(next);
-                    if (noticeScope.current.index === index && noticeScope.current.query === query) setIndex(next);
-                  }
-                  if (noticeScope.current.index === index && noticeScope.current.query === query) {
-                    setResult(loaded);
-                    setError("");
-                  }
-                  return true;
-                } catch {
-                  setError("Dữ liệu danh sách chưa được cập nhật.");
-                  return false;
-                } finally {
-                  close();
-                }
-              }}
+              done={refreshAfterAction}
             />
           ) : (
             <>

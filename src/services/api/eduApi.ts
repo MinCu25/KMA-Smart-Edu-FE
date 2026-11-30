@@ -3,6 +3,7 @@
  * UI data sources must be switched as a whole after missing endpoints are supplied.
  */
 import type * as D from "../../types/dto";
+import type { LecturerDetailResponse, LecturerSearchRequest, LecturerSimpleResponse } from "./apiContract";
 import { apiRequest, ApiError } from "./httpClient";
 import { semesterFormName } from "../../utils/semesterValidation";
 export function semesterWireName(display: string) {
@@ -157,20 +158,20 @@ export function createEduApi(options: {
         }),
     },
     lecturers: {
-      search: (r: D.LecturerSearchRequest & { page?: number; size?: number }) =>
-        data<D.PageResponse<D.LecturerResponse>>(
+      search: (r: LecturerSearchRequest) =>
+        data<D.PageResponse<LecturerSimpleResponse>>(
           "/lecturers" +
-            query(r, [
+            query({ ...r, facultyCode: r.facultyCode?.trim() }, [
               "keyword",
               "lecturerCode",
               "fullName",
-              "facultyId",
+              "facultyCode",
               "status",
               ...pageKeys,
             ]),
         ),
       detail: (lecturerId: number) =>
-        data<D.LecturerResponse>(`/lecturers/${id(lecturerId)}`),
+        data<LecturerDetailResponse>(`/lecturers/${id(lecturerId)}`),
     },
     subjects: {
       search: (r: D.SubjectSearchRequest) =>

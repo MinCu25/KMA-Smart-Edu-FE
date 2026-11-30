@@ -3,6 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useManagement } from "../../context/ManagementContext";
 import { EditForm, str, type Field } from "./AcademicUI";
 import { studentView } from "../../services/adapters";
+import { formatTargetGpaInput } from "../../utils/profileValidation";
 import { createStudent, updateStudent } from "../../services/mock/dtoService";
 import type { Student } from "../../types/student";
 import type {
@@ -79,10 +80,7 @@ export function StudentForm({
           {
             key: "targetGpa",
             label: "GPA mục tiêu",
-            type: "number",
-            min: 0,
-            max: 4,
-            step: "0.01",
+            type: "target-gpa",
             value: d.targetGpa ?? "",
           },
         ]
@@ -162,7 +160,9 @@ export function StudentForm({
         if (d) {
           const request: UpdateStudentRequest = {
             ...common,
-            targetGpa: str(f, "targetGpa") ? +str(f, "targetGpa") : undefined,
+            targetGpa: str(f, "targetGpa")
+              ? Number(formatTargetGpaInput(str(f, "targetGpa")))
+              : undefined,
             statusReason: str(f, "reason"),
           };
           next = studentView({

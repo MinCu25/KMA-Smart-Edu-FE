@@ -11,12 +11,12 @@ import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
 import {
   EditForm,
-  Detail,
   Pager,
   personFields,
   faculties,
   str,
 } from "../../components/academic-admin/AcademicUI";
+import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
 import type { CreateLecturerRequest } from "../../types/dto";
 export default function TeachersPage() {
   const a = useAcademic(),
@@ -38,6 +38,7 @@ export default function TeachersPage() {
   function editEmail(t: LecturerResponse) {
     setDialog({
       title: `Cập nhật email · ${t.lecturerCode}`,
+      className: "directory-demo-dialog",
       content: (
         <EditForm
           fields={[
@@ -86,6 +87,7 @@ export default function TeachersPage() {
   function add() {
     setDialog({
       title: "Thêm mới giảng viên",
+      className: "directory-demo-dialog",
       content: (
         <EditForm
           fields={personFields}
@@ -249,12 +251,18 @@ export default function TeachersPage() {
                       className="text-link"
                       onClick={() =>
                         setDialog({
-                          title: `Hồ sơ ${t.lecturerCode}`,
+                          title: "Chi tiết giảng viên",
+                          className: "directory-demo-dialog",
                           content: (
                             <>
-                              <Detail
-                                items={[
-                                  ["Họ và tên", t.fullName],
+                              <DirectoryProfile
+                                kind="lecturer"
+                                name={t.fullName}
+                                code={t.lecturerCode}
+                                status={t.status === "ACTIVE" ? "Đang hoạt động" : "Ngừng hoạt động"}
+                                active={t.status === "ACTIVE"}
+                                sections={[
+                                  { title: "Thông tin cá nhân và liên hệ", items: [
                                   [
                                     "Ngày sinh",
                                     a.people[t.lecturerCode]?.dateOfBirth,
@@ -262,17 +270,14 @@ export default function TeachersPage() {
                                   ["CCCD", a.people[t.lecturerCode]?.citizenId],
                                   ["Email", t.email],
                                   ["Số điện thoại", t.phone],
+                                  ] },
+                                  { title: "Công tác và tài khoản", items: [
                                   ["Khoa", t.facultyName],
-                                  [
-                                    "Trạng thái",
-                                    t.status === "ACTIVE"
-                                      ? "Đang hoạt động"
-                                      : "Ngừng hoạt động",
-                                  ],
                                   [
                                     "Email cấp tài khoản",
                                     a.people[t.lecturerCode]?.emailStatus,
                                   ],
+                                  ] },
                                 ]}
                               />
                               <ResendAccountEmail username={t.lecturerCode} />

@@ -6,7 +6,7 @@ import { ApiError, backendEnabled } from "../../services/api/httpClient";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
 import { useLiveRequest } from "../live/client";
-import { useLiveData, useScopeNotice } from "../live/LiveData";
+import { useLiveData } from "../live/LiveData";
 import { logFrontendEvent } from "../../utils/logger";
 import { removeNotification } from "../../utils/notifications";
 import "./advisor-page.css";
@@ -26,7 +26,6 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
     [request],
   );
   const overview = useLiveData(backendEnabled ? load : undefined);
-  useScopeNotice(overview?.data?.scopeNotice, "advisor");
   const publishProfile = useCallback(() => {
     if (!backendEnabled) return;
     const data = overview?.data;

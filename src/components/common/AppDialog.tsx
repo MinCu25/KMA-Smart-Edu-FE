@@ -47,7 +47,7 @@ export function AppDialog() {
     >
       <section
         ref={panel}
-        className="dialog"
+        className={["dialog", dialog.className].filter(Boolean).join(" ")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"

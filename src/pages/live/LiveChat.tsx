@@ -1,4 +1,5 @@
 import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { formatScore } from "../../utils/formatScore";
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -174,7 +175,6 @@ export function LiveChat({
             messageId: `user-${response.messageId}`,
             role: "USER",
             content: question,
-            intent: null,
             citations: [],
             sentAt: null,
           },
@@ -558,12 +558,12 @@ export function LiveChat({
                     <dl>
                       <div>
                         <dt>GPA tích lũy</dt>
-                        <dd>{profile.data.cumulativeGpa?.toFixed(2) ?? "—"}</dd>
+                        <dd>{formatScore(profile.data.cumulativeGpa)}</dd>
                       </div>
                       <div>
                         <dt>GPA mục tiêu</dt>
                         <dd>
-                          {profile.data.student.targetGpa?.toFixed(2) ?? "—"}
+                          {formatScore(profile.data.student.targetGpa)}
                         </dd>
                       </div>
                       <div>

@@ -5,11 +5,12 @@ import { useAuth } from "../../context/AuthContext";
 import { useAcademic } from "../../context/AcademicContext";
 import { useManagement } from "../../context/ManagementContext";
 import {
-  Detail,
   EditForm,
   Pager,
   str,
 } from "../../components/academic-admin/AcademicUI";
+import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
+import { formatScore } from "../../utils/formatScore";
 import { studentView } from "../../services/adapters";
 import { Badge, Card } from "../../components/common";
 import { useStudentManagement } from "../../hooks/useStudentManagement";
@@ -169,12 +170,17 @@ export default function StudentsPage() {
                         onClick={() =>
                           setDialog({
                             title: "Thông tin sinh viên",
+                            className: "directory-demo-dialog",
                             content: (
                               <>
-                                <Detail
-                                  items={[
-                                    ["MSSV", s.id],
-                                    ["Họ tên", s.name],
+                                <DirectoryProfile
+                                  kind="student"
+                                  name={s.name}
+                                  code={s.id}
+                                  status={s.status}
+                                  active={s.dto.activityStatus === "STUDYING"}
+                                  sections={[
+                                    { title: "Thông tin cá nhân và liên hệ", items: [
                                     ["Ngày sinh", s.dto.dateOfBirth],
                                     [
                                       "CCCD",
@@ -183,17 +189,20 @@ export default function StudentsPage() {
                                     ],
                                     ["Email", s.dto.email],
                                     ["Số điện thoại", s.dto.phone],
+                                    ] },
+                                    { title: "Học vụ", items: [
                                     ["Ngành", s.major],
                                     ["Khóa", s.cohort],
                                     ["Lớp hành chính", s.className],
                                     ["Hệ đào tạo", s.dto.trainingType],
-                                    ["Điểm đầu vào", s.dto.entranceScore],
-                                    ["GPA mục tiêu", s.dto.targetGpa],
+                                    ["Điểm đầu vào", formatScore(s.dto.entranceScore)],
+                                    ["GPA mục tiêu", formatScore(s.dto.targetGpa)],
                                     [
                                       "Cảnh báo học vụ",
                                       s.dto.academicWarningStatus,
                                     ],
-                                    ["Trạng thái", s.status],
+                                    ] },
+                                    { title: "Hồ sơ và tài khoản", items: [
                                     ["Lý do", s.dto.statusReason],
                                     ["Ngày tạo hồ sơ", s.dto.createdAt],
                                     [
@@ -206,6 +215,7 @@ export default function StudentsPage() {
                                       "Email cấp tài khoản",
                                       a.people[s.id]?.emailStatus,
                                     ],
+                                    ] },
                                   ]}
                                 />
                                 <ResendAccountEmail username={s.id} />

@@ -1,10 +1,5 @@
+import { formatScore } from "../../utils/formatScore";
 import "./transcript-score.css";
-
-const scoreFormat = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 20,
-  useGrouping: false,
-});
 
 // The default enrollment.grading.grade-scale in application.yaml.
 const score10Bands = [
@@ -32,8 +27,7 @@ export function TranscriptScore({
   band?: string | null;
 }) {
   if (value == null) return <>—</>;
-  const numeric = typeof value === "number" || /^\d+(?:\.\d+)?$/.test(value);
-  const display = numeric ? scoreFormat.format(Number(value)) : value;
+  const display = formatScore(value, typeof value === "string" && value.trim() ? value : "—");
   if (!band) return <>{display}</>;
   return (
     <span className="transcript-score" data-grade={band}>

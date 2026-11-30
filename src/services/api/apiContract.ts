@@ -5,6 +5,8 @@
  * Kiểu dữ liệu không phải runtime validator và không tự gửi request/lưu token.
  */
 
+import type { ChatHistoryMessageResponse } from "../../../docs/fe-api-contract";
+
 export type ID = number; // JSON number của Java Long; không dùng username thay ID.
 export type LocalDate = string; // yyyy-MM-dd, giữ nguyên ngày, không đổi timezone.
 export type LocalDateTime = string; // ISO không có Z; audit createdAt/updatedAt theo UTC, các mốc khác theo giờ Việt Nam.
@@ -428,58 +430,15 @@ export interface AdmissionNotificationDetailResponse {
   updatedAt: Nullable<LocalDateTime>; // Metadata UTC.
 }
 
-// People — giảng viên
-export interface LecturerSearchRequest extends PageQuery {
-  // page/size thuộc request query, mặc định 0/20; service kiểm tra page>=0, size>=1.
-  keyword?: string;
-  lecturerCode?: string;
-  fullName?: string;
-  facultyId?: ID;
-  status?: LecturerStatus; // Trạng thái hồ sơ giảng viên; bỏ tham số lấy cả ACTIVE/INACTIVE.
-}
-export interface LecturerResponse {
-  id: ID; // Lecturer ID, không phải User ID.
-  lecturerCode: string;
-  fullName: string;
-  email: Nullable<string>;
-  phone: Nullable<string>;
-  dateOfBirth: Nullable<LocalDate>;
-  citizenId: Nullable<string>;
-  facultyId: Nullable<ID>;
-  facultyName: Nullable<string>;
-  recruitmentYear: Nullable<number>; // Dữ liệu cũ chưa biết năm giữ null.
-  teachingSubjects: SubjectSimpleResponse[]; // Giữ tên môn lịch sử đã ngừng/ẩn; hồ sơ cũ chưa có môn trả [].
-  status: LecturerStatus;
-}
-export interface CreateLecturerRequest {
-  fullName: string; // Không blank, <= 255.
-  dateOfBirth: LocalDate; // Bắt buộc, ngày quá khứ.
-  email: string; // Email hợp lệ, <= 255.
-  phone?: Nullable<string>; // <= 255.
-  citizenId?: Nullable<string>; // <=255 trước chuẩn hóa; nếu có phải đúng 12 chữ số sau bỏ whitespace.
-  facultyId: ID; // Khoa ACTIVE/chưa xóa; tên khoa cần có tiền tố trong people.faculty-code-prefixes.
-  recruitmentYear: number; // Bắt buộc, năm bốn chữ số 1000..9999; không tự lấy năm hiện tại.
-  teachingSubjectIds: ID[]; // Ít nhất một ID dương, không null; trùng ID được gộp, môn phải ACTIVE/chưa xóa.
-  reason: string; // Không blank, <= 500.
-}
-export interface UpdateLecturerRequest {
-  // Tương ứng UpdateLecturerProfileRequest Java; PUT theo Lecturer ID, không nhận field ngoài danh sách này.
-  // Bỏ field/null giữ nguyên, {} không đổi dữ liệu nghiệp vụ; vẫn cần JWT/User/phiên hợp lệ.
-  fullName?: Nullable<string>; // Không blank, <=255 trước trim.
-  dateOfBirth?: Nullable<LocalDate>; // Ngày trong quá khứ.
-  email?: Nullable<string>; // Chuẩn hóa trim/lowercase, <=255; chuỗi rỗng/trắng xóa User.email.
-  phone?: Nullable<string>; // <=255 trước trim; chuỗi trắng thành chuỗi rỗng.
-  citizenId?: Nullable<string>; // Đúng 12 chữ số sau bỏ whitespace; chuỗi trắng không hợp lệ.
-  teachingSubjectIds?: Nullable<ID[]>; // Thay toàn bộ tập môn; [] bị từ chối, từng ID dương/không null.
-  // ID lặp được gộp, mọi môn phải ACTIVE/chưa xóa; bỏ/null giữ cả môn lịch sử đã ngừng/ẩn.
-  reason?: Nullable<string>; // <=500 trước trim, tùy chọn; không dùng statusReason của sinh viên.
-}
-export interface CreateLecturerResponse {
-  lecturer: LecturerResponse;
-  warnings: string[];
-  notificationStatus: AccountNotificationStatus;
-  notificationError: Nullable<string>;
-}
+// People — hợp đồng live, tách khỏi DTO của chế độ demo.
+export type {
+  LecturerSearchRequest,
+  LecturerSimpleResponse,
+  LecturerDetailResponse,
+  CreateLecturerRequest,
+  UpdateLecturerRequest,
+  CreateLecturerResponse,
+} from "../../../docs/fe-api-contract";
 // Tạo SV đơn lẻ/GV kiểm tra User/phiên từ principal, chỉ gửi một lần sau commit.
 // Kết quả gửi chỉ có trong response create, không lưu lâu dài; không có resend/retry.
 // Bản ghi/API trạng thái thông báo nhập học vẫn giữ riêng để vận hành retry.
@@ -1045,8 +1004,16 @@ export interface RoomResponse {
   status: RoomStatus;
 }
 
-// AI — tra cứu quy chế, lịch sử cá nhân và quản trị nguồn; chưa có streaming/công cụ dữ liệu cá nhân/UC-30.
-export type AiIntent = "KNOWLEDGE" | "OUT_OF_SCOPE";
+// AI — hội thoại SSE, lịch sử cá nhân và quản trị nguồn.
+export type {
+  AcademicProgressResponse,
+  AdvisorChatRequest,
+  AdvisorSseEvent,
+  AdvisorMessagePayloadResponse,
+  ChatResponse,
+  ChatHistoryMessageResponse,
+  GraduationGoalResponse,
+} from "../../../docs/fe-api-contract";
 export type KnowledgeSourceStatus = "PROCESSING" | "ACTIVE" | "INACTIVE" | "FAILED" | "DELETED";
 export interface ChatRequest {
   message: string; // Không blank, tối đa 2.000 ký tự.
@@ -1060,21 +1027,6 @@ export interface CitationResponse {
   pageNumber: Nullable<number>;
   snippet: Nullable<string>; // Null khi nguồn không còn khả dụng.
   sourceAvailable: boolean; // FE giữ câu trả lời, đánh dấu nguồn không còn khả dụng khi false.
-}
-export interface ChatResponse {
-  sessionId: string;
-  messageId: string;
-  content: string;
-  intent: AiIntent;
-  citations: CitationResponse[];
-}
-export interface ChatHistoryMessageResponse {
-  messageId: string;
-  role: "USER" | "ASSISTANT";
-  content: string;
-  intent: Nullable<AiIntent>; // Tin nhắn người dùng cũ có thể chưa lưu intent.
-  sentAt: Nullable<LocalDateTime>;
-  citations: CitationResponse[];
 }
 export interface ChatSessionSummaryResponse {
   sessionId: string;

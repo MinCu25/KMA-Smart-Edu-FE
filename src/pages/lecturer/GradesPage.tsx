@@ -15,6 +15,7 @@ import { useUI } from "../../context/UIContext";
 import { demoRosters } from "../../data/mock/management";
 import type { Grade } from "../../types/management";
 import { exportCsv } from "../../utils/exportCsv";
+import { formatScore } from "../../utils/formatScore";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
 export default function GradesPage() {
   const { data: academicData } = useAcademic();
@@ -112,6 +113,11 @@ export default function GradesPage() {
     }
     const before = grades[selected] ?? {};
     setGrades((old) => ({ ...old, [selected]: values }));
+    setDrafts((old) => {
+      const next = { ...old };
+      delete next[selected];
+      return next;
+    });
     log(
       `Giảng viên ${lecturerCode ?? ""}`,
       "Lưu điểm quá trình",
@@ -137,8 +143,8 @@ export default function GradesPage() {
               ...roster.map((s) => [
                 s.id,
                 s.name,
-                scores[selected]?.[s.id]?.tp1 ?? "",
-                scores[selected]?.[s.id]?.tp2 ?? "",
+                formatScore(scores[selected]?.[s.id]?.tp1, ""),
+                formatScore(scores[selected]?.[s.id]?.tp2, ""),
                 scores[selected]?.[s.id]?.note ?? "",
               ]),
             ])
@@ -238,7 +244,9 @@ export default function GradesPage() {
                           step="0.1"
                           placeholder={key === "note" ? "Ghi chú…" : "—"}
                           disabled={readonly}
-                          value={values[s.id]?.[key] ?? ""}
+                          value={key === "note" || (!readonly && drafts[selected]?.[s.id])
+                            ? values[s.id]?.[key] ?? ""
+                            : formatScore(values[s.id]?.[key], "")}
                           onChange={(e) => update(s.id, key, e.target.value)}
                         />
                         {attempted &&

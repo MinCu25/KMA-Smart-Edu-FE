@@ -11,7 +11,7 @@
 .course-grades .course-grade-heading h1 {
   margin: 0 0 1.25rem;
   color: #741426;
-  font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+  font-family: var(--font-app);
   font-size: clamp(1.45rem, 2.6vw, 2rem);
   font-weight: 700;
   line-height: 1.4;

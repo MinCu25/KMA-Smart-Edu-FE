@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ClipboardList,
   Download,
@@ -7,6 +7,7 @@ import {
   Plus,
 } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
+import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { useUI } from "../../context/UIContext";
 import { beginOperation } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
@@ -52,6 +53,7 @@ export function Admission() {
   const [newCohort, setNewCohort] = useState<CohortResponse>();
   const [catalogRevision, refreshCatalog] = useState(0);
   const [scopeRevision, refreshScope] = useState(0);
+  const [applicantsRevision, refreshApplicants] = useState(0);
   const [savedPlan, setSavedPlan] = useState<AdmissionPlanResponse>();
   const [confirmation, setConfirmation] =
     useState<AdmissionConfirmationResponse>();
@@ -96,6 +98,20 @@ export function Admission() {
   );
   const lookup = useLiveData(hasScope ? loadPlan : undefined, scopeRevision);
   const plan = savedPlan ?? lookup?.data?.plan;
+  const applicantsLookup = useLiveData(
+    panel === "applicants" ? loadPlan : undefined,
+    applicantsRevision,
+  );
+  const refreshedPlan = applicantsLookup?.data?.plan;
+  const applicantsPlan = refreshedPlan && plan?.id === refreshedPlan.id && plan.revision > refreshedPlan.revision
+    ? plan
+    : refreshedPlan;
+  useEffect(() => {
+    if (refreshedPlan)
+      setSavedPlan((current) => current?.id === refreshedPlan.id && current.revision > refreshedPlan.revision
+        ? current
+        : refreshedPlan);
+  }, [refreshedPlan]);
   const shownCapacity =
     plan?.capacity ?? (!hasScope || plan === null ? capacity?.data : undefined);
   const cohort = cohortOptions.find(({ id }) => String(id) === cohortId);
@@ -108,6 +124,7 @@ export function Admission() {
 
   function open(next?: Panel) {
     setError(undefined);
+    if (next === "applicants") refreshApplicants((value) => value + 1);
     setPanel(next);
   }
 
@@ -343,8 +360,7 @@ export function Admission() {
               aria-haspopup="dialog"
               onClick={() => open("delivery")}
             >
-              <Mail size={16} aria-hidden="true" /> Tiến độ và chi tiết thông
-              báo
+              <Mail size={16} aria-hidden="true" /> Xem tiến độ chi tiết thông báo
             </button>
           </div>
           {plan.canSelectScenario && plan.scenarios.length > 0 && (
@@ -435,6 +451,7 @@ export function Admission() {
           busy={busy}
           onClose={() => open()}
           wide={panel === "applicants" || panel === "delivery"}
+          className={panel === "applicants" || panel === "delivery" ? "admission-data-dialog" : ""}
         >
           <fieldset className="admission-dialog-fields" disabled={busy}>
             {Object.keys(errorMap(error)).length > 0 && (
@@ -539,16 +556,36 @@ export function Admission() {
                 </div>
               </form>
             )}
-            {panel === "applicants" && plan && (
-              <AdmissionApplicants
-                plan={plan}
-                run={run}
-                onUpdate={(updated) => {
-                  setSavedPlan(updated);
-                  setConfirmation(undefined);
-                }}
-                clearError={() => setError(undefined)}
-              />
+            {panel === "applicants" && (
+              applicantsPlan ? (
+                <AdmissionApplicants
+                  plan={applicantsPlan}
+                  run={run}
+                  onUpdate={(updated) => {
+                    setSavedPlan(updated);
+                    setConfirmation(undefined);
+                  }}
+                  clearError={() => setError(undefined)}
+                />
+              ) : applicantsLookup?.error || applicantsLookup?.data ? (
+                <div className="admission-note" role="status">
+                  <p>{applicantsLookup.error || "Không tìm thấy danh sách nhập học của khóa và ngành này."}</p>
+                  <button type="button" className="btn" onClick={() => refreshApplicants((value) => value + 1)}>Tải lại danh sách</button>
+                </div>
+              ) : (
+                <div className="admission-list-skeleton">
+                  <div aria-hidden="true">
+                    <Skeleton width="8rem" height="2.5rem" />
+                    <Skeleton width="11rem" height="2.5rem" />
+                  </div>
+                  <div className="admission-filters" aria-hidden="true">
+                    <Skeleton height="3rem" />
+                    <Skeleton height="3rem" />
+                    <Skeleton height="3rem" />
+                  </div>
+                  <TableSkeleton rows={5} columns={6} />
+                </div>
+              )
             )}
             {panel === "delivery" && plan && <AdmissionDelivery plan={plan} />}
             {panel === "confirm" && plan && (

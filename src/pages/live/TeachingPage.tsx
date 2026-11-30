@@ -14,6 +14,7 @@ import type {
 } from "../../services/api/backendContract";
 import type { PageProps } from "../../types/navigation";
 import { exportCsv } from "../../utils/exportCsv";
+import { formatScore } from "../../utils/formatScore";
 import { API_URLS } from "../../services/api/backendContract";
 import { useLiveRequest, useLiveSpreadsheet } from "./client";
 import {
@@ -43,9 +44,6 @@ const headers = [
   "Điểm quá trình",
   "Ghi chú",
 ];
-const rosterScoreFormat = new Intl.NumberFormat("vi-VN", {
-  maximumFractionDigits: 3,
-});
 
 export function TeachingPage({
   grading,
@@ -280,7 +278,7 @@ function RosterTable({
                 row.componentScore2,
                 row.processScore,
               ].map((score) =>
-                score == null ? "—" : rosterScoreFormat.format(score),
+                formatScore(score),
               ),
               ...(hasNotes ? [row.note?.trim() || "—"] : []),
             ],
@@ -490,15 +488,13 @@ function ProcessScoreDialog({
                             min="0"
                             max="10"
                             step="0.001"
-                            value={draft?.[key] ?? row[key] ?? ""}
+                            value={draft?.[key] ?? formatScore(row[key], "")}
                             onChange={(e) =>
                               update(row.enrollmentId, key, e.target.value)
                             }
                           />
                         )),
-                        row.processScore == null
-                          ? "—"
-                          : rosterScoreFormat.format(row.processScore),
+                        formatScore(row.processScore),
                         <input
                           aria-label={`Ghi chú · ${row.studentCode}`}
                           maxLength={500}
@@ -532,9 +528,9 @@ function ProcessScoreDialog({
                           ...roster.students.map((row) => [
                             row.studentCode,
                             row.fullName,
-                            row.componentScore1 ?? "",
-                            row.componentScore2 ?? "",
-                            row.processScore ?? "",
+                            formatScore(row.componentScore1, ""),
+                            formatScore(row.componentScore2, ""),
+                            formatScore(row.processScore, ""),
                             row.note,
                           ]),
                         ],

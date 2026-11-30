@@ -10,6 +10,7 @@ import { notifyOperationFailure, UserActionError } from "../../utils/operationFe
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { validateEmail, validatePhone } from "../../utils/profileValidation";
 import { allocateByScore } from "../../utils/academicRules";
+import { formatScore } from "../../utils/formatScore";
 import { exportCsv } from "../../utils/exportCsv";
 import { createStudent } from "../../services/mock/dtoService";
 import { studentView } from "../../services/adapters";
@@ -544,10 +545,10 @@ export default function AdmissionsPage() {
                 <small>
                   Điểm TB:{" "}
                   {groupRows[i].length
-                    ? (
+                    ? formatScore(Number((
                         groupRows[i].reduce((s, r) => s + r.entranceScore, 0) /
                         groupRows[i].length
-                      ).toFixed(2)
+                      ).toFixed(6)))
                     : "—"}
                 </small>
                 {!groupRows[i].length && (
@@ -616,7 +617,7 @@ export default function AdmissionsPage() {
                       )}
                     </td>
                     <td>{r.email}</td>
-                    <td>{r.entranceScore}</td>
+                    <td>{formatScore(r.entranceScore)}</td>
                     <td>
                       {r.errors.length ? (
                         <span className="field-error">

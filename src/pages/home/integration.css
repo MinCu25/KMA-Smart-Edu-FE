@@ -177,7 +177,7 @@
 }
 .eduhub-home .home-access-header h2 {
   color: #48202d;
-  font: 700 clamp(18px, 1.85vw, 22px) / 1.25 var(--serif);
+  font: 700 clamp(18px, 1.85vw, 22px) / 1.25 var(--font-app);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
   text-wrap: balance;

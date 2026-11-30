@@ -1,4 +1,4 @@
-import { API_URLS, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
+import { API_URLS, type AdvisorChatRequest, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
 import { ApiError, apiEventStream, apiRequest } from "./httpClient";
 import { failureNotice } from "../../utils/operationFeedback";
 
@@ -94,13 +94,13 @@ export async function advisorStream(
   const { message } = args;
   if (typeof message !== "string" || !message.trim() || message.length > 2000)
     throw new Error("Câu hỏi phải có từ 1 đến 2.000 ký tự.");
-  const body = JSON.stringify({
+  const body: AdvisorChatRequest = {
     message,
     sessionId: args.sessionId == null ? undefined : stringId(args.sessionId, sessionPattern),
     clientRequestId: stringId(args.clientRequestId, uuidPattern),
-  });
+  };
   return withAccessToken((token) =>
-    apiEventStream(aiBase + "/chat/stream", { method: "POST", body, signal }, token),
+    apiEventStream(aiBase + "/chat/stream", { method: "POST", body: JSON.stringify(body), signal }, token),
   );
 }
 

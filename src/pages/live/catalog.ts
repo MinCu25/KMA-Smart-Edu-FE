@@ -26,6 +26,7 @@ export const names: Record<string, string> = {
   trainingType: "Hệ đào tạo",
   entranceScore: "Điểm xét tuyển",
   targetGpa: "GPA mục tiêu",
+  semesterTargetGpa: "GPA mục tiêu học kỳ",
   className: "Lớp",
   majorName: "Ngành",
   cohortCode: "Khóa",
@@ -36,6 +37,7 @@ export const names: Record<string, string> = {
   totalTeachingPeriods: "Tổng số tiết",
   recruitmentYear: "Năm tuyển dụng",
   facultyId: "ID khoa",
+  facultyCode: "Mã khoa",
   facultyName: "Khoa",
   lecturerCode: "Mã giảng viên",
   subjectCode: "Mã học phần",
@@ -170,7 +172,7 @@ export const catalog: Record<string, Screen> = {
     list: "lecturersSearch",
     detail: "lecturerGet",
     columns: "lecturerCode fullName email phone facultyName status",
-    filters: "keyword lecturerCode fullName facultyId status",
+    filters: "keyword lecturerCode fullName facultyCode status",
     status: "ACTIVE INACTIVE",
     create: act(
       "lecturerCreate",
@@ -180,7 +182,7 @@ export const catalog: Record<string, Screen> = {
     actions: [
       act(
         "lecturerUpdate",
-        "Cập nhật hồ sơ",
+        "Cập nhật hồ sơ giảng viên",
         "fullName dateOfBirth email phone citizenId teachingSubjectIds reason",
       ),
     ],

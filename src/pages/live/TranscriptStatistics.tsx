@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useId, useRef } from "react";
 import { TranscriptScore } from "../../components/common/TranscriptScore";
+import { formatScore } from "../../utils/formatScore";
 import type {
   StudentLearningRecordResponse,
   StudentTranscriptResponse,
@@ -261,7 +262,7 @@ export function TranscriptStatistics({
               <div>
                 <h3>{semesterId ? "GPA học kỳ" : "GPA tích lũy"}</h3>
                 <p>
-                  <strong>{gpa?.toFixed(2) ?? "—"}</strong> / 4.00
+                  <strong>{formatScore(gpa)}</strong> / 4.00
                 </p>
               </div>
             </div>

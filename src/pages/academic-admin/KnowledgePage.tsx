@@ -8,7 +8,6 @@ import {
   deleteKnowledge,
 } from "../../services/academic/integrations";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useUI } from "../../context/UIContext";
 import { useErrorToast } from "../../hooks/useErrorToast";
@@ -77,7 +76,7 @@ export default function KnowledgePage() {
           aria-controls="knowledge-demo-upload-form"
           onClick={() => setUploadOpen((open) => !open)}
         >
-          Thêm tài liệu <ChevronDown size={16} aria-hidden="true" />
+          Thêm tài liệu
         </button>
       </div>
       <section className="card admissions-card">

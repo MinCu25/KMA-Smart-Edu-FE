@@ -7,10 +7,12 @@ import {
   validatePhone,
   normalizePhone,
   validateTarget,
+  formatTargetGpaInput,
 } from "../../utils/profileValidation";
 import { updateStudent } from "../../services/mock/dtoService";
 import { studentView } from "../../services/adapters";
 import { Card } from "../../components/common";
+import { TargetGpaInput, commitTargetGpaInput } from "../../components/common/TargetGpaInput";
 import { useDemoData } from "../../context/DemoDataContext";
 import { beginOperation } from "../../utils/notifications";
 import "./student-profile.css";
@@ -104,15 +106,14 @@ export function ProfileForm({
           : [validatePhone(phone)].filter(Boolean),
     };
   });
-  const targetForm = useFormErrors((f) => ({
-    semesterTargetGpa: f.get("semesterTargetGpa")
-      ? [validateTarget(String(f.get("semesterTargetGpa")))].filter(Boolean)
-      : [],
-    targetGpa:
-      live && !f.get("targetGpa")
-        ? []
-        : [validateTarget(String(f.get("targetGpa") ?? ""))].filter(Boolean),
-  }));
+  const targetForm = useFormErrors((f) => {
+    const graduation = String(f.get("targetGpa") ?? "").trim();
+    const semester = String(f.get("semesterTargetGpa") ?? "").trim();
+    return {
+      targetGpa: graduation || !live ? [validateTarget(graduation)].filter(Boolean) : [],
+      semesterTargetGpa: semester ? [validateTarget(semester)].filter(Boolean) : [],
+    };
+  });
   function fieldError(form: typeof contactForm, name: string) {
     return form.errors[name]?.length ? (
       <div id={`${name}-error`} className="field-error" aria-live="polite">
@@ -212,19 +213,20 @@ export function ProfileForm({
             onSubmit={async (e) => {
               e.preventDefault();
               if (pending || !targetForm.check(e.currentTarget)) return;
-              const data = new FormData(e.currentTarget);
-              const value = String(data.get("targetGpa") ?? "");
-              const semesterValue = data.get("semesterTargetGpa");
-              const hasSemesterValue = typeof semesterValue === "string";
+              const { elements } = e.currentTarget;
+              const graduationInput = elements.namedItem("targetGpa") as HTMLInputElement;
+              const semesterInput = elements.namedItem("semesterTargetGpa") as HTMLInputElement | null;
+              const value = commitTargetGpaInput(graduationInput);
+              const semesterValue = semesterInput ? commitTargetGpaInput(semesterInput) : undefined;
               const operation = beginOperation("Đang lưu GPA mục tiêu…");
               setPending(true);
               try {
-                await saveTarget(value, hasSemesterValue ? semesterValue : undefined);
+                await saveTarget(value, semesterValue);
                 const changes = [];
-                if (value !== target) changes.push(value
+                if (value !== formatTargetGpaInput(target)) changes.push(value
                   ? live ? "Đã cập nhật mục tiêu tốt nghiệp." : "Đã cập nhật GPA mục tiêu."
                   : live ? "Đã xóa mục tiêu tốt nghiệp." : "Đã xóa GPA mục tiêu.");
-                if (hasSemesterValue && semesterValue !== semesterTarget)
+                if (semesterValue !== undefined && semesterValue !== formatTargetGpaInput(semesterTarget))
                   changes.push(semesterValue ? "Đã cập nhật mục tiêu học kỳ." : "Đã xóa mục tiêu học kỳ.");
                 operation.finish(changes.join(" ") || "GPA mục tiêu không có thay đổi.",
                   changes.length ? "success" : "info");
@@ -237,14 +239,12 @@ export function ProfileForm({
           >
             <label>
               {live ? "GPA mục tiêu tốt nghiệp (thang 4)" : "Điểm mục tiêu (thang 4)"}
-              <input
+              <TargetGpaInput
+                key={target}
                 {...targetForm.props("targetGpa")}
                 name="targetGpa"
-                type="number"
-                min="0"
-                max="4"
-                step="0.01"
                 defaultValue={target}
+                disabled={pending}
                 required={!live}
               />
               {fieldError(targetForm, "targetGpa")}
@@ -252,14 +252,12 @@ export function ProfileForm({
             {semesterTarget !== undefined && (
               <label>
                 GPA mục tiêu học kỳ (thang 4)
-                <input
+                <TargetGpaInput
+                  key={semesterTarget}
                   {...targetForm.props("semesterTargetGpa")}
                   name="semesterTargetGpa"
-                  type="number"
-                  min="0"
-                  max="4"
-                  step="0.01"
                   defaultValue={semesterTarget}
+                  disabled={pending}
                 />
                 {fieldError(targetForm, "semesterTargetGpa")}
               </label>

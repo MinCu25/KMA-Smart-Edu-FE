@@ -8,6 +8,7 @@ import type {
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
 import { DataTable } from "./LiveData";
+import { formatScore } from "../../utils/formatScore";
 
 const applicantStates: Record<AdmissionApplicantStatus, string> = {
   VALID: "Hợp lệ",
@@ -130,7 +131,7 @@ export function AdmissionApplicants({
                     name={field}
                     type={type}
                     step={type === "number" ? "any" : undefined}
-                    defaultValue={selected[field] ?? ""}
+                    defaultValue={field === "entranceScore" ? formatScore(selected.entranceScore, "") : selected[field] ?? ""}
                   />
                 </label>
               ))}
@@ -200,7 +201,7 @@ export function AdmissionApplicants({
                 `${item.assignedSize} / ${item.maximum}`,
                 item.currentSize,
                 `${item.reserveUsed} / ${item.reserve}`,
-                item.averageScore,
+                formatScore(item.averageScore),
               ],
             }))}
             emptyMessage="Đợt nhập học này chưa có lớp."
@@ -208,7 +209,7 @@ export function AdmissionApplicants({
           {plan.averageScoreDifference != null && plan.classes.length > 1 && (
             <p className="admission-note">
               Chênh lệch điểm trung bình giữa các lớp ·{" "}
-              {plan.averageScoreDifference}
+              {formatScore(plan.averageScoreDifference)}
             </p>
           )}
           {(plan.warnings.length > 0 ||
@@ -302,7 +303,7 @@ export function AdmissionApplicants({
                       {item.fullName || "—"}
                       {item.email && <small>{item.email}</small>}
                     </>,
-                    item.entranceScore,
+                    formatScore(item.entranceScore),
                     <span className="admission-status" data-state={item.state}>
                       {applicantStates[item.state]}
                     </span>,
@@ -410,7 +411,8 @@ function applicantPatch(
   const patch: UpdateAdmissionApplicantRequest = { expectedRevision: revision };
   for (const { name } of applicantFields) {
     const value = String(form.get(name) ?? "").trim();
-    if (value === String(applicant[name] ?? "")) continue;
+    const previous = name === "entranceScore" ? formatScore(applicant.entranceScore, "") : String(applicant[name] ?? "");
+    if (value === previous) continue;
     if (name === "entranceScore")
       patch.entranceScore = value === "" ? null : Number(value);
     else patch[name] = value || null;

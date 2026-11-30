@@ -445,22 +445,24 @@ export interface LecturerSearchRequest extends PageQuery {
   keyword?: string;
   lecturerCode?: string;
   fullName?: string;
-  facultyId?: ID;
+  facultyCode?: string; // Mã danh mục khoa; khớp chính xác sau trim, không phân biệt hoa thường; trống là không lọc.
   status?: LecturerStatus; // Trạng thái hồ sơ giảng viên; bỏ tham số lấy cả ACTIVE/INACTIVE.
 }
-export interface LecturerResponse {
-  id: ID; // Lecturer ID, không phải User ID.
+export interface LecturerSimpleResponse {
+  id: ID; // Lecturer ID để mở chi tiết theo URL, không phải User ID hoặc mã giảng viên.
   lecturerCode: string;
   fullName: string;
   email: Nullable<string>;
   phone: Nullable<string>;
+  facultyName: Nullable<string>;
+  status: LecturerStatus;
+}
+export interface LecturerDetailResponse extends LecturerSimpleResponse {
   dateOfBirth: Nullable<LocalDate>;
   citizenId: Nullable<string>;
-  facultyId: Nullable<ID>;
-  facultyName: Nullable<string>;
+  facultyCode: Nullable<string>; // Mã danh mục lịch sử, có thể null; khác tiền tố dùng sinh MSGV.
   recruitmentYear: Nullable<number>; // Dữ liệu cũ chưa biết năm giữ null.
   teachingSubjects: SubjectSimpleResponse[]; // Giữ tên môn lịch sử đã ngừng/ẩn; hồ sơ cũ chưa có môn trả [].
-  status: LecturerStatus;
 }
 export interface CreateLecturerRequest {
   fullName: string; // Không blank, <= 255.
@@ -486,7 +488,7 @@ export interface UpdateLecturerRequest {
   reason?: Nullable<string>; // <=500 trước trim, tùy chọn; không dùng statusReason của sinh viên.
 }
 export interface CreateLecturerResponse {
-  lecturer: LecturerResponse;
+  lecturer: LecturerDetailResponse;
   warnings: string[];
   notificationStatus: AccountNotificationStatus;
   notificationError: Nullable<string>;
@@ -1059,7 +1061,7 @@ export interface RoomResponse {
   status: RoomStatus;
 }
 
-// AI — Agent SSE có tool GPA kỳ, tiên quyết, điểm thi; popup What-If độc lập và lịch sử cá nhân.
+// AI — Agent SSE có tool GPA kỳ, tiên quyết, điểm thi, diễn biến học tập và mục tiêu tốt nghiệp; popup độc lập.
 export type KnowledgeSourceStatus = "PROCESSING" | "ACTIVE" | "INACTIVE" | "FAILED" | "DELETED";
 export interface CitationResponse {
   referenceCode: Nullable<string>; // Ví dụ K123 tương ứng [K123] trong content; legacy có thể null.
@@ -1232,7 +1234,7 @@ export interface MinimumExamScoreResponse {
   message: string;
 }
 export interface AdvisorMessagePayloadResponse {
-  schemaVersion: 1 | 2; // BE ghi phiên bản 2; vẫn đọc phiên bản 1 và text cũ.
+  schemaVersion: 1 | 2 | 3; // BE ghi phiên bản 3; vẫn đọc phiên bản 1, 2 và text cũ.
   type: "eduhub.advisor.message";
   text: string;
   clarification: boolean;
@@ -1240,6 +1242,59 @@ export interface AdvisorMessagePayloadResponse {
   gpaGoal: Nullable<GpaGoalResponse>;
   prerequisiteImpact?: Nullable<PrerequisiteImpactResponse>;
   examScore?: Nullable<MinimumExamScoreResponse>;
+  academicProgress?: Nullable<AcademicProgressResponse>;
+  graduationGoal?: Nullable<GraduationGoalResponse>;
+}
+// Hai tool mới vẫn đi qua streamChat; không thêm endpoint hoặc field vào AdvisorChatRequest.
+export interface AcademicProgressResponse {
+  historyComplete: boolean;
+  scopeNotice: Nullable<string>;
+  cumulativeGpa: Nullable<number>;
+  accumulatedCredits: Nullable<number>;
+  requiredGraduationCredits: Nullable<number>;
+  creditsToRequirement: Nullable<number>; // Khoảng thiếu so ngưỡng, không phải số tín chỉ mới dùng tính GPA.
+  latestFailedCredits: Nullable<number>; // Null nếu lịch sử chưa đầy đủ; dùng các lượt tính GPA mới nhất.
+  observedRetakenSubjectCount: number; // Đếm môn có nhiều lượt trong phần lịch sử hiển thị, loại hủy/ẩn/tương lai.
+  completedSemesterGpaChange: Nullable<number>; // Kỳ hoàn tất gần nhất trừ kỳ hoàn tất liền trước; chỉ khi đủ lịch sử và đủ điểm.
+  semesters: {
+    semesterId: ID; semesterName: Nullable<string>; startDate: LocalDate;
+    ended: boolean; resultsComplete: boolean;
+    courseCount: number; gradedCourseCount: number; registeredCredits: number; gradedCredits: number;
+    semesterGpa: Nullable<number>;
+  }[]; // Kỳ đã bắt đầu, mới nhất trước; kết quả kỳ đang học có thể chỉ là một phần.
+  latestFailedCourses: {
+    enrollmentId: ID; subjectId: ID; subjectCode: string; subjectName: string; credits: number;
+  }[]; // Với lịch sử thiếu, chỉ là các kết quả chưa đạt quan sát được; không khẳng định đã thống kê toàn khóa.
+  calculatedAt: LocalDateTime;
+  message: string;
+}
+export type GraduationGoalStatus = "ANALYZED" | "UNREACHABLE" | "TARGET_NOT_SET" | "NEEDS_CLARIFICATION" | "DATA_INCOMPLETE";
+export interface GraduationGoalResponse {
+  status: GraduationGoalStatus;
+  curriculumId: Nullable<ID>;
+  historyComplete: boolean;
+  targetGpa: Nullable<number>; // Chỉ đọc targetGpa từ Profile, không lấy semesterTargetGpa thay thế.
+  cumulativeGpa: Nullable<number>;
+  currentGradedCredits: Nullable<number>; // Null khi chưa đọc được đủ nguồn; 0 nghĩa đã đọc và chưa có tín chỉ tính GPA.
+  requiredGraduationCredits: Nullable<number>;
+  electiveCourseReferences: string[]; // Các mã tự chọn đã đối chiếu, không phải toàn bộ danh mục.
+  electiveSelectionConfirmed: boolean;
+  pendingElectiveCourseReferences: string[];
+  availableElectiveCourses: { subjectId: ID; subjectCode: string; subjectName: string; credits: number }[];
+  remainingCourses: {
+    subjectId: ID; subjectCode: string; subjectName: string; subjectType: "REQUIRED" | "ELECTIVE"; credits: number;
+    registeredEnrollmentId: Nullable<ID>;
+    replacedEnrollmentId: Nullable<ID>; replacedCredits: Nullable<number>; replacedGrade4: Nullable<number>;
+  }[]; // Gồm môn bắt buộc chưa đạt, tự chọn đã chọn và môn đang đăng ký; không đề xuất cải thiện môn đã đạt.
+  remainingCredits: Nullable<number>;
+  projectedGradedCredits: Nullable<number>; // Loại điểm/tín chỉ lượt cũ bị thay thế khi học lại.
+  requiredAverageGrade4: Nullable<number>; // Cận toán học, làm tròn lên 6 chữ số; từng môn vẫn cần đạt điểm hợp lệ.
+  maximumGrade4: Nullable<number>; // Mức cao nhất của thang Enrollment hiện hành.
+  maximumPossibleGpa: Nullable<number>;
+  meetsTargetAtMaximum: Nullable<boolean>;
+  calculatedAt: LocalDateTime;
+  scopeNotice: string; // Luôn hiển thị: chỉ xét GPA theo kế hoạch, chưa xác nhận mọi điều kiện tốt nghiệp.
+  message: string;
 }
 export interface AdvisorAcademicProfileResponse {
   currentSemesterId: Nullable<ID>;
@@ -1274,7 +1329,8 @@ export interface AdvisorRequestStatusResponse {
   response: Nullable<ChatResponse>; // Chỉ có khi COMPLETED.
   academicProfile: Nullable<AdvisorAcademicProfileResponse>; // Có thể là kết quả đọc tạm ở lượt chưa hoàn tất.
 }
-export type AdvisorToolName = "getAcademicProfile" | "searchAcademicKnowledge" | "solveGpaGoal" | "analyzePrerequisiteImpact" | "solveExamScore";
+export type AdvisorToolName = "getAcademicProfile" | "searchAcademicKnowledge" | "solveGpaGoal" | "analyzePrerequisiteImpact" | "solveExamScore"
+  | "getAcademicProgress" | "analyzeGraduationGoal";
 export interface AdvisorToolEventResponse {
   toolCallId: string;
   toolName: AdvisorToolName;
@@ -1284,6 +1340,8 @@ export type AdvisorUiComponentResponse =
   | { type: "gpa_goal"; schemaVersion: 1; payload: GpaGoalResponse }
   | { type: "prerequisite_impact"; schemaVersion: 1; payload: PrerequisiteImpactResponse }
   | { type: "exam_score"; schemaVersion: 1; payload: MinimumExamScoreResponse }
+  | { type: "academic_progress"; schemaVersion: 1; payload: AcademicProgressResponse }
+  | { type: "graduation_goal"; schemaVersion: 1; payload: GraduationGoalResponse }
   | { type: "knowledge_sources"; schemaVersion: 1; payload: CitationResponse[] };
 export interface AdvisorEventResponse<TPayload> {
   requestId: string;
@@ -1299,7 +1357,8 @@ export interface AdvisorEventPayloads {
   "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
   "ui.component": AdvisorUiComponentResponse;
   "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }
-    | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse };
+    | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse }
+    | { academicProgress: AcademicProgressResponse } | { graduationGoal: GraduationGoalResponse };
   "text.delta": { delta: string };
   "agent.completed": ChatResponse;
   "agent.cancelled": { reason: string };
@@ -1469,9 +1528,9 @@ export const API_URLS = {
     notificationDetails: (planId: ID) => API_BASE_PATH + "/student-admissions/plans/" + encodePathId(planId) + "/notifications/details",
   },
   lecturers: {
-    list: API_BASE_PATH + "/lecturers",
+    list: API_BASE_PATH + "/lecturers", // GET trả PageResponse<LecturerSimpleResponse>, query lọc khoa dùng facultyCode.
     create: API_BASE_PATH + "/lecturers",
-    detail: (id: ID) => API_BASE_PATH + "/lecturers/" + encodePathId(id),
+    detail: (id: ID) => API_BASE_PATH + "/lecturers/" + encodePathId(id), // GET trả LecturerDetailResponse.
     update: (id: ID) => API_BASE_PATH + "/lecturers/" + encodePathId(id),
   },
   subjects: {

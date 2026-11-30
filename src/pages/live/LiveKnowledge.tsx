@@ -4,7 +4,7 @@ import { logFrontendEvent } from "../../utils/logger";
 import { useUI } from "../../context/UIContext";
 import { operationActions } from "./operationActions";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleAlert, FileText } from "lucide-react";
+import { CircleAlert, FileText } from "lucide-react";
 import { Card } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { API_URLS } from "../../services/api/backendContract";
@@ -224,7 +224,7 @@ export function LiveKnowledge() {
               disabled={busy}
               onClick={() => setUploadOpen((open) => !open)}
             >
-              Thêm tài liệu <ChevronDown size={16} aria-hidden="true" />
+              Thêm tài liệu
             </button>
           </div>
         }
@@ -387,12 +387,8 @@ export function LiveKnowledge() {
                   title: "Thông tin lập chỉ mục",
                   fields: [
                     ["Số đoạn", detail.chunkCount],
-                    [
-                      "Mô hình embedding",
-                      [detail.embeddingModel, detail.embeddingModelVersion]
-                        .filter(Boolean)
-                        .join(" · "),
-                    ],
+                    ["Mô hình embedding", detail.embeddingModel],
+                    ["Phiên bản mô hình", detail.embeddingModelVersion],
                   ],
                 },
               ].map(({ title, fields }) => (

@@ -16,7 +16,6 @@ import { notifyOperationFailure } from "../../utils/operationFeedback";
 import type { PageProps } from "../../types/navigation";
 import template from "./home.html?raw";
 import { initializeHome } from "./homeBehavior.js";
-import "./fonts.css";
 import "./home.css";
 import "./integration.css";
 

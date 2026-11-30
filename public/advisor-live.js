@@ -1,3 +1,13 @@
+const advisorScoreFormat = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 20,
+  useGrouping: false,
+});
+
+function formatAdvisorScore(value) {
+  return Number.isFinite(value) ? advisorScoreFormat.format(value === 0 ? 0 : value) : "—";
+}
+
 function reportAdvisorDiagnostic(event, code) {
   if (window.parent !== window)
     window.parent.postMessage({ type: "eduhub:advisor-diagnostic", event, code }, window.location.origin);
@@ -552,8 +562,15 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     },
   });
 
-  const number = (value, digits = 2) => typeof value === "number" ? value.toFixed(digits) : "—";
   const subject = (value) => value ? [value.subjectCode, value.subjectName].filter(Boolean).join(" · ") : "";
+  const componentFields = {
+    academic_profile: "academicProfile",
+    gpa_goal: "gpaGoal",
+    prerequisite_impact: "prerequisiteImpact",
+    exam_score: "examScore",
+    academic_progress: "academicProgress",
+    graduation_goal: "graduationGoal",
+  };
   const label = {
     SATISFIED: "Đáp ứng",
     BLOCKED: "Bị chặn",
@@ -575,6 +592,11 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     return `<section class="result live-advisor-result">
       <div class="result-head">${ico(icon)} ${esc(title)}${badge ? '<span class="spacer"></span>' + badge : ""}</div>
       ${content}</section>`;
+  }
+
+  function metrics(items) {
+    return `<div class="result-kpis">${items.map(([title, value]) => `
+      <div><small>${esc(title)}</small><strong>${esc(value)}</strong></div>`).join("")}</div>`;
   }
 
   function goalStatus(goal) {
@@ -603,18 +625,18 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
           <small class="muted live-grade-origin">${row.hasPublishedGrade ? "Đã công bố" : "Giả định"}</small>
         </td><td>${esc(row.credits)}</td>
         <td><span class="grade${row.grade4 === 0 ? " bad" : row.grade4 >= 3.5 ? " good" : ""}">${esc(row.gradeLetters?.join("/") || "—")}</span></td>
-        <td>${number(row.grade4)}</td></tr>`).join("")}</tbody></table></div>` : "";
-    const kpis = preview ? `<div class="result-kpis">${[
-      ["GPA học kỳ", preview.semesterGpa],
-      ["GPA tích lũy cuối kỳ", preview.cumulativeGpa],
-      ["Mục tiêu học kỳ", preview.semesterTargetGpa],
-    ].map(([title, value]) => `<div><small>${esc(title)}</small><strong>${number(value)}</strong></div>`).join("")}</div>` : "";
+        <td>${formatAdvisorScore(row.grade4)}</td></tr>`).join("")}</tbody></table></div>` : "";
+    const kpis = preview ? metrics([
+      ["GPA học kỳ", formatAdvisorScore(preview.semesterGpa)],
+      ["GPA tích lũy cuối kỳ", formatAdvisorScore(preview.cumulativeGpa)],
+      ["Mục tiêu học kỳ", formatAdvisorScore(preview.semesterTargetGpa)],
+    ]) : "";
     const restrictions = table(["Điều kiện", "Mức điểm", "Trạng thái"],
       [[goal.conditions, "Đã áp dụng"], [goal.pendingConditions, "Cần xác nhận"]].flatMap(([items, status]) =>
         (items ?? []).map((item) => [item.courseReference || snapshot?.courses?.find((row) => row.enrollmentId === item.enrollmentId)?.subjectCode || "Học phần",
           [comparison[item.comparison], item.gradeLetter].filter(Boolean).join(" "), status])));
     const upper = goal.maximumPossibleSemesterGpa == null ? "" :
-      `<p>GPA kỳ tối đa theo điều kiện: ${number(goal.maximumPossibleSemesterGpa)}</p>`;
+      `<p>GPA kỳ tối đa theo điều kiện: ${formatAdvisorScore(goal.maximumPossibleSemesterGpa)}</p>`;
     const notes = [goal.optimal === false && preview && "Đã tìm được phương án đáp ứng, chưa chứng minh tối ưu.",
       preview?.scopeNotice].filter(Boolean);
     return resultCard("Kịch bản học tập", "book", `
@@ -650,29 +672,102 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
 
   function examCard(exam) {
     const courseResult = (score, letter) =>
-      [number(score, 1), letter].filter(Boolean).join(" · ");
+      [formatAdvisorScore(score), letter].filter(Boolean).join(" · ");
     const result = exam.minimumExamScore == null
       ? exam.maximumCourseScore10 == null ? "" : `<p>Tổng kết cao nhất: ${esc(courseResult(exam.maximumCourseScore10, exam.maximumGradeLetter))}</p>`
-      : `<p><strong>Điểm thi tối thiểu: ${number(exam.minimumExamScore, 3)}</strong>
-          ${exam.minimumExamScoreTwoDecimals == null ? "" : `· Nhập hai chữ số: ${number(exam.minimumExamScoreTwoDecimals)}`}</p>
+      : `<p><strong>Điểm thi tối thiểu: ${formatAdvisorScore(exam.minimumExamScore)}</strong>
+          ${exam.minimumExamScoreTwoDecimals == null ? "" : `· Nhập hai chữ số: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}`}</p>
         ${exam.achievedCourseScore10 == null ? "" : `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>`}`;
     return resultCard("Điểm thi tối thiểu", "calc", `<div class="result-body"><p>${esc(exam.message)}</p>${result}
       ${table(["TP1", "TP2", "Điểm quá trình", "Điểm chữ mục tiêu", "Ngưỡng tổng kết hệ 10"], [[
-        number(exam.componentScore1, 3), number(exam.componentScore2, 3), number(exam.processScore, 1), exam.targetGradeLetter ?? "—",
-        number(exam.targetMinimumScore10, 1),
+        formatAdvisorScore(exam.componentScore1), formatAdvisorScore(exam.componentScore2), formatAdvisorScore(exam.processScore), exam.targetGradeLetter ?? "—",
+        formatAdvisorScore(exam.targetMinimumScore10),
       ]])}</div>`);
   }
 
   function profileCard(profile) {
     return card("Hồ sơ học vụ", table(["GPA kỳ", "GPA tích lũy", "Tín chỉ tích lũy", "Mục tiêu kỳ"], [[
-      number(profile.currentSemesterGpa), number(profile.cumulativeGpa),
-      profile.accumulatedCredits ?? "—", number(profile.semesterTargetGpa),
+      formatAdvisorScore(profile.currentSemesterGpa), formatAdvisorScore(profile.cumulativeGpa),
+      profile.accumulatedCredits ?? "—", formatAdvisorScore(profile.semesterTargetGpa),
     ]]));
+  }
+
+  function academicProgressCard(progress) {
+    const change = progress.completedSemesterGpaChange;
+    const semesters = table(["Học kỳ", "Kết quả", "Số môn đã có điểm", "Tín chỉ có điểm", "GPA học kỳ"],
+      (progress.semesters ?? []).map((row) => [
+        row.semesterName || row.startDate,
+        !row.ended ? "Đang học" : row.resultsComplete ? "Đã đủ điểm" : "Còn thiếu điểm",
+        `${row.gradedCourseCount} / ${row.courseCount}`,
+        `${row.gradedCredits} / ${row.registeredCredits}`,
+        formatAdvisorScore(row.semesterGpa),
+      ]));
+    const failed = table(["Học phần", "Tín chỉ"],
+      (progress.latestFailedCourses ?? []).map((row) => [subject(row), row.credits]));
+    return resultCard("Diễn biến học tập", "book", `
+      ${metrics([
+        ["GPA tích lũy", formatAdvisorScore(progress.cumulativeGpa)],
+        ["Tín chỉ tích lũy", `${progress.accumulatedCredits ?? "—"} / ${progress.requiredGraduationCredits ?? "—"}`],
+        ["Thay đổi GPA giữa hai kỳ đã đủ điểm", `${change > 0 ? "+" : ""}${formatAdvisorScore(change)}`],
+      ])}
+      <div class="result-body">
+        ${progress.scopeNotice ? `<p class="muted">${esc(progress.scopeNotice)}</p>` : ""}
+        <p>Tín chỉ còn thiếu so với ngưỡng tốt nghiệp: <strong>${esc(progress.creditsToRequirement ?? "—")}</strong>
+          · Số môn có nhiều lượt học ghi nhận được: <strong>${esc(progress.observedRetakenSubjectCount ?? "—")}</strong></p>
+        <h4>Kết quả theo học kỳ</h4>
+        ${semesters || "<p>Chưa có kết quả học kỳ trong phạm vi dữ liệu.</p>"}
+        ${failed ? `<details class="live-result-details">
+          <summary>Học phần chưa đạt${progress.historyComplete ? "" : " đã ghi nhận"}${progress.latestFailedCredits == null ? "" : ` · ${esc(progress.latestFailedCredits)} tín chỉ`}</summary>
+          ${failed}</details>` : ""}
+      </div>`,
+    `<span class="status${progress.historyComplete ? "" : " warn"}">${progress.historyComplete ? "Đủ lịch sử" : "Lịch sử chưa đầy đủ"}</span>`);
+  }
+
+  function graduationGoalCard(goal) {
+    const statuses = {
+      ANALYZED: "Đã phân tích",
+      UNREACHABLE: "Chưa thể đạt theo kế hoạch",
+      TARGET_NOT_SET: "Chưa đặt mục tiêu",
+      NEEDS_CLARIFICATION: "Cần xác nhận môn tự chọn",
+      DATA_INCOMPLETE: "Dữ liệu chưa đầy đủ",
+    };
+    const status = statuses[goal.status];
+    const remaining = table(["Học phần", "Nhóm", "Tín chỉ", "Lượt học"],
+      (goal.remainingCourses ?? []).map((row) => [
+        subject(row),
+        row.subjectType === "ELECTIVE" ? "Tự chọn" : "Bắt buộc",
+        row.credits,
+        row.replacedEnrollmentId != null
+          ? `Học lại · thay điểm ${formatAdvisorScore(row.replacedGrade4)} hệ 4`
+          : row.registeredEnrollmentId != null ? "Đã đăng ký" : "Dự kiến",
+      ]));
+    const electives = table(["Học phần tự chọn", "Tín chỉ"],
+      (goal.availableElectiveCourses ?? []).map((row) => [subject(row), row.credits]));
+    const selected = goal.electiveCourseReferences ?? [];
+    const pending = goal.pendingElectiveCourseReferences ?? [];
+
+    return resultCard("Phân tích mục tiêu tốt nghiệp", "target", `
+      ${metrics([
+        ["GPA mục tiêu", formatAdvisorScore(goal.targetGpa)],
+        ["Trung bình hệ 4 cần đạt", formatAdvisorScore(goal.requiredAverageGrade4)],
+        ["GPA tối đa theo kế hoạch", formatAdvisorScore(goal.maximumPossibleGpa)],
+      ])}
+      <div class="result-body">
+        ${goal.message ? `<p>${esc(goal.message)}</p>` : ""}
+        ${goal.scopeNotice ? `<p class="muted">${esc(goal.scopeNotice)}</p>` : ""}
+        ${goal.remainingCredits == null ? "" : `<p>Tín chỉ trong kế hoạch còn lại: <strong>${esc(goal.remainingCredits)}</strong></p>`}
+        ${selected.length ? `<p>Môn tự chọn đã đối chiếu: ${esc(selected.join(", "))}${goal.electiveSelectionConfirmed ? " · Đã xác nhận" : " · Chờ xác nhận"}</p>` : ""}
+        ${pending.length ? `<p>Cần làm rõ lựa chọn: ${esc(pending.join(", "))}</p>` : ""}
+        ${remaining ? `<details class="live-result-details"><summary>Học phần còn lại trong kế hoạch</summary>${remaining}</details>` : ""}
+        ${electives ? `<details class="live-result-details"${goal.status === "NEEDS_CLARIFICATION" ? " open" : ""}><summary>Danh mục học phần tự chọn</summary>${electives}</details>` : ""}
+        ${goal.status === "TARGET_NOT_SET" ? '<div class="actions"><button type="button" class="btn" data-act="openStudentProfile">Đặt GPA mục tiêu tốt nghiệp</button></div>' : ""}
+      </div>`,
+    status ? `<span class="status${goal.status === "ANALYZED" ? "" : " warn"}">${esc(status)}</span>` : "");
   }
 
   function advisorPayload(row) {
     const payload = row.payload;
-    if (payload?.type === "eduhub.advisor.message" && [1, 2].includes(payload.schemaVersion)) return payload;
+    if (payload?.type === "eduhub.advisor.message" && [1, 2, 3].includes(payload.schemaVersion)) return payload;
   }
 
   function artifacts(row, payload) {
@@ -680,6 +775,8 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       payload.gpaGoal && gpaCard(payload.gpaGoal),
       payload.prerequisiteImpact && prerequisiteCard(payload.prerequisiteImpact),
       payload.examScore && examCard(payload.examScore),
+      payload.academicProgress && academicProgressCard(payload.academicProgress),
+      payload.graduationGoal && graduationGoalCard(payload.graduationGoal),
       payload.academicProfile && !payload.gpaGoal && profileCard(payload.academicProfile),
     ].filter(Boolean).join("") : "";
     const citations = (row.citations ?? []).map((citation) => `<details class="source"><summary>
@@ -722,9 +819,9 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     $("#scenarioData").hidden = !goal;
     $("#scenarioData").innerHTML = goal?.preview
       ? `<div class="scenario-tag">Phương án trong hội thoại</div>
-        <div class="line"><span>GPA kỳ dự kiến</span><b>${number(goal.preview.semesterGpa)}</b></div>
-        <div class="line"><span>GPA tích lũy cuối kỳ</span><b>${number(goal.preview.cumulativeGpa)}</b></div>
-        <div class="line"><span>Mục tiêu kỳ</span><b>${number(goal.preview.semesterTargetGpa)}</b></div>
+        <div class="line"><span>GPA kỳ dự kiến</span><b>${formatAdvisorScore(goal.preview.semesterGpa)}</b></div>
+        <div class="line"><span>GPA tích lũy cuối kỳ</span><b>${formatAdvisorScore(goal.preview.cumulativeGpa)}</b></div>
+        <div class="line"><span>Mục tiêu kỳ</span><b>${formatAdvisorScore(goal.preview.semesterTargetGpa)}</b></div>
         <div class="scenario-status-row">${goalBadge(goal)}</div>`
       : goal ? `<p>${esc(goal.message)}</p>` : "";
   }
@@ -935,9 +1032,10 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     if (active !== turn) return;
     turn.final = true;
     sessionId = response.sessionId;
+    const payload = advisorPayload(response);
     const fromEvent = response.payload == null && Object.keys(turn.payload).length
-      ? { ...response, payload: { ...turn.payload, schemaVersion: 2, type: "eduhub.advisor.message" } }
-      : response;
+      ? { ...response, payload: { ...turn.payload, schemaVersion: 3, type: "eduhub.advisor.message" } }
+      : payload ? { ...response, payload: { ...turn.payload, ...payload } } : response;
     finish(turn.node, fromEvent);
     messages.push({ role: "USER", content: turn.question }, { role: "ASSISTANT", ...fromEvent });
     updateScenario();
@@ -1025,10 +1123,6 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     setBusy(true);
     showTrace(turn);
     scroll();
-    const componentFields = {
-      academic_profile: "academicProfile", gpa_goal: "gpaGoal",
-      prerequisite_impact: "prerequisiteImpact", exam_score: "examScore",
-    };
     turn.stream = bridge.start("stream", { message: question, sessionId, clientRequestId: turn.clientRequestId }, ({ event, data: envelope }) => {
       if (active !== turn || turn.stopInitiated) return;
       const data = envelope.data;
@@ -1049,6 +1143,9 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
         scroll();
       } else if (event === "ui.component" && data.schemaVersion === 1 && Object.hasOwn(componentFields, data.type)) {
         turn.payload[componentFields[data.type]] = data.payload;
+      } else if (event === "context.updated") {
+        for (const field of Object.values(componentFields))
+          if (Object.hasOwn(data, field)) turn.payload[field] = data[field];
       } else if (event === "agent.completed") {
         settleTurn(turn, "COMPLETED", undefined, data);
       } else if (event === "agent.error") {

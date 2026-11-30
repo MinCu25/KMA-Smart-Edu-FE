@@ -37,13 +37,22 @@ export function validatePhone(value: string): string {
   return "";
 }
 export function validateTarget(value: string): string {
-  if (!value.trim()) return "Vui lòng nhập GPA mục tiêu.";
-  const n = Number(value);
+  const decimal = value.trim().replace(",", ".");
+  if (!decimal) return "Vui lòng nhập GPA mục tiêu.";
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal))
+    return "Nhập GPA dưới dạng số thập phân từ 0 đến 4.";
+  const n = Number(decimal);
   if (!Number.isFinite(n) || n < 0 || n > 4)
     return "GPA mục tiêu phải nằm trong khoảng từ 0 đến 4.";
-  if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-8)
+  if ((decimal.split(".")[1]?.length ?? 0) > 2)
     return "GPA mục tiêu chỉ được có tối đa 2 chữ số thập phân.";
   return "";
+}
+
+export function formatTargetGpaInput(value: string | number | null | undefined): string {
+  const text = String(value ?? "").trim().replace(",", ".");
+  if (!text || validateTarget(text)) return text;
+  return Number(text).toFixed(2);
 }
 
 export function validateNewPassword(value: string): string[] {

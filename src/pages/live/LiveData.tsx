@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { ApiError } from "../../services/api/httpClient";
 import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
-import { announce, removeNotification } from "../../utils/notifications";
+import { removeNotification } from "../../utils/notifications";
 import type { SemesterResponse } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
 import { LoadingStatus } from "../../components/common/Skeleton";
@@ -9,7 +9,7 @@ import { LoadingStatus } from "../../components/common/Skeleton";
 type LiveDataResult<T> = { data?: T; error?: string; failure?: unknown; pending?: boolean };
 
 export function useLiveData<T>(
-  load: (() => Promise<T>) | undefined,
+  load: ((active: () => boolean) => Promise<T>) | undefined,
   revision = 0,
   keepWhenDisabled = false,
   { keepPreviousData = false, notifyFailure = true, action }: {
@@ -26,7 +26,7 @@ export function useLiveData<T>(
     if (!load) return;
     let active = true;
     let toastId: string | undefined;
-    load()
+    load(() => active)
       .then((data) => {
         if (active) setResult({ load, revision, data });
       })
@@ -59,18 +59,6 @@ export function DataStatus({ error }: { error?: string }) {
   ) : (
     <LoadingStatus />
   );
-}
-
-export function useScopeNotice(notice: string | null | undefined, scope: string) {
-  useEffect(() => {
-    if (!notice) return;
-    const id = announce("", "warning", "Phạm vi dữ liệu học vụ", {
-      key: `academic.scope:${scope}`,
-      details: [notice],
-      persistent: true,
-    });
-    return () => { if (id) removeNotification(id); };
-  }, [notice, scope]);
 }
 
 export function useSemesters() {

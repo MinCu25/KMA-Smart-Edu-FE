@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { announce, removeNotification } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import type {
   PageResponse,
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
-import { DataStatus, DataTable, useLiveData } from "./LiveData";
+import { DataTable, useLiveData } from "./LiveData";
 
 const deliveryStates: Record<NotificationDeliveryState, string> = {
   PENDING: "Chờ gửi",
@@ -139,8 +140,21 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
             </p>
           )}
         </>
+      ) : progress?.error ? (
+        <p className="admission-note" role="status">{progress.error}</p>
       ) : (
-        <DataStatus error={progress?.error} />
+        <div className="admission-progress-skeleton" role="status" aria-label="Đang tải tiến độ gửi thông báo">
+          <Skeleton width="min(16rem, 80%)" height={14} />
+          <Skeleton height="0.6rem" />
+          <div className="admission-metrics">
+            {Array.from({ length: 5 }, (_, index) => (
+              <div key={index}>
+                <Skeleton width="70%" height={10} />
+                <Skeleton width="30%" height={16} />
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="admission-delivery-tools">
@@ -229,8 +243,10 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
             </nav>
           )}
         </>
+      ) : details?.error ? (
+        <p className="admission-note" role="status">{details.error}</p>
       ) : (
-        <DataStatus error={details?.error} />
+        <TableSkeleton rows={5} columns={5} />
       )}
     </>
   );

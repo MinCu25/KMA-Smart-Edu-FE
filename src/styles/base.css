@@ -1,5 +1,6 @@
 :root {
-  font-family: "Nunito Sans", Arial, sans-serif;
+  --font-app: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-app);
   color: #202733;
   background: #f4f5fa;
   font-size: 14px;
@@ -20,6 +21,9 @@ input,
 select,
 textarea {
   font: inherit;
+}
+:where(pre, code, kbd, samp) {
+  font-family: inherit;
 }
 button {
   cursor: pointer;

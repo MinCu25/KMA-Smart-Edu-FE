@@ -1226,6 +1226,15 @@ await api.subjects.search({
 assert.ok(requests.at(-1)!.url.includes("keyword=A%26B"));
 assert.ok(requests.at(-1)!.url.includes("withoutPrerequisites=false"));
 assert.ok(requests.at(-1)!.url.includes("subjectCode=IT"));
+await api.lecturers.search({ facultyCode: " CNTT ", status: "INACTIVE", page: 0, size: 20 });
+const lecturerQuery = new URL(requests.at(-1)!.url).searchParams;
+assert.equal(lecturerQuery.get("facultyCode"), "CNTT");
+assert.equal(lecturerQuery.get("status"), "INACTIVE");
+assert.equal(lecturerQuery.has("facultyId"), false);
+await api.lecturers.search({ facultyCode: "  " });
+assert.equal(new URL(requests.at(-1)!.url).searchParams.has("facultyCode"), false);
+await api.lecturers.detail(42);
+assert.equal(requests.at(-1)!.url, "http://test.invalid/api/v1/lecturers/42");
 await api.auth.logout({ refreshToken: "refresh-test" });
 assert.deepEqual(JSON.parse(String(requests.at(-1)!.init.body)), {
   refreshToken: "refresh-test",
@@ -1249,6 +1258,23 @@ console.log(
 
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { formatScore } from "../src/utils/formatScore";
+import { formatTargetGpaInput, validateTarget } from "../src/utils/profileValidation";
+const advisorScore = runInNewContext(`${readFileSync("public/advisor-live.js", "utf8")}\nformatAdvisorScore`) as
+  (score: number | null) => string;
+for (const [score, display] of [[0, "0.00"], [2, "2.00"], [3.5, "3.50"], [3.25, "3.25"], [8.275, "8.275"], [null, "—"]] as const) {
+  assert.equal(formatScore(score), display);
+  assert.equal(advisorScore(score), display);
+}
+assert.equal(formatScore("8,275"), "8.275");
+assert.equal(formatScore(null, ""), "");
+for (const [raw, display] of [["2", "2.00"], ["2.5", "2.50"], ["2,5", "2.50"], [",5", "0.50"], ["0", "0.00"], ["4.00", "4.00"]]) {
+  assert.equal(validateTarget(raw), "");
+  assert.equal(formatTargetGpaInput(raw), display);
+}
+for (const raw of ["2.501", "2,500", "4.01", "2e0", "2,5.0", "-1"])
+  assert.notEqual(validateTarget(raw), "");
+assert.equal(formatTargetGpaInput("2,501"), "2.501");
 const advisorTerminal = runInNewContext(`${readFileSync("public/advisor-live.js", "utf8")}\nadvisorTerminalOutcome`) as
   (state: string, code?: number) => { title: string; message: string; tone: string };
 assert.equal(advisorTerminal("CANCELLED").tone, "info");

@@ -1,4 +1,5 @@
 import { enrollmentStates } from "../../utils/enrollmentStates";
+import { formatScore } from "../../utils/formatScore";
 import { savedComponents } from "../../services/academic/studentAcademic";
 import { useAuth } from "../../context/AuthContext";
 import { Badge, Notice, Card } from "../../components/common";
@@ -81,12 +82,12 @@ export default function AcademicPage({ onNavigate }: PageProps) {
         <Card>
           <span>GPA học kỳ</span>
           <strong>
-            {!current ? (past?.semesterGpa?.toFixed(2) ?? "—") : "—"}
+            {!current ? formatScore(past?.semesterGpa) : "—"}
           </strong>
         </Card>
         <Card>
           <span>GPA tích lũy</span>
-          <strong>{summary?.cumulativeGpa?.toFixed(2) ?? "—"} / 4.00</strong>
+          <strong>{formatScore(summary?.cumulativeGpa)} / 4.00</strong>
         </Card>
         <Card>
           <span>Tín chỉ tích lũy</span>
@@ -99,7 +100,7 @@ export default function AcademicPage({ onNavigate }: PageProps) {
         <Card>
           <span>GPA mục tiêu</span>
           <strong>
-            {target === "" ? "Chưa đặt" : Number(target).toFixed(2)}
+            {formatScore(target, "Chưa đặt")}
           </strong>
         </Card>
       </div>

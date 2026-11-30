@@ -6,6 +6,7 @@ import { useUI } from "../../context/UIContext";
 import { demoRosters } from "../../data/mock/management";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import "../live/course-grades.css";
+import { formatScore } from "../../utils/formatScore";
 
 export default function CourseGradesPage() {
   const { data, terms } = useAcademic();
@@ -132,7 +133,7 @@ export default function CourseGradesPage() {
                         <td>{student?.name ?? studentCode}</td>
                         <td>
                           {hasProcessScores
-                            ? `TP1: ${components.tp1} · TP2: ${components.tp2}`
+                            ? `TP1: ${formatScore(components.tp1)} · TP2: ${formatScore(components.tp2)}`
                             : "Chưa có TP1, TP2"}
                         </td>
                         <td>
@@ -155,17 +156,20 @@ export default function CourseGradesPage() {
                                 );
                                 return;
                               }
+                              const score = Number(value);
+                              const input = event.currentTarget.elements.namedItem("score");
+                              if (input instanceof HTMLInputElement) input.value = formatScore(score);
                               setExamGrades((previous) => ({
                                 ...previous,
                                 [classCode]: {
                                   ...previous[classCode],
-                                  [studentCode]: Number(value),
+                                  [studentCode]: score,
                                 },
                               }));
                               log(
                                 "Admin học vụ",
                                 "Lưu điểm thi",
-                                `${classCode} · ${studentCode}: ${value}`,
+                                `${classCode} · ${studentCode}: ${formatScore(score)}`,
                               );
                               notify(`Đã lưu điểm thi của ${studentCode}.`);
                             }}
@@ -176,9 +180,7 @@ export default function CourseGradesPage() {
                               type="text"
                               inputMode="decimal"
                               pattern={String.raw`(?:10(?:\.0{1,3})?|\d(?:\.\d{1,3})?)`}
-                              defaultValue={
-                                examGrades[classCode]?.[studentCode] ?? ""
-                              }
+                              defaultValue={formatScore(examGrades[classCode]?.[studentCode], "")}
                               disabled={
                                 !hasProcessScores || !!semester?.lockedGrade
                               }

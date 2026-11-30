@@ -1,0 +1,20 @@
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./semibold.ttf") format("truetype");
+}
+
+:root {
+  --font-app: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-app);
+}

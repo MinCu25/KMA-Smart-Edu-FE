@@ -1,5 +1,6 @@
 import { useErrorToast } from "../../hooks/useErrorToast";
-import { validateTarget } from "../../utils/profileValidation";
+import { formatTargetGpaInput, validateTarget } from "../../utils/profileValidation";
+import { formatScore } from "../../utils/formatScore";
 import { useEffect, useRef, useState } from "react";
 import { Card, Notice } from "../../components/common";
 import { Send, Plus, MessageSquare, History } from "lucide-react";
@@ -14,15 +15,15 @@ export default function ChatPage({
   const { target, setTarget } = useDemoData();
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [targetErrors, setTargetErrors] = useState<Record<string, string>>({});
-  const draftTarget = targetDrafts[chat.owner] ?? target;
+  const draftTarget = targetDrafts[chat.owner] ?? formatTargetGpaInput(target);
   function send(message: string) {
     if (kind === "graduation") {
       const error = validateTarget(draftTarget);
       setTargetErrors((old) => ({ ...old, [chat.owner]: error }));
       if (error) return;
-      setTarget(draftTarget);
+      setTarget(formatTargetGpaInput(draftTarget));
     }
-    return chat.send(kind, message, draftTarget);
+    return chat.send(kind, message, formatTargetGpaInput(draftTarget));
   }
   const history = page === "chat-history";
   const kind: ChatKind = page === "chat-graduation" ? "graduation" : "general";
@@ -145,11 +146,13 @@ export default function ChatPage({
                 GPA mục tiêu (thang 4)
                 <input
                   aria-label="GPA mục tiêu"
-                  type="number"
-                  min={0}
-                  max={4}
-                  step={0.01}
+                  type="text"
+                  inputMode="decimal"
                   value={draftTarget}
+                  onBlur={() => setTargetDrafts((old) => ({
+                    ...old,
+                    [chat.owner]: formatTargetGpaInput(draftTarget),
+                  }))}
                   aria-invalid={!!targetErrors[chat.owner]}
                   aria-describedby={
                     targetErrors[chat.owner] ? "chat-target-error" : undefined
@@ -221,12 +224,12 @@ export default function ChatPage({
                     {m.scenario && (
                       <div className="notice">
                         <p>
-                          GPA mục tiêu: {m.scenario.targetGpa ?? "—"} · GPA hiện
-                          tại: {m.scenario.currentGpa ?? "—"}
+                          GPA mục tiêu: {formatScore(m.scenario.targetGpa)} · GPA hiện
+                          tại: {formatScore(m.scenario.currentGpa)}
                         </p>
                         <p>
-                          GPA cần đạt: {m.scenario.requiredGpa ?? "—"} · GPA tối
-                          đa có thể đạt: {m.scenario.maxPossibleGpa ?? "—"}
+                          GPA cần đạt: {formatScore(m.scenario.requiredGpa)} · GPA tối
+                          đa có thể đạt: {formatScore(m.scenario.maxPossibleGpa)}
                         </p>
                         <p>
                           Khả thi:{" "}

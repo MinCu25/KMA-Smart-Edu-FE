@@ -1,6 +1,7 @@
 import { beginOperation } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useUI } from "../../context/UIContext";
+import { formatScore } from "../../utils/formatScore";
 import { RegistrationSummary } from "./SemesterSummaries";
 import { TranscriptStatistics } from "./TranscriptStatistics";
 import { useCallback, useState } from "react";
@@ -27,7 +28,6 @@ import {
   SemesterPicker,
   useSemesters,
   useLiveData,
-  useScopeNotice,
 } from "./LiveData";
 import "./student-academics.css";
 import "./student-registration.css";
@@ -63,8 +63,6 @@ export function StudentAcademics() {
     ),
   );
   const summary = overview?.data;
-  const transcriptNotice = transcript?.data?.scopeNotice;
-  useScopeNotice(view === "results" ? transcriptNotice ?? summary?.scopeNotice : undefined, `transcript:${semester || "all"}`);
   const plannedSemesters = curriculum?.data?.semesters ?? [];
   const plannedSemester =
     plannedSemesters.find(
@@ -99,7 +97,7 @@ export function StudentAcademics() {
               <div>
                 <dt>GPA tích lũy</dt>
                 <dd>
-                  {summary.cumulativeGpa?.toFixed(2) ?? "—"}{" "}
+                  {formatScore(summary.cumulativeGpa)}{" "}
                   <small>/ 4.00</small>
                 </dd>
               </div>
@@ -198,7 +196,7 @@ export function StudentAcademics() {
                     <h2>{term.semester.semesterName}</h2>
                     <p>
                       <span>
-                        GPA học kỳ <b>{term.semesterGpa?.toFixed(2) ?? "—"}</b>
+                        GPA học kỳ <b>{formatScore(term.semesterGpa)}</b>
                       </span>
                       <span>
                         Tín chỉ đăng ký <b>{term.registeredCredits}</b>
@@ -420,8 +418,6 @@ export function StudentRegistration() {
   );
   const latest = refreshed?.semester === semester ? refreshed : undefined;
   const data = latest?.data ?? result?.data;
-  const scopeNotice = data?.scope?.notice ?? latest?.summary?.scopeNotice ?? academic?.data?.scopeNotice;
-  useScopeNotice(scopeNotice, `registration:${semester}`);
 
   async function change(id: number, drop: boolean, classCode: string) {
     if (busy || !data) return;
