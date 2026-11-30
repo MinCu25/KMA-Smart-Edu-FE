@@ -2,6 +2,8 @@
   position: fixed;
   right: 24px;
   bottom: 22px;
+  width: 86px;
+  height: 86px;
   z-index: 80;
   font-size: 14px;
 }
@@ -31,10 +33,11 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
+  transform: translateY(-4px);
 }
 .student-chat-launcher-stack .student-chat-launcher {
-  width: 104px;
-  height: 104px;
+  width: 86px;
+  height: 86px;
   margin-left: 0;
   padding: 0;
   border-radius: 50%;
@@ -47,15 +50,15 @@
 .student-chat-launcher-icon {
   display: grid;
   flex: none;
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   margin-top: -3px;
   place-items: center;
 }
 .student-chat-mascot {
   display: block;
-  width: 62px;
-  height: 62px;
+  width: 56px;
+  height: 56px;
   transform-origin: 50% 85%;
 }
 .student-chat-mascot-eye {
@@ -64,12 +67,14 @@
 }
 .student-chat-mascot-mouth { opacity: 0; }
 .student-chat-greeting {
-  position: relative;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  box-sizing: border-box;
   display: flex;
   align-items: start;
   gap: 8px;
-  width: min(17rem, calc(100vw - 48px));
-  margin: 0 0 12px auto;
+  width: min(17rem, calc(100vw - 24px));
   padding: 11px 10px 12px 14px;
   border: 1px solid #ead4dd;
   border-radius: 12px;
@@ -79,7 +84,7 @@
 }
 .student-chat-greeting::after {
   position: absolute;
-  right: 58px;
+  right: var(--greeting-arrow-right, 38px);
   bottom: -6px;
   width: 10px;
   height: 10px;

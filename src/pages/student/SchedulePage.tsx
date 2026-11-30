@@ -85,6 +85,14 @@ function StudentCalendar({
             <span className="schedule-term-current">Đang diễn ra</span>
           )}
         </div>
+        <button
+          className="btn schedule-term-export"
+          type="button"
+          disabled={!entries.length}
+          onClick={() => exportScheduleCsv(entries)}
+        >
+          <Download size={16} /> Xuất CSV
+        </button>
       </div>
       <ScheduleCalendar
         calendar={calendar}
@@ -104,16 +112,6 @@ function StudentCalendar({
             title: event.subject,
             body: `${event.classCode}\n${formatScheduleDate(event.date)}, tiết ${event.start}–${event.end}\nGiảng viên: ${event.lecturer}\nPhòng ${event.room}`,
           })
-        }
-        action={
-          <button
-            className="btn"
-            type="button"
-            disabled={!entries.length}
-            onClick={() => exportScheduleCsv(entries)}
-          >
-            <Download size={16} /> Xuất CSV
-          </button>
         }
       />
     </>

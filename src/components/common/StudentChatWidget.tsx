@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import "./student-chat-widget.css";
 
@@ -40,6 +40,7 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
   const [greetingIndex, setGreetingIndex] = useState(-1);
   const launcher = useRef<HTMLButtonElement>(null);
   const widget = useRef<HTMLDivElement>(null);
+  const greetingBubble = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointerId: number;
     startX: number;
@@ -65,6 +66,29 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
     return () => window.clearInterval(timer);
   }, [greetingsDismissed]);
 
+  useLayoutEffect(() => {
+    if (!greeting) return;
+    const alignGreeting = () => {
+      const bubble = greetingBubble.current;
+      const bounds = widget.current?.getBoundingClientRect();
+      if (!bubble || !bounds) return;
+      const bubbleWidth = bubble.getBoundingClientRect().width;
+      const bubbleLeft = Math.max(
+        8,
+        Math.min(bounds.right - bubbleWidth, window.innerWidth - bubbleWidth - 8),
+      );
+      bubble.style.left = `${bubbleLeft - bounds.left}px`;
+      bubble.style.right = "auto";
+      bubble.style.setProperty(
+        "--greeting-arrow-right",
+        `${bubbleWidth - (bounds.left + bounds.width / 2 - bubbleLeft) - 5}px`,
+      );
+    };
+    alignGreeting();
+    window.addEventListener("resize", alignGreeting);
+    return () => window.removeEventListener("resize", alignGreeting);
+  }, [greeting, launcherPosition]);
+
   function dismissGreetings() {
     rememberDismissal();
     setGreetingsDismissed(true);
@@ -86,7 +110,7 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
       }
     >
       {greeting && (
-        <div className="student-chat-greeting">
+        <div ref={greetingBubble} className="student-chat-greeting">
           <div key={greetingIndex} className="student-chat-greeting-copy">
             <p>{greeting}</p>
           </div>
