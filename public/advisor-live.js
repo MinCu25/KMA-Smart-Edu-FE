@@ -4,6 +4,32 @@ const advisorScoreFormat = new Intl.NumberFormat("en-US", {
   useGrouping: false,
 });
 
+function closeAdvisorDialog(dialog, afterClose = () => {}) {
+  if (!dialog?.open) { afterClose(); return; }
+  if (dialog.hasAttribute("data-closing")) return;
+  dialog.dataset.closing = "";
+  const panel = dialog.matches("#modal.whatif") ? dialog.querySelector(".modal-frame") : dialog;
+  const finish = () => {
+    if (!dialog.isConnected || !dialog.hasAttribute("data-closing")) return;
+    dialog.close();
+    dialog.removeAttribute("data-closing");
+    afterClose();
+  };
+  const animations = panel?.getAnimations() ?? [];
+  if (animations.length) void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
+  else finish();
+}
+
+function appendAdvisorSkeletonRows(container, count) {
+  for (let index = 0; index < count; index++) {
+    const row = document.createElement(container.tagName === "UL" ? "li" : "div");
+    row.className = "advisor-skeleton-row";
+    row.setAttribute("aria-hidden", "true");
+    row.innerHTML = `<span class="advisor-skeleton-bar advisor-skeleton-avatar"></span><span class="advisor-skeleton-copy"><span class="advisor-skeleton-bar advisor-skeleton-title"></span><span class="advisor-skeleton-bar advisor-skeleton-preview"></span></span>`;
+    container.append(row);
+  }
+}
+
 function formatAdvisorScore(value) {
   return Number.isFinite(value) ? advisorScoreFormat.format(value === 0 ? 0 : value) : "—";
 }
@@ -282,8 +308,7 @@ function manageAdvisorHistory(title, { modal, toast, serverBacked = false, onRen
     button.textContent = pendingLabel;
     try {
       await action();
-      dialog.close();
-      onRestoreFocus();
+      closeAdvisorDialog(dialog, onRestoreFocus);
     } catch (error) {
       const fieldError = error.errors?.find(({ field }) => field === "title")?.message;
       if (fieldError) {
@@ -394,12 +419,12 @@ function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openS
       }
       button.addEventListener("click", () => {
         if (openSession(session.sessionId) === false) return;
-        dialog.close();
-        $("#prompt").focus();
+        closeAdvisorDialog(dialog, () => $("#prompt").focus());
       });
       item.append(button);
       results.append(item);
     }
+    if (isLoading && !sessions.length) appendAdvisorSkeletonRows(results, 5);
     status.classList.toggle("is-error", Boolean(loadError));
     status.replaceChildren();
     if (isLoading) {
@@ -492,12 +517,16 @@ function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openS
     scheduleSearch();
   });
   moreButton.addEventListener("click", () => void fetchSearchPage(loadError ? requestedPage : currentPage + 1));
-  $("#historySearchClose").addEventListener("click", () => dialog.close());
+  $("#historySearchClose").addEventListener("click", () => closeAdvisorDialog(dialog));
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeAdvisorDialog(dialog);
+  });
   dialog.addEventListener("close", () => { if (!dialog.open) cancelPendingSearch(); });
   dialog.addEventListener("click", (event) => {
     const bounds = dialog.getBoundingClientRect();
     if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right
-        || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
+        || event.clientY < bounds.top || event.clientY > bounds.bottom)) closeAdvisorDialog(dialog);
   });
   dialog.addEventListener("keydown", (event) => {
     if (event.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
@@ -512,7 +541,7 @@ function createAdvisorHistorySearch({ $, ico, getRecentSessions, loadPage, openS
 
   return {
     open() {
-      if (dialog.open) { input.focus(); return; }
+      if (dialog.open) { dialog.removeAttribute("data-closing"); input.focus(); return; }
       cancelPendingSearch();
       input.value = "";
       fromDate.value = "";
@@ -842,6 +871,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
 
   function render() {
     $("#thread").replaceChildren();
+    $("#thread").setAttribute("aria-busy", "false");
     if (!messages.length) welcome();
     for (const row of messages) {
       if (row.role === "USER") userNode(row.content);
@@ -872,6 +902,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       manage,
     });
     if (historyLoading || historyError) {
+      if (historyLoading) appendAdvisorSkeletonRows(list, rows.length ? 2 : 5);
       const note = document.createElement("p");
       note.className = "empty";
       note.setAttribute("role", "status");
@@ -978,7 +1009,9 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     }
     const version = ++selectedVersion;
     loading = true;
-    $("#thread").textContent = "Đang tải hội thoại…";
+    $("#thread").replaceChildren();
+    $("#thread").setAttribute("aria-busy", "true");
+    appendAdvisorSkeletonRows($("#thread"), 3);
     try {
       const detail = await request("session", { sessionId: id });
       if (version !== selectedVersion) return;

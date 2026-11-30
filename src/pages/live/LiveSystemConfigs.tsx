@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { announce, beginOperation } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import {
@@ -55,7 +56,7 @@ export function LiveSystemConfigs() {
         />
       ) : (
         <>
-          <DataStatus error={result?.error} />
+          <DataStatus error={result?.error} variant="form" rows={5} />
           {result?.error && (
             <button className="btn" onClick={() => reload((n) => n + 1)}>
               Tải lại
@@ -83,7 +84,8 @@ function ConfigForm({
   onReload: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"reload" | "save" | null>(null);
+  const busy = busyAction !== null;
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [stale, setStale] = useState(false);
   const groups = new Map<string, SystemConfigResponse[]>();
@@ -101,7 +103,7 @@ function ConfigForm({
       : groups.keys().next().value;
   async function reloadValues() {
     if (busy) return;
-    setBusy(true);
+    setBusyAction("reload");
     try {
       await onReload();
       setStale(false);
@@ -110,7 +112,7 @@ function ConfigForm({
     } catch (error) {
       notifyOperationFailure(error, "tải lại cấu hình hệ thống");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
   async function save() {
@@ -128,7 +130,7 @@ function ConfigForm({
       configurations.push({ key: row.key, value, expectedRevision: row.revision });
     }
     const operation = beginOperation("Đang lưu cấu hình hệ thống…");
-    setBusy(true);
+    setBusyAction("save");
     setFieldErrors({});
     try {
       const body: UpdateSystemConfigsRequest = { configurations };
@@ -149,7 +151,7 @@ function ConfigForm({
       }
       notifyOperationFailure(error, "lưu cấu hình hệ thống", { operation });
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
   return (
@@ -270,11 +272,21 @@ function ConfigForm({
               ? `${changedRows.length} thay đổi chưa lưu`
               : ""}
           </span>
-          <button type="button" className="btn" onClick={() => void reloadValues()}>
-            Tải giá trị hiện tại
+          <button
+            type="button"
+            className="btn"
+            aria-busy={busyAction === "reload"}
+            onClick={() => void reloadValues()}
+          >
+            <RefreshCw
+              size={16}
+              aria-hidden="true"
+              className={busyAction === "reload" ? "system-config-reload-icon is-loading" : "system-config-reload-icon"}
+            />
+            {busyAction === "reload" ? "Đang tải…" : "Tải lại"}
           </button>
           <button className="btn primary" disabled={!changedRows.length || stale}>
-            {busy ? "Đang lưu…" : "Lưu thay đổi"}
+            {busyAction === "save" ? "Đang lưu…" : "Lưu thay đổi"}
           </button>
         </div>
       </fieldset>

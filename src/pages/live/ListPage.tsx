@@ -12,7 +12,7 @@ import { ActionForm, fieldType, show } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
 import { PortalDialog } from "../../components/common/PortalDialog";
-import { TableSkeleton } from "../../components/common/Skeleton";
+import { FormSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 import type {
   LecturerDetailResponse,
   LecturerSimpleResponse,
@@ -501,7 +501,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
             </button>
           </div>
         </form>
-        <div className="table-scroll">
+        {result ? <div className="table-scroll">
           <table
             className={
               page === "admin"
@@ -573,7 +573,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div> : !error ? <TableSkeleton rows={10} columns={cols.length + 1} /> : null}
         {error ? (
           <p className="empty-state">
             {error}{" "}
@@ -581,9 +581,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               Thử lại
             </button>
           </p>
-        ) : !result ? (
-          <p className="empty-state">Đang tải…</p>
-        ) : !result.content.length ? (
+        ) : result && !result.content.length ? (
           <p className="empty-state">Không tìm thấy kết quả phù hợp.</p>
         ) : null}
         {result && (
@@ -646,12 +644,16 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
           }}
         >
           {id && !row ? (
-            <>
-              <p>{detailError || "Đang tải chi tiết…"}</p>
-              <button className="btn" onClick={close}>
-                Đóng
-              </button>
-            </>
+            detailError ? (
+              <>
+                <p role="alert">{detailError}</p>
+                <button className="btn" onClick={close}>
+                  Đóng
+                </button>
+              </>
+            ) : (
+              <FormSkeleton fields={4} />
+            )
           ) : action ? (
             <ActionForm
               action={action}

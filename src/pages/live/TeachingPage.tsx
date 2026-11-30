@@ -100,7 +100,7 @@ export function TeachingPage({
               }}
             />
           ) : (
-            <DataStatus error={terms?.error} />
+            <DataStatus error={terms?.error} variant="form" rows={2} />
           )}
         </div>
         {semester &&
@@ -176,7 +176,7 @@ export function TeachingPage({
               )}
             </>
           ) : (
-            <DataStatus error={classes?.error} />
+            <DataStatus error={classes?.error} variant="table" rows={6} columns={5} />
           ))}
         {!grading && (
           <div className="teaching-footer">
@@ -209,7 +209,7 @@ export function TeachingPage({
               subjectName={roster.data.moduleClass.subjectName}
             />
           ) : (
-            <DataStatus error={roster?.error} />
+            <DataStatus error={roster?.error} variant="table" rows={6} columns={5} />
           )}
         </PortalDialog>
       )}
@@ -550,7 +550,7 @@ function ProcessScoreDialog({
         </>
       ) : (
         <>
-          <DataStatus error={result?.error} />
+          <DataStatus error={result?.error} variant="table" rows={6} columns={6} />
           {result?.error && (
             <button
               className="btn"

@@ -257,21 +257,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes directory-dialog-in {
-    from {
-      opacity: 0;
-      transform: translateY(14px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  .academic-portal .directory-profile-dialog[open]:not([data-closing]) {
-    animation: directory-dialog-in 300ms var(--motion-ease) both;
-  }
-
   .directory-profile > *,
   .directory-profile-dialog .academic-edit-section,
   .directory-profile-dialog .teaching-picker {

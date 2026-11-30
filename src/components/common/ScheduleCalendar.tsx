@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { addDays, monday } from "../../utils/timetable";
+import { ListSkeleton, Skeleton } from "./Skeleton";
 import "./schedule-calendar.css";
 
 const views = { month: "Tháng", week: "Tuần", day: "Ngày" } as const;
@@ -120,12 +121,14 @@ export function ScheduleCalendar({
   calendar,
   events = [],
   status,
+  loading = false,
   action,
   onSelect,
 }: {
   calendar: ReturnType<typeof useScheduleCalendar>;
   events?: ScheduleEvent[];
   status?: ReactNode;
+  loading?: boolean;
   action?: ReactNode;
   onSelect?: (event: ScheduleEvent) => void;
 }) {
@@ -207,7 +210,7 @@ export function ScheduleCalendar({
   }
 
   return (
-    <section className="schedule-calendar" aria-label="Lịch học">
+    <section className="schedule-calendar" aria-label="Lịch học" aria-busy={loading}>
       <div className="schedule-toolbar">
         <div
           className="schedule-navigation"
@@ -260,7 +263,7 @@ export function ScheduleCalendar({
       {action && <div className="schedule-actions">{action}</div>}
       {view === "day" ? (
         <div className="schedule-day-view">
-          {status ??
+          {loading ? <ListSkeleton rows={3} /> : status ??
             (byDay.size ? (
               renderEvents(start)
             ) : (
@@ -321,7 +324,13 @@ export function ScheduleCalendar({
                               </button>
                             )}
                           </div>
-                          {renderEvents(day)}
+                          {loading && !outside && number % 3 !== 1 ? (
+                            <div className="schedule-event-skeleton" aria-hidden="true">
+                              <Skeleton width="48%" height={10} />
+                              <Skeleton width="86%" height={13} />
+                              <Skeleton width="62%" height={10} />
+                            </div>
+                          ) : renderEvents(day)}
                         </td>
                       );
                     })}
@@ -330,12 +339,12 @@ export function ScheduleCalendar({
               </tbody>
             </table>
           </div>
-          {status ??
+          {!loading && (status ??
             (!byDay.size && (
               <p className="schedule-status">
                 {views[view]} này chưa có buổi học.
               </p>
-            ))}
+            )))}
         </>
       )}
     </section>

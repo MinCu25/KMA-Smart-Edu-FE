@@ -144,7 +144,7 @@ export function CourseGrades() {
         </label>
       </fieldset>
       {(!semesters || semesters.error) && (
-        <DataStatus error={semesters?.error} />
+        <DataStatus error={semesters?.error} variant="form" rows={2} />
       )}
       {semesters?.data?.length === 0 && (
         <p className="course-grade-state">Chưa có kỳ học.</p>
@@ -366,7 +366,7 @@ export function CourseGrades() {
               )}
             </>
           ) : (
-            <DataStatus error={result?.error} />
+            <DataStatus error={result?.error} variant="table" rows={6} columns={7} />
           )}
         </section>
       ) : (

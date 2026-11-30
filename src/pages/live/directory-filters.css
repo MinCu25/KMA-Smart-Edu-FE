@@ -66,6 +66,11 @@
   min-width: 260px;
 }
 
+.academic-portal .module-class-table .badge {
+  max-width: none;
+  white-space: nowrap;
+}
+
 .academic-portal .module-class-table .management-actions {
   flex-wrap: nowrap;
 }

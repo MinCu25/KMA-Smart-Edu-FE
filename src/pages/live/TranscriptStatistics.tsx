@@ -9,6 +9,7 @@ import {
 import { useId, useRef } from "react";
 import { TranscriptScore } from "../../components/common/TranscriptScore";
 import { formatScore } from "../../utils/formatScore";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 import type {
   StudentLearningRecordResponse,
   StudentTranscriptResponse,
@@ -168,6 +169,11 @@ export function TranscriptStatistics({
   cumulativeGpa?: number | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const openDialog = () => {
+    dialog.current?.removeAttribute("data-closing");
+    dialog.current?.showModal();
+  };
+  const closeDialog = () => closePortalDialog(dialog.current, () => {});
   const titleId = useId();
   const term = transcript?.semesters.find(
     ({ semester }) => String(semester.id) === semesterId,
@@ -185,7 +191,7 @@ export function TranscriptStatistics({
         className="grade-statistics-trigger"
         aria-haspopup="dialog"
         disabled={!stats}
-        onClick={() => dialog.current?.showModal()}
+        onClick={openDialog}
       >
         <ChartLine size={18} aria-hidden="true" />
         Thống kê điểm
@@ -194,8 +200,12 @@ export function TranscriptStatistics({
         ref={dialog}
         className="grade-statistics-dialog"
         aria-labelledby={titleId}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDialog();
+        }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
+          if (event.target === event.currentTarget) closeDialog();
         }}
       >
         <header className="grade-statistics-heading">
@@ -207,7 +217,7 @@ export function TranscriptStatistics({
             type="button"
             className="grade-statistics-close"
             aria-label="Đóng thống kê"
-            onClick={() => dialog.current?.close()}
+            onClick={closeDialog}
           >
             <X size={20} aria-hidden="true" />
           </button>

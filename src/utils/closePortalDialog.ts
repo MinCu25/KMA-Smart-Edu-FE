@@ -9,7 +9,7 @@ export function closePortalDialog(
   if (dialog.hasAttribute("data-closing")) return;
 
   const finish = () => {
-    if (!dialog.isConnected) return;
+    if (!dialog.isConnected || !dialog.hasAttribute("data-closing")) return;
     if (dialog instanceof HTMLDialogElement && dialog.open) dialog.close();
     onClosed();
   };

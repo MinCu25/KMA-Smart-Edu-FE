@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Download, Search, Pencil, Trash2 } from "lucide-react";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
@@ -6,6 +6,7 @@ import { entityConfig } from "../../config/management";
 import { ManagementHeading } from "./ManagementHeading";
 import type { Entity, RecordRow } from "../../types/management";
 import { exportCsv } from "../../utils/exportCsv";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 export default function RecordManager({ entity }: { entity: Entity }) {
   const { records, setRecords, log } = useManagement();
   const { notify, notifyError, setDialog } = useUI();
@@ -15,6 +16,8 @@ export default function RecordManager({ entity }: { entity: Entity }) {
     [page, setPage] = useState(1),
     [draft, setDraft] = useState<RecordRow | null>(null),
     [editing, setEditing] = useState(false);
+  const dialogPanel = useRef<HTMLElement>(null);
+  const close = () => closePortalDialog(dialogPanel.current, () => setDraft(null));
   const filtered = records[entity].filter(
     (r) =>
       Object.values(r)
@@ -115,7 +118,7 @@ export default function RecordManager({ entity }: { entity: Entity }) {
       editing ? "Cập nhật" : "Thêm mới",
       config.singular + " " + value.id,
     );
-    setDraft(null);
+    close();
     notify("Đã lưu " + config.singular + ".");
   }
   function remove(row: RecordRow) {
@@ -300,15 +303,16 @@ export default function RecordManager({ entity }: { entity: Entity }) {
         </div>
       </section>
       {draft && (
-        <div className="dialog-backdrop" onClick={() => setDraft(null)}>
+        <div className="dialog-backdrop" onClick={close}>
           <section
+            ref={dialogPanel}
             className="dialog record-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="record-title"
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
-              if (e.key === "Escape") setDraft(null);
+              if (e.key === "Escape") close();
             }}
           >
             <h2 id="record-title">
@@ -377,7 +381,7 @@ export default function RecordManager({ entity }: { entity: Entity }) {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => setDraft(null)}
+                  onClick={close}
                 >
                   Hủy
                 </button>

@@ -43,7 +43,7 @@ export function RegistrationSummary({
           />
         </>
       ) : (
-        <DataStatus error={error} />
+        <DataStatus error={error} variant="table" columns={3} rows={5} />
       )}
     </Card>
   );

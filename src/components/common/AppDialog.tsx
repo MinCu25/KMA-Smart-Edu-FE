@@ -7,38 +7,48 @@ import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./admin-dialog.css";
 export function AppDialog() {
   const { dialog, setDialog } = useUI();
+  const [displayedDialog, setDisplayedDialog] = useState(dialog);
   const [busy, setBusy] = useState(false);
   const { role } = useAuth();
   const panel = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const activeDialog = useRef(dialog);
+  const closeSequence = useRef(0);
   useLayoutEffect(() => {
     activeDialog.current = dialog;
     setBusy(false);
-    if (!dialog) return;
-
-    const trigger = document.activeElement;
-    if (panel.current) {
-      panel.current.removeAttribute("data-closing");
-      panel.current.inert = false;
+    if (dialog) {
+      closeSequence.current++;
+      setDisplayedDialog(dialog);
+      if (panel.current) {
+        panel.current.removeAttribute("data-closing");
+        panel.current.inert = false;
+      }
+    } else if (displayedDialog) {
+      const sequence = ++closeSequence.current;
+      closePortalDialog(panel.current, () => {
+        if (closeSequence.current === sequence) setDisplayedDialog(null);
+      });
     }
+  }, [dialog, displayedDialog]);
+  useLayoutEffect(() => {
+    if (!displayedDialog) return;
+    const trigger = document.activeElement;
     closeButton.current?.focus();
     return () => {
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus();
     };
-  }, [dialog]);
+  }, [displayedDialog]);
   const admin =
     role === "academic-admin" ||
     role === "system-admin" ||
     role === "student" ||
     role === "lecturer";
-  if (!dialog) return null;
+  if (!displayedDialog) return null;
   function close() {
-    if (busy) return;
-    closePortalDialog(panel.current, () => {
-      if (activeDialog.current === dialog) setDialog(null);
-    });
+    if (busy || activeDialog.current !== displayedDialog) return;
+    setDialog(null);
   }
   return (
     <div
@@ -47,7 +57,7 @@ export function AppDialog() {
     >
       <section
         ref={panel}
-        className={["dialog", dialog.className].filter(Boolean).join(" ")}
+        className={["dialog", displayedDialog.className].filter(Boolean).join(" ")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
@@ -64,15 +74,15 @@ export function AppDialog() {
         >
           <X size={18} />
         </button>
-        <h2 id="dialog-title">{dialog.title}</h2>
-        {dialog.content || (
+        <h2 id="dialog-title">{displayedDialog.title}</h2>
+        {displayedDialog.content || (
           <>
-            <p>{dialog.body}</p>
+            <p>{displayedDialog.body}</p>
             <div className="dialog-actions">
               <button className="btn" onClick={close}>
-                {dialog.action ? "Hủy" : "Đóng"}
+                {displayedDialog.action ? "Hủy" : "Đóng"}
               </button>
-              {dialog.action && (
+              {displayedDialog.action && (
                 <button
                   className="btn primary"
                   disabled={busy}
@@ -80,16 +90,16 @@ export function AppDialog() {
                     if (busy) return;
                     setBusy(true);
                     try {
-                      await dialog.action?.();
-                      if (activeDialog.current === dialog) close();
+                      await displayedDialog.action?.();
+                      if (activeDialog.current === displayedDialog) close();
                     } catch (error) {
                       notifyOperationFailure(error, "hoàn tất thao tác đã xác nhận");
                     } finally {
-                      if (activeDialog.current === dialog) setBusy(false);
+                      if (activeDialog.current === displayedDialog) setBusy(false);
                     }
                   }}
                 >
-                  {busy ? "Đang xử lý…" : dialog.confirm || "Xác nhận"}
+                  {busy ? "Đang xử lý…" : displayedDialog.confirm || "Xác nhận"}
                 </button>
               )}
             </div>

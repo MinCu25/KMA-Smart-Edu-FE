@@ -59,7 +59,7 @@ export function WeeklyPage({ kind }: { kind: TimetableKind }) {
       ) : terms?.data ? (
         <p className="schedule-status">Chưa có kỳ học.</p>
       ) : (
-        <DataStatus error={terms?.error} />
+        <DataStatus error={terms?.error} variant="form" rows={2} />
       )}
     </Card>
   );
@@ -173,6 +173,7 @@ function LiveCalendar({
       </div>
       <ScheduleCalendar
         calendar={calendar}
+        loading={shouldLoad && !result?.data && !result?.error}
         events={sessions.map((session) => ({
           key: session.scheduleId,
           date: session.date,

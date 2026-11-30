@@ -5,7 +5,7 @@ import {
 import { useFormErrors } from "../../hooks/useFormErrors";
 import { validateEmail, validatePhone } from "../../utils/profileValidation";
 import { roomCatalog } from "../../data/mock/catalogs";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
@@ -31,6 +31,7 @@ import type {
 } from "../../types/dto";
 import { ManagementHeading } from "./ManagementHeading";
 import { Notice } from "./Notice";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 type Kind = "teachers" | "subjects" | "classes" | "accounts";
 type Model = {
   teachers: LecturerResponse[];
@@ -65,6 +66,8 @@ export default function DtoManager({ entity }: { entity: Kind }) {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [mode, setMode] = useState("");
+  const dialogPanel = useRef<HTMLElement>(null);
+  const close = () => closePortalDialog(dialogPanel.current, () => setMode(""));
   const [error, setErrorState] = useState("");
   const row = data[entity].find((x) => x.id === editing);
   const fields: Field[] =
@@ -485,7 +488,7 @@ export default function DtoManager({ entity }: { entity: Kind }) {
         })),
       }));
       log("Hoạt động", titles[entity], `${mode} · ID ${id}`);
-      setMode("");
+      close();
       if (mode !== "reset") notify("Đã lưu dữ liệu.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không thể lưu.");
@@ -656,6 +659,7 @@ export default function DtoManager({ entity }: { entity: Kind }) {
       {mode && (
         <div className="dialog-backdrop">
           <section
+            ref={dialogPanel}
             className="dialog record-dialog"
             role="dialog"
             aria-modal="true"
@@ -746,7 +750,7 @@ export default function DtoManager({ entity }: { entity: Kind }) {
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => setMode("")}
+                  onClick={close}
                 >
                   Hủy
                 </button>

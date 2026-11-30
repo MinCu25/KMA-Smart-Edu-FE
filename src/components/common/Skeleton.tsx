@@ -50,6 +50,68 @@ export function TableSkeleton({ rows = 6, columns = 5 }: { rows?: number; column
   );
 }
 
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="skeleton-list" role="status" aria-label="Đang tải danh sách">
+      {Array.from({ length: rows }, (_, index) => (
+        <div className="skeleton-list-item" key={index}>
+          <Skeleton width={42} height={42} radius="50%" />
+          <div className="skeleton-list-copy">
+            <Skeleton width={index % 3 === 0 ? "58%" : "72%"} height={14} />
+            <Skeleton width={index % 2 === 0 ? "86%" : "68%"} height={11} />
+          </div>
+          <Skeleton className="skeleton-list-trailing" width={62} height={22} radius="999px" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FormSkeleton({ fields = 5 }: { fields?: number }) {
+  return (
+    <div className="skeleton-form" role="status" aria-label="Đang tải biểu mẫu">
+      <Skeleton width="42%" height={22} />
+      {Array.from({ length: fields }, (_, index) => (
+        <div className="skeleton-form-row" key={index}>
+          <Skeleton width={index % 2 ? "58%" : "72%"} height={13} />
+          <Skeleton height={38} radius="6px" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function MetricsSkeleton({ cards = 3 }: { cards?: number }) {
+  return (
+    <div className="skeleton-metrics" role="status" aria-label="Đang tải tổng quan">
+      {Array.from({ length: cards }, (_, index) => (
+        <div className="skeleton-metric" key={index}>
+          <Skeleton width={index % 2 ? "66%" : "52%"} height={12} />
+          <Skeleton width="42%" height={30} />
+          <Skeleton width="78%" height={9} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ChatSkeleton() {
+  return (
+    <div className="skeleton-chat" role="status" aria-label="Đang tải hội thoại">
+      {[false, true, false].map((outgoing, index) => (
+        <div className={`skeleton-chat-row${outgoing ? " is-outgoing" : ""}`} key={index}>
+          {!outgoing && <Skeleton width={32} height={32} radius="50%" />}
+          <div className="skeleton-chat-bubble">
+            <Skeleton width={outgoing ? "72%" : "54%"} height={13} />
+            <Skeleton width="88%" height={11} />
+            {!outgoing && <Skeleton width="64%" height={11} />}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PageSkeleton({ role = "admin" }: { role?: "admin" | "student" | "lecturer" }) {
   return (
     <section className={`page-skeleton page-skeleton-${role}`} role="status" aria-label="Đang tải trang">
@@ -61,9 +123,13 @@ export function PageSkeleton({ role = "admin" }: { role?: "admin" | "student" | 
         <Skeleton width={132} height={42} radius="6px" />
       </div>
       <div className="page-skeleton-cards">
-        <Skeleton height={86} />
-        <Skeleton height={86} />
-        <Skeleton height={86} />
+        {Array.from({ length: 3 }, (_, index) => (
+          <div className="page-skeleton-card" key={index}>
+            <Skeleton width={index === 1 ? "68%" : "54%"} height={12} />
+            <Skeleton width="38%" height={27} />
+            <Skeleton width="78%" height={9} />
+          </div>
+        ))}
       </div>
       <div className="page-skeleton-panel">
         <div className="page-skeleton-panel-heading">

@@ -4,6 +4,7 @@ import { removeNotification } from "../../utils/notifications";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
 import { closePortalDialog } from "../../utils/closePortalDialog";
+import { FormSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 import {
   EditForm,
   Detail,
@@ -413,7 +414,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           </button>
           </div>
         </form>
-        <div className="table-scroll">
+        {!pending ? <div className="table-scroll">
           <table className="management-table">
             <thead>
               <tr>
@@ -472,9 +473,9 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                 ))}
             </tbody>
           </table>
-        </div>
+        </div> : <TableSkeleton rows={pageSize} columns={6} />}
         {pending ? (
-          <p className="empty-state">Đang tải…</p>
+          null
         ) : error ? (
           <p className="empty-state">
             {error}{" "}
@@ -506,7 +507,7 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           </h2>
           {sel.id !== undefined && !room ? (
             <>
-              <p role="status">{detailError || "Đang tải thông tin phòng…"}</p>
+              {detailError ? <p role="alert">{detailError}</p> : <FormSkeleton fields={5} />}
               <button className="btn" onClick={close}>
                 Đóng
               </button>

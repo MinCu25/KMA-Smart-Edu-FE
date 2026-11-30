@@ -8,7 +8,6 @@ import { useUI } from "../../context/UIContext";
 import { useLiveRequest } from "../live/client";
 import { useLiveData } from "../live/LiveData";
 import { logFrontendEvent } from "../../utils/logger";
-import { removeNotification } from "../../utils/notifications";
 import "./advisor-page.css";
 
 export default function AdvisorPage({ onNavigate }: PageProps) {
@@ -48,7 +47,6 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
   }, [overview]);
   useEffect(publishProfile, [publishProfile]);
   useEffect(() => {
-    let simulationScope: string | undefined;
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data;
@@ -62,16 +60,6 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
         const tone = data.tone === "error" || data.tone === "success" || data.tone === "warning" ? data.tone : "info";
         notify(data.message, tone, typeof data.title === "string" ? data.title : undefined);
       }
-      if (data?.type === "eduhub:advisor-simulation-scope") {
-        if (simulationScope) removeNotification(simulationScope);
-        simulationScope = typeof data.notice === "string" && data.notice
-          ? notify("", "warning", "Phạm vi mô phỏng GPA", {
-              key: "advisor.whatIf.scope",
-              details: [data.notice],
-              persistent: true,
-            })
-          : undefined;
-      }
       if (data?.type === "eduhub:advisor-theme") {
         document.documentElement.dataset.toastTheme = data.theme === "dark" ? "dark" : "light";
       }
@@ -83,7 +71,6 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
     }
     window.addEventListener("message", receive);
     return () => {
-      if (simulationScope) removeNotification(simulationScope);
       delete document.documentElement.dataset.toastTheme;
       window.removeEventListener("message", receive);
     };

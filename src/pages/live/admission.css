@@ -419,9 +419,34 @@
 }
 
 .admission-delivery-tools {
-  align-items: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
   margin-block: 0.8rem;
+  overflow-x: auto;
+}
+
+.admission-delivery-tools label {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.academic-portal .admission-delivery-tools select {
+  width: 10.75rem;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.academic-portal .admission-delivery-tools .btn {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
 }
 
 .admission-progress {

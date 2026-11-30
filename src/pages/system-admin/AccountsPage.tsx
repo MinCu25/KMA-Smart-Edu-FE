@@ -9,6 +9,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useFormErrors } from "../../hooks/useFormErrors";
+import { closePortalDialog } from "../../utils/closePortalDialog";
+import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { Detail } from "../../components/academic-admin/AcademicUI";
 import type { ResetPasswordRequest, UserInfoResponse } from "../../types/dto";
 import type {
@@ -100,6 +102,10 @@ function AccountScreen({
   const activeQuery = useRef(query);
   activeQuery.current = query;
   const selectedRequest = useRef(0);
+  const detailPanel = useRef<HTMLElement>(null);
+  const modalPanel = useRef<HTMLElement>(null);
+  const closeDetail = () => closePortalDialog(detailPanel.current, () => setDetail(null));
+  const closeModal = () => closePortalDialog(modalPanel.current, () => setModal(null));
   useEffect(() => () => { selectedRequest.current++; }, []);
 
   function fetchAccounts(active = () => true) {
@@ -292,12 +298,14 @@ function AccountScreen({
           </button>
         </div>
         <div className="account-count" role="status">
-          <strong>{count}</strong>
+          {live && !remote && !error
+            ? <Skeleton width={50} height={28} />
+            : <strong>{count}</strong>}
           <span>
             tài khoản phù hợp{!live && <> / {users.length} tài khoản</>}
           </span>
         </div>
-        <div className="table-scroll">
+        {live && !remote ? (error ? null : <TableSkeleton rows={size} columns={4} />) : <div className="table-scroll">
           <table>
             <thead>
               <tr>
@@ -371,10 +379,10 @@ function AccountScreen({
               ))}
             </tbody>
           </table>
-        </div>
-        {live && !remote && (
+        </div>}
+        {live && !remote && error && (
           <p role="status" className="empty-state">
-            {error || "Đang tải danh sách tài khoản…"}{" "}
+            {error}{" "}
             {error && (
               <button className="btn" onClick={() => refresh((n) => n + 1)}>
                 Thử lại
@@ -387,7 +395,7 @@ function AccountScreen({
             <h2>Không tìm thấy tài khoản phù hợp</h2>
           </div>
         )}
-        <div className="account-pagination">
+        {(!live || remote) && <div className="account-pagination">
           <p className="account-pagination-summary" role="status">
             {count ? (
               <>
@@ -441,11 +449,12 @@ function AccountScreen({
               </button>
             </nav>
           </div>
-        </div>
+        </div>}
       </section>
       {detail && (
         <div className="dialog-backdrop">
           <section
+            ref={detailPanel}
             className="dialog record-dialog"
             role="dialog"
             aria-modal="true"
@@ -474,7 +483,7 @@ function AccountScreen({
               ]}
             />
             <div className="dialog-actions">
-              <button className="btn" onClick={() => setDetail(null)}>
+              <button className="btn" onClick={closeDetail}>
                 Đóng
               </button>
             </div>
@@ -484,6 +493,7 @@ function AccountScreen({
       {modal && (
         <div className="dialog-backdrop">
           <section
+            ref={modalPanel}
             className="dialog record-dialog"
             role="dialog"
             aria-modal="true"
@@ -548,7 +558,7 @@ function AccountScreen({
                     : `Đã đặt lại mật khẩu và gửi email cho ${modal.user.username}`;
                   operation.finish(refreshed ? "" : "Chưa tải lại được danh sách tài khoản.",
                     refreshed ? "success" : "warning", title);
-                  setModal(null);
+                  closeModal();
                   form.reset();
                 } catch (e) {
                   form.applyError(e, `${action} ${modal.user.username}`, operation);
@@ -593,7 +603,7 @@ function AccountScreen({
                   type="button"
                   className="btn"
                   disabled={pending}
-                  onClick={() => setModal(null)}
+                  onClick={closeModal}
                 >
                   Hủy
                 </button>

@@ -1,4 +1,4 @@
-import { useLiveData } from "../live/LiveData";
+import { DataStatus, useLiveData } from "../live/LiveData";
 import { CourseGrades } from "../live/CourseGrades";
 import {
   StudentAcademics,
@@ -43,7 +43,7 @@ function StudentProfile() {
   if (!profile)
     return (
       <Card title="Hồ sơ cá nhân">
-        <p role="status">{error || "Đang tải hồ sơ…"}</p>
+        <DataStatus error={error} variant="form" rows={4} />
         {error && (
           <button className="btn" onClick={() => reload((n) => n + 1)}>
             Thử lại

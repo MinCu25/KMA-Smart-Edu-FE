@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { DataTable } from "./LiveData";
+import { FormSkeleton } from "../../components/common/Skeleton";
 import "./opening.css";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -113,14 +114,14 @@ export function Opening({
         </div>
       </header>
       {!capacity && (
-        <p>
-          {errors.general || "Đang tải học phần và cấu hình sức chứa…"}{" "}
-          {errors.general && (
+        errors.general ? (
+          <p role="alert">
+            {errors.general}{" "}
             <button className="btn" onClick={() => setRetry((n) => n + 1)}>
               Thử lại
             </button>
-          )}
-        </p>
+          </p>
+        ) : <FormSkeleton fields={3} />
       )}
       {created ? (
         <>

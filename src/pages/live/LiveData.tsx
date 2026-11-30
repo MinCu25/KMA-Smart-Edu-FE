@@ -4,7 +4,7 @@ import { failureNotice, notifyOperationFailure } from "../../utils/operationFeed
 import { removeNotification } from "../../utils/notifications";
 import type { SemesterResponse } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
-import { LoadingStatus } from "../../components/common/Skeleton";
+import { ChatSkeleton, FormSkeleton, ListSkeleton, LoadingStatus, MetricsSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 
 type LiveDataResult<T> = { data?: T; error?: string; failure?: unknown; pending?: boolean };
 
@@ -53,12 +53,24 @@ export function useLiveData<T>(
   return undefined;
 }
 
-export function DataStatus({ error }: { error?: string }) {
-  return error ? (
-    <p>{error}</p>
-  ) : (
-    <LoadingStatus />
-  );
+export function DataStatus({
+  error,
+  variant = "lines",
+  rows,
+  columns,
+}: {
+  error?: string;
+  variant?: "lines" | "table" | "list" | "form" | "metrics" | "chat";
+  rows?: number;
+  columns?: number;
+}) {
+  if (error) return <p role="alert">{error}</p>;
+  if (variant === "table") return <TableSkeleton rows={rows} columns={columns} />;
+  if (variant === "list") return <ListSkeleton rows={rows} />;
+  if (variant === "form") return <FormSkeleton fields={rows} />;
+  if (variant === "metrics") return <MetricsSkeleton cards={rows} />;
+  if (variant === "chat") return <ChatSkeleton />;
+  return <LoadingStatus />;
 }
 
 export function useSemesters() {

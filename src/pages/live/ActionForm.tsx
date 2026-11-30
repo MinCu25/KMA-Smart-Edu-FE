@@ -427,7 +427,7 @@ export function ActionForm({
         </h2>
       )}
       {studentClassForm && scopes.loading && !scopes.error && (
-        <p role="status">Đang tải danh sách ngành và khóa…</p>
+        <DataStatus variant="form" rows={2} />
       )}
       {studentClassForm && scopes.error && (
         <p role="alert">
@@ -439,7 +439,7 @@ export function ActionForm({
       )}
       {action.op === "lecturerCreate" && (
         <>
-          {!faculties && <p>Đang tải danh sách khoa…</p>}
+          {!faculties && <DataStatus variant="list" rows={3} />}
           {faculties?.error && (
             <p role="alert">
               {faculties.error}{" "}
@@ -459,7 +459,7 @@ export function ActionForm({
       )}
       {needsCapacity && !capacity?.data ? (
         <>
-          <DataStatus error={capacity?.error} />
+          <DataStatus error={capacity?.error} variant="form" rows={3} />
           {capacity?.error && (
             <button className="btn" onClick={() => retryCapacity((n) => n + 1)}>
               Thử lại
@@ -471,7 +471,7 @@ export function ActionForm({
         </>
       ) : isPrereq && !options ? (
         <>
-          <p>{loadError || "Đang tải danh mục học phần…"}</p>
+          <DataStatus error={loadError} variant="list" rows={4} />
           {loadError && (
             <button
               type="button"
@@ -599,7 +599,7 @@ export function ActionForm({
               ) : (
                 <section className="teaching-picker">
                   <h3>Học phần có thể giảng dạy</h3>
-                  <DataStatus error={loadError} />
+                  <DataStatus error={loadError} variant="list" rows={4} />
                   {loadError && (
                     <button
                       type="button"

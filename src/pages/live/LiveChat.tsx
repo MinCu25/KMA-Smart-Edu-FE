@@ -356,7 +356,7 @@ export function LiveChat({
                 </p>
               )
             ) : (
-              <DataStatus error={sessions?.error} />
+              <DataStatus error={sessions?.error} variant="list" rows={5} />
             )}
           </div>
           {sessions?.data && (pageNumber > 0 || !sessions.data.last) && (
@@ -406,7 +406,7 @@ export function LiveChat({
             >
               <div className="advisor-thread">
                 {session && !messages && (
-                  <DataStatus error={conversation?.error} />
+                  <DataStatus error={conversation?.error} variant="chat" />
                 )}
                 {messages?.map((row) => (
                   <article
@@ -576,7 +576,7 @@ export function LiveChat({
                       </div>
                     </dl>
                   ) : (
-                    <DataStatus error={profile?.error} />
+                    <DataStatus error={profile?.error} variant="metrics" rows={2} />
                   )}
                   {earnedCredits != null &&
                     requiredCredits != null &&

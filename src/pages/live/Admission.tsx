@@ -437,9 +437,7 @@ export function Admission() {
               </button>
             </>
           ) : (
-            <p className="portal-loading" role="status">
-              Đang tra cứu đợt nhập học…
-            </p>
+            <DataStatus variant="form" rows={3} />
           )}
         </div>
       )}

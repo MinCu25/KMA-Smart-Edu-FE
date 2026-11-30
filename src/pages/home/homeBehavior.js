@@ -1,4 +1,6 @@
 /** DOM behavior for the public portal. */
+import { closePortalDialog } from "../../utils/closePortalDialog";
+
 export function initializeHome(root, assetBase) {
   const asset = (file) => assetBase + file;
   const controller = new AbortController();
@@ -63,14 +65,21 @@ export function initializeHome(root, assetBase) {
   const sampleNote =
     '<p class="sample-note">Nội dung minh họa. Vui lòng kiểm tra thông tin chính thức với đơn vị phụ trách đào tạo.</p>';
   const dialog = $("detail-dialog");
+  const closeDialog = (afterClose = () => {}) =>
+    closePortalDialog(dialog, afterClose);
   function showDialog(category, title, html) {
     $("dialog-category").textContent = category;
     $("dialog-title").textContent = title;
     $("dialog-content").innerHTML = html;
     if (!dialog.open) dialog.showModal();
+    else dialog.removeAttribute("data-closing");
     dialog.scrollTop = 0;
   }
-  listen($("dialog-close"), "click", () => dialog.close());
+  listen($("dialog-close"), "click", () => closeDialog());
+  listen(dialog, "cancel", (event) => {
+    event.preventDefault();
+    closeDialog();
+  });
   listen(dialog, "click", (event) => {
     const rect = dialog.getBoundingClientRect();
     if (
@@ -80,7 +89,7 @@ export function initializeHome(root, assetBase) {
         event.clientY < rect.top ||
         event.clientY > rect.bottom)
     )
-      dialog.close();
+      closeDialog();
   });
   const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   function scrollToSection(section) {
@@ -91,7 +100,10 @@ export function initializeHome(root, assetBase) {
   }
   let loginHighlightTimer = 0;
   function focusLogin() {
-    if (dialog.open) dialog.close();
+    if (dialog.open) {
+      closeDialog(focusLogin);
+      return;
+    }
     const target =
       $("account") ?? root.querySelector(".home-account-panel .login-submit");
     if (!target) return;

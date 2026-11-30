@@ -24,6 +24,17 @@
   }
 }
 
+@keyframes portal-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes portal-loading-spin {
   to {
     transform: rotate(1turn);
@@ -126,22 +137,22 @@
   }
 
   .dialog-backdrop,
-  .academic-portal dialog[open]::backdrop {
+  dialog[open]::backdrop {
     animation: portal-fade-in var(--motion-enter) ease-out;
   }
 
-  .dialog-backdrop .dialog,
-  .academic-portal dialog[open] {
-    animation: portal-rise-in var(--motion-enter) var(--motion-ease);
+  .dialog-backdrop .dialog:not([data-closing]),
+  dialog[open]:not([data-closing]) {
+    animation: portal-dialog-in 300ms var(--motion-ease) both;
   }
 
-  .academic-portal dialog.dialog[data-closing],
+  dialog[data-closing],
   .dialog-backdrop .dialog[data-closing] {
     pointer-events: none;
     animation: portal-rise-out 180ms ease-in both;
   }
 
-  .academic-portal dialog[data-closing]::backdrop,
+  dialog[data-closing]::backdrop,
   .dialog-backdrop:has(.dialog[data-closing]) {
     animation: portal-fade-out 180ms ease-in both;
   }

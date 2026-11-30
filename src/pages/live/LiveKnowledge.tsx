@@ -15,6 +15,7 @@ import type {
 import { ApiError } from "../../services/api/httpClient";
 import { useLiveDownload, useLiveRequest } from "./client";
 import { DataStatus, DataTable, useLiveData } from "./LiveData";
+import { TableSkeleton } from "../../components/common/Skeleton";
 import "./knowledge.css";
 
 const initialSearch = { page: 0, keyword: "", status: "" };
@@ -415,7 +416,7 @@ export function LiveKnowledge() {
           aria-busy={loading || searchPending}
           tabIndex={0}
         >
-          <DataTable
+          {!documents && !readError ? <TableSkeleton rows={6} columns={4} /> : <DataTable
             headers={["Tài liệu", "Hiệu lực", "Trạng thái", "Thao tác"]}
             emptyMessage={
               !documents ? (
@@ -522,7 +523,7 @@ export function LiveKnowledge() {
                 ],
               };
             })}
-          />
+          />}
         </div>
         {documents && readError && <small>Dữ liệu lần đọc trước</small>}
         <nav className="knowledge-pagination" aria-label="Phân trang tài liệu">

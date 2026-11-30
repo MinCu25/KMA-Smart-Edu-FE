@@ -121,7 +121,7 @@ export function StudentAcademics() {
             </dl>
           </>
         ) : (
-          <DataStatus error={overview?.error} />
+          <DataStatus error={overview?.error} variant="metrics" rows={2} />
         )}
       </section>
       <p className="personal-academic-gpa-note">
@@ -260,7 +260,7 @@ export function StudentAcademics() {
               ))}
             </>
           ) : (
-            <DataStatus error={transcript?.error} />
+            <DataStatus error={transcript?.error} variant="table" rows={6} columns={7} />
           ))}
         {view === "curriculum" &&
           (curriculum?.data ? (
@@ -328,7 +328,7 @@ export function StudentAcademics() {
               )}
             </>
           ) : (
-            <DataStatus error={curriculum?.error} />
+            <DataStatus error={curriculum?.error} variant="table" rows={6} columns={4} />
           ))}
       </section>
     </div>
@@ -479,7 +479,7 @@ export function StudentRegistration() {
               />
             </fieldset>
           ) : (
-            <DataStatus error={overview?.error} />
+            <DataStatus error={overview?.error} variant="form" rows={2} />
           )}
           {data && (
             <dl className="registration-metrics">
@@ -508,7 +508,7 @@ export function StudentRegistration() {
         )}
         {semester && !data && (
           <>
-            <DataStatus error={result?.error} />
+            <DataStatus error={result?.error} variant="table" rows={6} columns={6} />
             {result?.error && (
               <button
                 type="button"
@@ -617,7 +617,7 @@ export function StudentRegistration() {
               }))}
             />
           ) : (
-            <DataStatus error={published?.error} />
+            <DataStatus error={published?.error} variant="table" rows={6} columns={5} />
           )}
         </Card>
       )}

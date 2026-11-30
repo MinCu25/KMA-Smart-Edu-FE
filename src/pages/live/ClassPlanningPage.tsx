@@ -58,7 +58,7 @@ export function ClassPlanningPage({ onNavigate }: PageProps) {
             }}
           />
         ) : (
-          <DataStatus error={terms?.error} />
+          <DataStatus error={terms?.error} variant="form" rows={2} />
         )}
       </section>
       {terms?.data && !terms.data.length && (
