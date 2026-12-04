@@ -322,13 +322,6 @@ export function TranscriptStatistics({
             <p className="grade-statistics-note">
               Mỗi môn được tính một lần theo kết quả mới nhất trong phạm vi đã chọn.
             </p>
-            {transcript &&
-              !transcript.historyComplete &&
-              transcript.scopeNotice && (
-                <p className="grade-statistics-note">
-                  {transcript.scopeNotice}
-                </p>
-              )}
           </div>
         )}
       </dialog>

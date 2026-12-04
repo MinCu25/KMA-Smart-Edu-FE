@@ -520,7 +520,6 @@ export function StudentRegistration() {
             )}
           </>
         )}
-        {data?.scope?.notice && <p className="registration-scope">{data.scope.notice}</p>}
         {!!data?.warnings?.length && (
           <div className="registration-overview-notes">
             <ul>
@@ -534,7 +533,6 @@ export function StudentRegistration() {
       {semester && <RegistrationSummary
         data={latest?.summary ?? academic?.data}
         error={academic?.error}
-        scopeNotice={data?.scope?.notice}
       />}
       {data && (
         <Card title="Lớp học phần mở đăng ký" className="registration-classes">

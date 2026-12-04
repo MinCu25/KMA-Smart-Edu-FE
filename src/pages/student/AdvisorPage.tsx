@@ -17,7 +17,7 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
   const request = useLiveRequest();
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = "EduHub | Trợ lý AI";
+    document.title = "EduGPT";
     return () => { document.title = previousTitle; };
   }, []);
   const load = useCallback(
@@ -37,7 +37,6 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       graduationTargetGpa: data.student.targetGpa,
       majorName: data.student.majorName,
       semesterName: data.currentSemester?.semesterName ?? null,
-      scopeNotice: data.historyComplete ? null : data.scopeNotice,
     };
     frame.current?.contentWindow?.postMessage({
       type: "eduhub:advisor-profile",
@@ -121,11 +120,11 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
   }, [withAccessToken]);
 
   return (
-    <section className="student-advisor-page" aria-label="Trợ lý AI">
+    <section className="student-advisor-page" aria-label="EduGPT">
       <iframe
         ref={frame}
         className="student-advisor-frame"
-        title="EduHub · AI Academic Advisor"
+        title="EduGPT"
         src={`${import.meta.env?.BASE_URL ?? "/"}eduhub-ai-advisor-v7.6.html${backendEnabled ? "?profile=live" : ""}`}
         onLoad={() => {
           publishProfile();

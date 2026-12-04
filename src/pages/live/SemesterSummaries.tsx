@@ -4,11 +4,9 @@ import type {StudentSemesterRegistrationResponse} from "../../services/api/backe
 export function RegistrationSummary({
   data,
   error,
-  scopeNotice,
 }: {
   data?: StudentSemesterRegistrationResponse;
   error?: string;
-  scopeNotice?: string;
 }) {
   return (
     <Card
@@ -24,9 +22,6 @@ export function RegistrationSummary({
     >
       {data ? (
         <>
-          {data.scopeNotice && data.scopeNotice !== scopeNotice && (
-            <p className="registration-scope">{data.scopeNotice}</p>
-          )}
           {!data.historyComplete && (
             <p role="status">Lịch sử học tập chưa đầy đủ.</p>
           )}

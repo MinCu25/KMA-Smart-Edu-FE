@@ -189,6 +189,80 @@ function renderAdvisorText(container, text) {
   container.replaceChildren(fragment);
 }
 
+function createAdvisorTextStream(container, onUpdate) {
+  const text = document.createTextNode("");
+  const cursor = document.createElement("span");
+  cursor.className = "cursor";
+  let characters = [];
+  let position = 0;
+  let timer;
+  let completion;
+  let mounted = false;
+  let cancelled = false;
+
+  function schedule() {
+    if (!cancelled && timer === undefined) timer = setTimeout(tick, 16);
+  }
+
+  function reveal(count) {
+    if (!count && !completion) return;
+    if (!mounted) {
+      container.replaceChildren(text, cursor);
+      mounted = true;
+    }
+    const end = Math.min(position + count, characters.length);
+    text.appendData(characters.slice(position, end).join(""));
+    position = end;
+    onUpdate();
+    if (position === characters.length && completion) {
+      const done = completion;
+      completion = undefined;
+      cursor.remove();
+      done();
+    }
+  }
+
+  function tick() {
+    timer = undefined;
+    if (cancelled) return;
+    reveal(4);
+    if (position < characters.length) schedule();
+  }
+
+  return {
+    get hasContent() { return characters.length > 0; },
+    append(delta) {
+      if (cancelled || typeof delta !== "string" || !delta) return;
+      for (const character of delta) characters.push(character);
+      schedule();
+    },
+    complete(content, done) {
+      if (cancelled) return;
+      // The final response is authoritative, but queued text must still appear gradually.
+      characters = Array.from(content ?? "");
+      if (!(content ?? "").startsWith(text.data)) {
+        text.data = "";
+        position = 0;
+      }
+      completion = done;
+      schedule();
+    },
+    flush() {
+      if (cancelled) return;
+      clearTimeout(timer);
+      timer = undefined;
+      reveal(characters.length - position);
+      cursor.remove();
+    },
+    cancel() {
+      cancelled = true;
+      clearTimeout(timer);
+      completion = undefined;
+      cursor.remove();
+    },
+  };
+}
+
 function createLiveSimulator(bridge) {
   return {
     async getSnapshot() {
@@ -666,8 +740,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
           [comparison[item.comparison], item.gradeLetter].filter(Boolean).join(" "), status])));
     const upper = goal.maximumPossibleSemesterGpa == null ? "" :
       `<p>GPA kỳ tối đa theo điều kiện: ${formatAdvisorScore(goal.maximumPossibleSemesterGpa)}</p>`;
-    const notes = [goal.optimal === false && preview && "Đã tìm được phương án đáp ứng, chưa chứng minh tối ưu.",
-      preview?.scopeNotice].filter(Boolean);
+    const notes = [goal.optimal === false && preview && "Đã tìm được phương án đáp ứng, chưa chứng minh tối ưu."].filter(Boolean);
     return resultCard("Kịch bản học tập", "book", `
       ${snapshot?.semester?.semesterName ? `<p class="live-result-context muted">${esc(snapshot.semester.semesterName)}</p>` : ""}
       ${!preview && goal.message ? `<p class="live-result-context">${esc(goal.message)}</p>` : ""}
@@ -696,7 +769,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     ]);
     return resultCard("Phân tích tiên quyết", "network", `<div class="result-body"><p>${esc(result.message)}</p>
       ${table(["Học phần", "Đầu vào", "Ảnh hưởng trực tiếp", "Ảnh hưởng gián tiếp"], rows)}
-      ${result.scopeNotice ? `<p>${esc(result.scopeNotice)}</p>` : ""}</div>`);
+      </div>`);
   }
 
   function examCard(exam) {
@@ -740,7 +813,6 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
         ["Thay đổi GPA giữa hai kỳ đã đủ điểm", `${change > 0 ? "+" : ""}${formatAdvisorScore(change)}`],
       ])}
       <div class="result-body">
-        ${progress.scopeNotice ? `<p class="muted">${esc(progress.scopeNotice)}</p>` : ""}
         <p>Tín chỉ còn thiếu so với ngưỡng tốt nghiệp: <strong>${esc(progress.creditsToRequirement ?? "—")}</strong>
           · Số môn có nhiều lượt học ghi nhận được: <strong>${esc(progress.observedRetakenSubjectCount ?? "—")}</strong></p>
         <h4>Kết quả theo học kỳ</h4>
@@ -783,7 +855,6 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       ])}
       <div class="result-body">
         ${goal.message ? `<p>${esc(goal.message)}</p>` : ""}
-        ${goal.scopeNotice ? `<p class="muted">${esc(goal.scopeNotice)}</p>` : ""}
         ${goal.remainingCredits == null ? "" : `<p>Tín chỉ trong kế hoạch còn lại: <strong>${esc(goal.remainingCredits)}</strong></p>`}
         ${selected.length ? `<p>Môn tự chọn đã đối chiếu: ${esc(selected.join(", "))}${goal.electiveSelectionConfirmed ? " · Đã xác nhận" : " · Chờ xác nhận"}</p>` : ""}
         ${pending.length ? `<p>Cần làm rõ lựa chọn: ${esc(pending.join(", "))}</p>` : ""}
@@ -927,6 +998,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     const previousTurn = active;
     active = undefined;
     clearTimeout(previousTurn?.statusTimer);
+    previousTurn?.text.cancel();
     previousTurn?.stream?.abort();
     setBusy(false);
     newChat();
@@ -1062,23 +1134,31 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
   }
 
   function accept(turn, response) {
-    if (active !== turn) return;
-    turn.final = true;
+    if (active !== turn || turn.response) return;
+    clearTimeout(turn.statusTimer);
     sessionId = response.sessionId;
     const payload = advisorPayload(response);
     const fromEvent = response.payload == null && Object.keys(turn.payload).length
       ? { ...response, payload: { ...turn.payload, schemaVersion: 3, type: "eduhub.advisor.message" } }
       : payload ? { ...response, payload: { ...turn.payload, ...payload } } : response;
-    finish(turn.node, fromEvent);
-    messages.push({ role: "USER", content: turn.question }, { role: "ASSISTANT", ...fromEvent });
-    updateScenario();
-    updateFollowups();
-    void loadSessions();
+    turn.response = fromEvent;
+    turn.text.complete(fromEvent.content, () => {
+      if (active !== turn) return;
+      turn.final = true;
+      finish(turn.node, fromEvent);
+      messages.push({ role: "USER", content: turn.question }, { role: "ASSISTANT", ...fromEvent });
+      updateScenario();
+      updateFollowups();
+      void loadSessions();
+      conclude(turn);
+    });
+    if (turn.stopInitiated) turn.text.flush();
   }
 
   function conclude(turn, outcome) {
     if (active !== turn) return;
     clearTimeout(turn.statusTimer);
+    turn.text.cancel();
     if (outcome && !outcome.suppressed) toast(outcome.message || outcome.title, outcome.tone, outcome.message ? outcome.title : undefined);
     if (!turn.final) {
       turn.final = true;
@@ -1103,7 +1183,6 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     if (active !== turn) return;
     if (state === "COMPLETED" && response) {
       accept(turn, response);
-      conclude(turn);
       return;
     }
     if (state === "FAILED") reportAdvisorDiagnostic("agentFailure", code);
@@ -1115,7 +1194,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
   async function recover(turn, requestId) {
     if (!requestId) return false;
     const status = await request("status", { requestId });
-    if (active !== turn || turn.stopping) return true;
+    if (active !== turn || turn.stopping || turn.response) return true;
     if (status.clientRequestId !== turn.clientRequestId) {
       conclude(turn, {
         title: "Lượt gửi trùng đã được đối chiếu",
@@ -1127,7 +1206,8 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     }
     turn.requestId = requestId;
     if (status.state === "RUNNING") {
-      turn.node.querySelector(".prose").textContent = "Đang xác minh trạng thái lượt trả lời…";
+      if (!turn.text.hasContent)
+        turn.node.querySelector(".prose").textContent = "Đang xác minh trạng thái lượt trả lời…";
       clearTimeout(turn.statusTimer);
       turn.statusTimer = setTimeout(() => recover(turn, requestId).catch((error) => {
         if (active === turn && !turn.stopping)
@@ -1152,12 +1232,16 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
       question, node: aiNode(), clientRequestId: advisorUuid(), sequence: 0,
       tools: new Map(), payload: {}, requestId: undefined, final: false, stopping: false,
     };
+    turn.text = createAdvisorTextStream(turn.node.querySelector(".prose"), () => {
+      if (!turn.tools.size) turn.node.querySelector(".trace").replaceChildren();
+      scroll();
+    });
     active = turn;
     setBusy(true);
     showTrace(turn);
     scroll();
     turn.stream = bridge.start("stream", { message: question, sessionId, clientRequestId: turn.clientRequestId }, ({ event, data: envelope }) => {
-      if (active !== turn || turn.stopInitiated) return;
+      if (active !== turn || turn.stopInitiated || turn.response) return;
       const data = envelope.data;
       if (!turn.requestId && event === "agent.started" && data.clientRequestId === turn.clientRequestId) turn.requestId = envelope.requestId;
       if (turn.requestId !== envelope.requestId || envelope.sequence <= turn.sequence) return;
@@ -1172,8 +1256,7 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
           showTrace(turn);
         }
       } else if (event === "text.delta") {
-        turn.node.querySelector(".prose").append(document.createTextNode(data.delta));
-        scroll();
+        turn.text.append(data.delta);
       } else if (event === "ui.component" && data.schemaVersion === 1 && Object.hasOwn(componentFields, data.type)) {
         turn.payload[componentFields[data.type]] = data.payload;
       } else if (event === "context.updated") {
@@ -1189,13 +1272,13 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
     });
     try {
       await turn.stream.promise;
-      if (active !== turn || turn.stopInitiated) return;
+      if (active !== turn || turn.stopInitiated || turn.response) return;
       if (!(await recover(turn, turn.requestId))) {
         reportAdvisorDiagnostic("stream");
         conclude(turn, unknownTurn);
       }
     } catch (error) {
-      if (active !== turn || turn.stopInitiated) return;
+      if (active !== turn || turn.stopInitiated || turn.response) return;
       if (error.suppressed) {
         conclude(turn, error);
         return;
@@ -1218,6 +1301,8 @@ function createLiveAdvisor({ bridge, $, esc, ico, modal, toast, welcome, userNod
   async function stop() {
     const turn = active;
     if (!turn || turn.stopping) return;
+    turn.text.flush();
+    if (active !== turn) return;
     turn.stopping = true;
     turn.stopInitiated = true;
     clearTimeout(turn.statusTimer);
