@@ -1,4 +1,5 @@
 import { BookOpen, GraduationCap, UserRound } from "lucide-react";
+import { StatusBadge } from "../common/StatusBadge";
 import { Detail } from "./AcademicUI";
 import "./directory-profile.css";
 
@@ -7,15 +8,13 @@ export function DirectoryProfile({
   name,
   code,
   status,
-  active,
   sections,
   teachingSubjects,
 }: {
   kind: "student" | "lecturer";
   name: string;
   code: string;
-  status: string;
-  active: boolean;
+  status: unknown;
   sections: { title: string; items: [string, unknown][] }[];
   teachingSubjects?: {
     id: number;
@@ -38,9 +37,7 @@ export function DirectoryProfile({
             <strong>{code}</strong>
           </p>
         </div>
-        <span className="directory-profile-status" data-active={active}>
-          {status}
-        </span>
+        <StatusBadge status={status} />
       </header>
       {sections.map(({ title, items }) => (
         <section className="directory-profile-section" key={title}>

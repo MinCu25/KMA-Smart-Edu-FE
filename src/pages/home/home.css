@@ -189,9 +189,11 @@
   flex-shrink: 0;
 }
 .eduhub-home .academy-title {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-family: "Be Vietnam Pro ExtraBold", var(--font-app);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   color: var(--crimson);
 }
 .eduhub-home .portal-name {
@@ -2175,8 +2177,7 @@
     height: 62px;
   }
   .eduhub-home .academy-title {
-    font-size: 12px;
-    letter-spacing: 0.06em;
+    font-size: 16px;
   }
   .eduhub-home .portal-name {
     font-size: 20px;

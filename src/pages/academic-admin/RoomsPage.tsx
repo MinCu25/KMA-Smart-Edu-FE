@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import { FormSkeleton, TableSkeleton } from "../../components/common/Skeleton";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { usageStatusLabel } from "../../utils/statusLabels";
 import {
   EditForm,
   Detail,
@@ -206,8 +208,6 @@ const modes = {
   delete: "Xóa",
 };
 type Selection = { mode: keyof typeof modes; id?: number };
-const statusText = (status: RoomStatus) =>
-  status === "ACTIVE" ? "Đang sử dụng" : "Ngừng sử dụng";
 function presentError(error: unknown): never {
   if (error instanceof ApiError) {
     if (error.code === 4331 && !error.errors.some((item) => item.field === "capacity"))
@@ -444,7 +444,9 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                         )}
                       </td>
                     ))}
-                    <td><span className={"badge " + (r.status === "ACTIVE" ? "green" : "gray")}>{statusText(r.status)}</span></td>
+                    <td>
+                      <StatusBadge status={r.status} label={usageStatusLabel(r.status)} />
+                    </td>
                     <td>
                       <div className="management-actions">
                         <button
@@ -519,7 +521,10 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
                   ...keys.map(
                     (k) => [fieldNames[k], room[k]] as [string, unknown],
                   ),
-                  ["Trạng thái", statusText(room.status)],
+                  [
+                    "Trạng thái",
+                    <StatusBadge status={room.status} label={usageStatusLabel(room.status)} />,
+                  ],
                 ]}
               />
               <button className="btn" onClick={close}>

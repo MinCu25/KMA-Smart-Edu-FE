@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { isValidElement, useState, useEffect, type ReactNode } from "react";
 import { useFormErrors, type FieldErrors } from "../../hooks/useFormErrors";
 import { beginOperation } from "../../utils/notifications";
 import { validateEmail, validatePhone, validateTarget } from "../../utils/profileValidation";
@@ -271,18 +271,20 @@ export function Detail({ items }: { items: [string, unknown][] }) {
         <div key={k}>
           <dt>{k}</dt>
           <dd>
-            {v === null || v === undefined || v === ""
-              ? "Chưa có thông tin"
-              : ((
-                  {
-                    CHINH_QUY: "Chính quy",
-                    LIEN_THONG: "Liên thông",
-                    VAN_BANG_2: "Văn bằng 2",
-                    ACTIVE: "Đang hoạt động",
-                    LOCKED: "Đã khóa",
-                    INACTIVE: "Ngừng hoạt động",
-                  } as Record<string, string>
-                )[String(v)] ?? String(v))}
+            {isValidElement(v)
+              ? v
+              : v == null || v === ""
+                ? "Chưa có thông tin"
+                : ((
+                    {
+                      CHINH_QUY: "Chính quy",
+                      LIEN_THONG: "Liên thông",
+                      VAN_BANG_2: "Văn bằng 2",
+                      ACTIVE: "Đang hoạt động",
+                      LOCKED: "Đã khóa",
+                      INACTIVE: "Ngừng hoạt động",
+                    } as Record<string, string>
+                  )[String(v)] ?? String(v))}
           </dd>
         </div>
       ))}

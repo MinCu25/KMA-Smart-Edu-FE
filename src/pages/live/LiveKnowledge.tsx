@@ -1,11 +1,12 @@
 import { announce, beginOperation, removeNotification } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { logFrontendEvent } from "../../utils/logger";
+import { knowledgeStatusLabel } from "../../utils/statusLabels";
 import { useUI } from "../../context/UIContext";
 import { operationActions } from "./operationActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, FileText } from "lucide-react";
-import { Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { API_URLS } from "../../services/api/backendContract";
 import type {
@@ -335,9 +336,9 @@ export function LiveKnowledge() {
               }}
             >
               <option value="">Tất cả</option>
-              {Object.entries(labels).map(([key, value]) => (
-                <option key={key} value={key}>
-                  {value}
+              {knowledgeStatuses.map((state) => (
+                <option key={state} value={state}>
+                  {knowledgeStatusLabel(state)}
                 </option>
               ))}
             </select>
@@ -358,9 +359,7 @@ export function LiveKnowledge() {
                 <span>Tệp gốc</span>
                 <strong>{detail.originalFilename || "—"}</strong>
               </div>
-              <span className="knowledge-status" data-status={detail.status}>
-                {labels[detail.status] ?? detail.status}
-              </span>
+              <StatusBadge status={detail.status} label={knowledgeStatusLabel(detail.status)} />
             </div>
             {detail.errorMessage && (
               <div className="knowledge-error">
@@ -443,9 +442,7 @@ export function LiveKnowledge() {
                     {formatDate(row.effectiveDate)}
                   </time>,
                   <>
-                    <span className="knowledge-status" data-status={row.status}>
-                      {labels[row.status] ?? row.status}
-                    </span>
+                    <StatusBadge status={row.status} label={knowledgeStatusLabel(row.status)} />
                     {row.errorMessage && <small>{row.errorMessage}</small>}
                   </>,
                   <div className="knowledge-actions">
@@ -556,12 +553,9 @@ export function LiveKnowledge() {
     </section>
   );
 }
-const labels: Partial<Record<KnowledgeSourceResponse["status"], string>> = {
-  PROCESSING: "Đang xử lý",
-  ACTIVE: "Đang sử dụng",
-  INACTIVE: "Đã tắt",
-  FAILED: "Xử lý lỗi",
-};
+const knowledgeStatuses: KnowledgeSourceResponse["status"][] = [
+  "PROCESSING", "ACTIVE", "INACTIVE", "FAILED",
+];
 const transitions = {
   ACTIVE: { op: "deactivateKnowledge", label: "Tắt" },
   INACTIVE: { op: "activateKnowledge", label: "Bật" },

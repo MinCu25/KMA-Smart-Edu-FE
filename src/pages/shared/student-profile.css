@@ -6,47 +6,75 @@
 
 .student-profile .student-profile-identity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 18px 36px;
+  gap: 18px clamp(20px, 4vw, 48px);
   margin-bottom: 16px;
   padding: clamp(18px, 3vw, 28px);
   border: 1px solid var(--profile-line);
   border-left: 4px solid var(--profile-accent);
-  border-radius: 12px;
-  background: #fcf6f7;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #faf0f3, #fffbfc);
 }
 
 .student-profile-identity h2 {
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   color: #52192b;
   font-size: clamp(1.35rem, 3vw, 2rem);
   line-height: 1.2;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 
-.student-profile-identity p,
+.student-profile-identity p {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f2e2e8;
+  color: #6e2b43;
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .student-profile-identity dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
   color: var(--profile-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.student-profile-identity dt svg {
+  flex: none;
+  color: var(--profile-accent);
 }
 
 .student-profile-identity dl {
   display: grid;
   grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
-  gap: 12px 20px;
+  gap: 10px;
   margin: 0;
 }
 
 .student-profile-identity dl > div {
-  padding-left: 14px;
-  border-left: 1px solid #dfcdd4;
+  min-width: 0;
+  padding: 11px clamp(10px, 1.4vw, 16px);
+  border: 1px solid #eadce1;
+  border-radius: 10px;
+  background: #fff;
 }
 
 .student-profile-identity dd {
-  margin: 4px 0 0;
-  font-weight: 600;
+  margin: 5px 0 0;
+  color: #52192b;
+  font-size: clamp(1.125rem, 1.65vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 

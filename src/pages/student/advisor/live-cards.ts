@@ -10,7 +10,7 @@ import type {
   PrerequisiteImpactResponse,
 } from "../../../../docs/fe-api-contract";
 
-import { esc, ico, requireElement } from "./dom";
+import { esc, ico, renderStatusBadge, requireElement } from "./dom";
 
 import { formatAdvisorScore } from "./feedback";
 
@@ -88,7 +88,7 @@ function goalStatus(goal: GpaGoalResponse) {
 export function goalBadge(goal: GpaGoalResponse) {
   const status = goalStatus(goal);
   return status
-    ? `<span class="status${goal.preview?.meetsSemesterTarget === true ? "" : " warn"}">${esc(status)}</span>`
+    ? renderStatusBadge(status, goal.preview?.meetsSemesterTarget === true ? "success" : "warning")
     : "";
 }
 
@@ -305,7 +305,9 @@ function academicProgressCard(progress: AcademicProgressResponse) {
           : ""
       }
     </div>`,
-    `<span class="status${progress.historyComplete ? "" : " warn"}">${progress.historyComplete ? "Đủ lịch sử" : "Lịch sử chưa đầy đủ"}</span>`,
+    progress.historyComplete
+      ? renderStatusBadge("Đủ lịch sử", "success")
+      : renderStatusBadge("Lịch sử chưa đầy đủ", "warning"),
   );
 }
 
@@ -363,7 +365,7 @@ function graduationGoalCard(goal: GraduationGoalResponse) {
       ${goal.status === "TARGET_NOT_SET" ? '<div class="actions"><button type="button" class="btn" data-act="openStudentProfile">Đặt GPA mục tiêu tốt nghiệp</button></div>' : ""}
     </div>`,
     status
-      ? `<span class="status${goal.status === "ANALYZED" ? "" : " warn"}">${esc(status)}</span>`
+      ? renderStatusBadge(status, goal.status === "ANALYZED" ? "success" : "warning")
       : "",
   );
 }

@@ -2,6 +2,8 @@ import { useErrorToast } from "../../hooks/useErrorToast";
 import { teachingHistory } from "../../data/mock/teachingHistory";
 import { gradeResponses } from "../../data/mock/grades";
 import { useState } from "react";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { usageStatusLabel } from "../../utils/statusLabels";
 import { useAcademic } from "../../context/AcademicContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
@@ -453,8 +455,8 @@ export default function SubjectsPage() {
               }}
             >
               <option value="">Tất cả</option>
-              <option value="ACTIVE">Đang sử dụng</option>
-              <option value="INACTIVE">Ngừng sử dụng</option>
+              <option value="ACTIVE">{usageStatusLabel("ACTIVE")}</option>
+              <option value="INACTIVE">{usageStatusLabel("INACTIVE")}</option>
             </select>
           </label>
           <label className="check-line">
@@ -539,7 +541,7 @@ export default function SubjectsPage() {
                       "Không có"}
                   </td>
                   <td>
-                    {s.status === "ACTIVE" ? "Đang sử dụng" : "Ngừng sử dụng"}
+                    <StatusBadge status={s.status} label={usageStatusLabel(s.status)} />
                   </td>
                   <td>
                     <div className="management-actions">

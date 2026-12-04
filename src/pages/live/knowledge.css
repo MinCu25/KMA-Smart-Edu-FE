@@ -165,7 +165,6 @@
 
 .knowledge-table-viewport .management-table {
   min-width: 49rem;
-  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
 }
@@ -233,27 +232,6 @@
   color: #86142b;
 }
 
-.knowledge-status {
-  display: inline-block;
-  padding: 0.22rem 0.5rem;
-  border-radius: 0.25rem;
-  background: #edf0f4;
-  white-space: nowrap;
-  font-weight: 600;
-  font-size: 0.8rem;
-}
-
-.knowledge-status[data-status="ACTIVE"] {
-  background: #eaf3ed;
-  color: #255439;
-}
-
-.knowledge-status[data-status="FAILED"],
-.knowledge-error {
-  background: #fcf0f1;
-  color: #86142b;
-}
-
 .knowledge-error {
   display: flex;
   align-items: flex-start;
@@ -262,6 +240,8 @@
   padding: 0.75rem 1rem;
   border: 1px solid #efcdd2;
   border-radius: 0.625rem;
+  background: #fcf0f1;
+  color: #86142b;
   font-size: 0.875rem;
   line-height: 1.55;
 }
@@ -410,7 +390,7 @@
     flex-basis: calc(100% - 4rem);
   }
 
-  .knowledge-detail-file .knowledge-status {
+  .knowledge-detail-file > .status-badge {
     margin-inline-start: 3.3rem;
   }
 }

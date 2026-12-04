@@ -61,11 +61,6 @@
   font-size: 12px;
   padding: 8px 10px;
 }
-.registration-table .badge {
-  font-size: 11px;
-  padding: 3px 8px;
-  white-space: nowrap;
-}
 .btn {
   display: inline-flex;
   align-items: center;
@@ -115,9 +110,6 @@
 .metric-grid .card .progress-track {
   height: 7px;
 }
-.simple-row .badge {
-  font-size: 11px;
-}
 .text-button {
   background: none;
   border: 0;
@@ -140,9 +132,6 @@
 .row-actions .btn {
   font-size: 11px;
   padding: 7px 9px;
-}
-.admin-table .badge {
-  font-size: 11px;
 }
 .empty-state {
   padding: 30px 10px;
@@ -241,13 +230,13 @@
   color: #667085;
   margin-bottom: 12px;
 }
-.registration-table tr.condition-row-yellow td {
+.registration-table tr.condition-row-warning td {
   background: #fffae6;
 }
-.registration-table tr.condition-row-red td {
+.registration-table tr.condition-row-danger td {
   background: #fff0f1;
 }
-.registration-table tr.condition-row-green td {
+.registration-table tr.condition-row-success td {
   background: #effcf4;
 }
 .conversation-list {

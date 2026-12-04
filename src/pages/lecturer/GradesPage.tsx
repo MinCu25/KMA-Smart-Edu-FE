@@ -8,6 +8,7 @@ import {
 } from "../../services/mock/dtoService";
 import { moduleClassResponses } from "../../data/mock/dtoFixtures";
 import { useState } from "react";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { Save, Download } from "lucide-react";
 import { useManagement } from "../../context/ManagementContext";
 import { useDemoData } from "../../context/DemoDataContext";
@@ -189,9 +190,10 @@ export default function GradesPage() {
               ))}
             </select>
           </label>
-          <span className={"badge " + (readonly ? "yellow" : "green")}>
-            {readonly ? "Đã khóa điểm" : "Được phép cập nhật"}
-          </span>
+          <StatusBadge
+            tone={readonly ? "warning" : "success"}
+            label={readonly ? "Đã khóa điểm" : "Được phép cập nhật"}
+          />
         </div>
         <div className={"notice " + (readonly ? "yellow" : "blue")}>
           {readonly
@@ -270,8 +272,11 @@ export default function GradesPage() {
             <div className="empty-state">Chưa có sinh viên trong lớp này.</div>
           )}
           <div className="grade-save">
-            <span>
-              {dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu"}
+            <span role="status">
+              <StatusBadge
+                tone={dirty ? "warning" : "neutral"}
+                label={dirty ? "Có thay đổi chưa lưu" : "Không có thay đổi chưa lưu"}
+              />
             </span>
             <button
               className="btn primary"

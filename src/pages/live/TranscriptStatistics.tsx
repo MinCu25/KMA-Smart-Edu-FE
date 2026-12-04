@@ -183,6 +183,7 @@ export function TranscriptStatistics({
     : "Tất cả kỳ học";
   const gpa = semesterId ? term?.semesterGpa : cumulativeGpa;
   const stats = transcript && summarizeTranscript(transcript);
+  const gradedCount = stats ? stats.passed + stats.failed : 0;
 
   return (
     <>
@@ -256,6 +257,7 @@ export function TranscriptStatistics({
                 />
                 {gpa != null && gpa > 0 && (
                   <circle
+                    className="grade-statistics-gpa-progress"
                     cx="28"
                     cy="28"
                     r="24"
@@ -276,11 +278,19 @@ export function TranscriptStatistics({
                 </p>
               </div>
             </div>
-            <section className="grade-statistics-panel">
-              <h3>Phân bố điểm chữ</h3>
-              {stats.passed + stats.failed > 0 ? (
-                <>
+            <section className="grade-statistics-panel grade-statistics-distribution">
+              <div>
+                <h3>Phân bố điểm chữ</h3>
+                {gradedCount > 0 ? (
                   <GradeDistribution grades={stats.grades} />
+                ) : (
+                  <p className="grade-statistics-note">
+                    Chưa có điểm tổng kết trong phạm vi đã chọn.
+                  </p>
+                )}
+              </div>
+              {gradedCount > 0 && (
+                <div className="grade-statistics-detail">
                   <h4>Chi tiết theo điểm chữ</h4>
                   <ul className="grade-statistics-breakdown">
                     {stats.grades
@@ -300,28 +310,21 @@ export function TranscriptStatistics({
                           >
                             <span
                               style={{
-                                width: `${(grade.count / (stats.passed + stats.failed)) * 100}%`,
+                                width: `${(grade.count / gradedCount) * 100}%`,
                                 backgroundColor: grade.color,
                               }}
                             />
                           </span>
                           <span className="grade-statistics-count">
                             <strong>{grade.count} môn</strong>
-                            <small>{grade.credits} tín chỉ</small>
+                            <small> · {grade.credits} tín chỉ</small>
                           </span>
                         </li>
                       ))}
                   </ul>
-                </>
-              ) : (
-                <p className="grade-statistics-note">
-                  Chưa có điểm tổng kết trong phạm vi đã chọn.
-                </p>
+                </div>
               )}
             </section>
-            <p className="grade-statistics-note">
-              Mỗi môn được tính một lần theo kết quả mới nhất trong phạm vi đã chọn.
-            </p>
           </div>
         )}
       </dialog>

@@ -117,11 +117,6 @@
 }
 
 .course-grade-state,
-.course-grade-locked {
-  color: #526175;
-  font-size: 0.875rem;
-}
-
 .course-grade-state {
   margin: 0;
   padding: 1.25rem 1.5rem;

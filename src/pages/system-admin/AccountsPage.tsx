@@ -12,6 +12,8 @@ import { useFormErrors } from "../../hooks/useFormErrors";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { Detail } from "../../components/academic-admin/AcademicUI";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { getStatus } from "../../utils/statusLabels";
 import type { ResetPasswordRequest, UserInfoResponse } from "../../types/dto";
 import type {
   UserAccountDetailResponse,
@@ -30,11 +32,7 @@ const roles: Record<string, string> = {
   ACADEMIC_ADMIN: "Admin học vụ",
   SYSTEM_ADMIN: "Admin hệ thống",
 };
-const statuses: Record<string, string> = {
-  ACTIVE: "Đang hoạt động",
-  LOCKED: "Đã khóa",
-  DISABLED: "Ngừng hoạt động",
-};
+const statuses = ["ACTIVE", "LOCKED", "DISABLED"];
 const normalize = (s: string) =>
   s
     .normalize("NFD")
@@ -286,9 +284,9 @@ function AccountScreen({
               }}
             >
               <option value="">Tất cả trạng thái</option>
-              {Object.entries(statuses).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {getStatus(status).label}
                 </option>
               ))}
             </select>
@@ -327,11 +325,7 @@ function AccountScreen({
                   {!live && <td>{u.fullName || "—"}</td>}
                   <td>{roles[u.role] ?? u.role}</td>
                   <td>
-                    <span
-                      className={`badge ${u.status === "ACTIVE" ? "green" : "red"}`}
-                    >
-                      {statuses[u.status] ?? u.status}
-                    </span>
+                    <StatusBadge status={u.status} />
                   </td>
                   <td>
                     <div className="management-actions">
@@ -466,8 +460,19 @@ function AccountScreen({
                 ["Họ tên", detail.fullName || "—"],
                 ["Email", detail.email || "—"],
                 ["Vai trò", roles[detail.role] ?? detail.role],
-                ["Trạng thái", statuses[detail.status] ?? detail.status],
-                ["Cần đổi mật khẩu", detail.firstLogin ? "Có" : "Không"],
+                ["Trạng thái", <StatusBadge status={detail.status} />],
+                ...("temporarilyLocked" in detail && detail.temporarilyLocked
+                  ? ([
+                      ["Đăng nhập", <StatusBadge tone="warning" label="Tạm khóa" />],
+                    ] as [string, unknown][])
+                  : []),
+                [
+                  "Đổi mật khẩu khi đăng nhập",
+                  <StatusBadge
+                    tone={detail.firstLogin ? "warning" : "neutral"}
+                    label={detail.firstLogin ? "Bắt buộc" : "Không bắt buộc"}
+                  />,
+                ],
                 ...("phone" in detail
                   ? ([["Số điện thoại", detail.phone || "—"]] as [
                       string,

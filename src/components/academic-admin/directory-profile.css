@@ -103,20 +103,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.directory-profile-status {
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  background: #efebee;
-  color: #4e4550;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.directory-profile-status[data-active="true"] {
-  background: #e7f4eb;
-  color: #23593a;
-}
-
 .directory-profile-section {
   min-width: 0;
 }
@@ -250,7 +236,7 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .directory-profile-status {
+  .directory-profile-identity > .status-badge {
     grid-column: 2;
     justify-self: start;
   }

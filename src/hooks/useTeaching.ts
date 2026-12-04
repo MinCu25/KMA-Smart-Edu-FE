@@ -4,6 +4,7 @@ import { useAcademic, today } from "../context/AcademicContext";
 import { useDemoData } from "../context/DemoDataContext";
 import { teachingHistory } from "../data/mock/teachingHistory";
 import { demoRosters } from "../data/mock/management";
+import { validDate } from "../utils/timetable";
 export function useTeaching() {
   const m = useManagement(),
     a = useAcademic(),
@@ -15,6 +16,14 @@ export function useTeaching() {
     m.teachingTerm === "current"
       ? m.semester
       : (a.terms.find((t) => String(t.id) === m.teachingTerm) ?? m.semester);
+  const currentDate = today();
+  const { startDate, endDate } = term;
+  const ended = endDate != null && endDate < currentDate;
+  const semesterStatus = history || ended
+    ? "ENDED"
+    : validDate(startDate) && validDate(endDate) && startDate <= endDate
+      ? startDate > currentDate ? "UPCOMING" : "ONGOING"
+      : term.status;
   const liveClasses = a.data.classes.filter(
     (c) =>
       c.semesterCode === term.semesterCode &&
@@ -34,7 +43,7 @@ export function useTeaching() {
     start: String(c.schedules[0]?.lessonOrderStart ?? 0),
     end: String(c.schedules[0]?.lessonOrderEnd ?? 0),
     capacity: String(c.maxCapacity),
-    status: c.status === "OPEN" ? "Đang mở" : "Tạm đóng",
+    status: c.status,
   }));
   const classes = history
     ? history.classes.filter((c) => c.teacher === lecturerCode)
@@ -64,9 +73,10 @@ export function useTeaching() {
       ...teachingHistory,
     ],
     periodName: history?.name ?? term.semesterName,
+    semesterStatus,
     rosters: history?.rosters ?? rosters,
     scores: history?.grades ?? m.grades,
-    readonly: !!history || !!term.lockedGrade || term.endDate! < today(),
+    readonly: !!history || !!term.lockedGrade || ended,
     historical: !!history,
     changePeriod: (id: string) => {
       m.setTeachingTerm(id);

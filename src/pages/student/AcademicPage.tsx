@@ -2,7 +2,7 @@ import { enrollmentStates } from "../../utils/enrollmentStates";
 import { formatScore } from "../../utils/formatScore";
 import { savedComponents } from "../../services/academic/studentAcademic";
 import { useAuth } from "../../context/AuthContext";
-import { Badge, Notice, Card } from "../../components/common";
+import { StatusBadge, Notice, Card } from "../../components/common";
 import {
   score10Band,
   TranscriptScore,
@@ -170,7 +170,7 @@ export default function AcademicPage({ onNavigate }: PageProps) {
                         <td>—</td>
                         <td>—</td>
                         <td>
-                          <Badge tone="blue">Đang học</Badge>
+                          <StatusBadge status="STUDYING" />
                         </td>
                       </tr>
                     );
@@ -207,21 +207,14 @@ export default function AcademicPage({ onNavigate }: PageProps) {
                           />
                         </td>
                         <td>
-                          <Badge
-                            tone={
-                              g.status === "COMPLETED"
-                                ? "green"
-                                : g.status === "FAILED"
-                                  ? "red"
-                                  : "blue"
-                            }
-                          >
-                            {g.status === "COMPLETED"
+                          <StatusBadge
+                            status={g.status}
+                            label={g.status === "COMPLETED"
                               ? "Đạt"
                               : g.status === "FAILED"
                                 ? "Chưa đạt"
                                 : "Chưa có kết quả"}
-                          </Badge>
+                          />
                         </td>
                       </tr>
                     );
@@ -241,14 +234,11 @@ export default function AcademicPage({ onNavigate }: PageProps) {
               <div className="simple-row" key={c.id}>
                 <span>
                   {c.name} · {c.id}
+                  {state !== "registered" && state !== "available" && (
+                    <small>{conditionDetails(c)}</small>
+                  )}
                 </span>
-                <Badge tone={enrollmentStates[state].color}>
-                  {state === "registered"
-                    ? "Đã đăng ký"
-                    : state === "available"
-                      ? "Đủ điều kiện học phần"
-                      : conditionDetails(c)}
-                </Badge>
+                <StatusBadge {...enrollmentStates[state]} />
               </div>
             );
           })}

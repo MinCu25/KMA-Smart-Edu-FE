@@ -213,67 +213,6 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
-.admission-scenario-status {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  padding: 0.3rem 0.55rem;
-  border-radius: 4px;
-  background: #eaf4ed;
-  color: #24603e;
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-.admission-scenario-status[data-level="RESERVE"] {
-  background: #fff1d5;
-  color: #79510c;
-}
-.admission-scenario-status[data-level="BELOW_MINIMUM"] {
-  background: #fae8ec;
-  color: #8a2033;
-}
-
-.admission-status {
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: 3px;
-  background: #eff1f5;
-  color: #414f63;
-  font-size: 0.8rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.admission-status:is(
-  [data-state="CONFIRMED"],
-  [data-state="ENROLLED"],
-  [data-state="SENT"],
-  [data-state="VALID"]
-) {
-  background: #edf5ef;
-  color: #315a42;
-}
-
-.admission-status:is(
-  [data-state="CONFIRMING"],
-  [data-state="PARTIALLY_CONFIRMED"],
-  [data-state="PENDING"],
-  [data-state="WAITING_RETRY"]
-) {
-  background: #fff5e0;
-  color: #684d1c;
-}
-
-.admission-status:is(
-  [data-state="FAILED"],
-  [data-state="INVALID"],
-  [data-state="CONFLICT"],
-  [data-state="PERMANENTLY_FAILED"]
-) {
-  background: #faedf0;
-  color: #8a2033;
-}
-
 .admission-confirmation-result,
 .admission-error,
 .admission-warnings {

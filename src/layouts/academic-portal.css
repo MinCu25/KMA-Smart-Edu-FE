@@ -12,9 +12,6 @@
 .system-portal .code-text { color:#941b2e; font-weight:600; }
 .system-portal .management-actions { gap:8px; flex-wrap:nowrap; }
 .system-portal .management-actions .btn { min-height:33px; padding:5px 12px; font-size:11px; font-weight:500; }
-.system-portal .badge { border-radius:3px; font-size:11px; font-weight:400; padding:2px 8px; }
-.system-portal .badge.green { background:#eef3f0; color:#3e6c51; }
-.system-portal .badge.red { background:#f0f1f3; color:#69707d; }
 .system-portal .account-pagination { margin:0; padding:14px 24px; border-top:1px solid #dce0e5; display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; }
 .system-portal .account-pagination-summary, .system-portal .account-page-size, .system-portal .account-page-indicator { font-size:11px; color:#657080; }
 .system-portal .account-pagination .btn { min-height:32px; padding:4px 11px; font-size:11px; }
@@ -35,8 +32,6 @@
 .academic-portal .student-workspace .management-actions .btn { min-height:26px; padding:3px 8px; border:0; border-radius:0; background:transparent; color:#941b2e; font-size:12px; font-weight:500; box-shadow:none; }
 .academic-portal .student-workspace .management-actions .btn:hover { background:#fbf1f2; text-decoration:underline; }
 .academic-portal .student-workspace .management-actions .btn:disabled { color:#8b929c; background:transparent; text-decoration:none; cursor:not-allowed; }
-.academic-portal .student-workspace .badge { padding:2px 8px; border-radius:3px; font-size:11px; font-weight:400; line-height:1.5; }
-.academic-portal .student-workspace .badge.green { background:#eef3f0; color:#3e6c51; }
 .academic-portal .student-workspace .table-footer { margin:0; padding:14px 24px; border-top:1px solid #dce0e5; font-size:11px; }
 .academic-portal { --blue:#941b2e; --line:#dce0e5; --muted:#657080; height:100dvh; display:flex; flex-direction:column; overflow:hidden; background:#f5f6f8; color:#252b37; font:15px/1.65 var(--font-app); }
 .academic-header { flex:none; background:#fff; }

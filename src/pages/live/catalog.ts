@@ -80,32 +80,13 @@ export const names: Record<string, string> = {
   historyComplete: "Đủ lịch sử học",
 };
 export const labels: Record<string, string> = {
-  ACTIVE: "Đang hoạt động",
-  INACTIVE: "Ngừng hoạt động",
-  LOCKED: "Đã khóa",
-  DISABLED: "Vô hiệu hóa",
   STUDENT: "Sinh viên",
   LECTURER: "Giảng viên",
   ACADEMIC_ADMIN: "Admin học vụ",
   SYSTEM_ADMIN: "Admin hệ thống",
-  STUDYING: "Đang học",
-  DEACTIVATED: "Vô hiệu hóa",
-  DELETED: "Đã xóa",
   CHINH_QUY: "Chính quy",
   LIEN_THONG: "Liên thông",
   VAN_BANG_2: "Văn bằng 2",
-  UPCOMING: "Sắp diễn ra",
-  ONGOING: "Đang diễn ra",
-  ENDED: "Đã kết thúc",
-  UNSCHEDULED: "Chưa xếp lịch",
-  SCHEDULED: "Đã xếp lịch",
-  OPEN: "Đã mở",
-  CLOSED: "Đã đóng đăng ký",
-  COMPLETED: "Đã kết thúc",
-  CANCELLED: "Đã hủy",
-  FAILED: "Thất bại",
-  SENT: "Đã gửi",
-  PENDING: "Đang chờ",
 };
 export interface Action {
   op: Op;

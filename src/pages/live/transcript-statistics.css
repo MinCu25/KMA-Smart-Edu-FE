@@ -28,7 +28,7 @@
 }
 
 .grade-statistics-dialog {
-  width: min(42rem, calc(100% - 24px));
+  width: min(54rem, calc(100% - 24px));
   max-width: none;
   max-height: calc(100dvh - 24px);
   padding: 0;
@@ -40,6 +40,7 @@
   background: #f8f5f6;
   color: var(--record-ink);
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 
 .grade-statistics-dialog::backdrop {
@@ -94,6 +95,7 @@
 
 .grade-statistics-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   padding: 16px var(--record-gutter);
 }
@@ -110,7 +112,7 @@
   --metric-fill: #edf2fa;
   display: flex;
   flex-direction: column-reverse;
-  justify-content: space-between;
+  justify-content: center;
   gap: 4px;
   padding: 10px;
   border-radius: 8px;
@@ -163,8 +165,13 @@
 }
 
 .grade-statistics-panel h4 {
-  margin-top: 10px;
   font-size: 0.85rem;
+}
+
+.grade-statistics-distribution {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
 }
 
 .grade-statistics-gpa {
@@ -193,29 +200,38 @@
   display: block;
   width: 100%;
   height: auto;
+  max-height: 9rem;
   margin-top: 4px;
 }
 
 .grade-statistics-breakdown {
   display: grid;
-  gap: 10px;
-  margin: 10px 0 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.4fr) max-content;
+  gap: 6px 8px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .grade-statistics-breakdown li {
   display: grid;
-  grid-template-columns: minmax(8.5rem, 1fr) minmax(1rem, 1.65fr) max-content;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
   font-size: 0.8rem;
+  line-height: 1.35;
 }
 
 .grade-statistics-label {
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.grade-statistics-label .transcript-score {
+  flex: none;
 }
 
 .grade-statistics-bar,
@@ -230,24 +246,120 @@
 }
 
 .grade-statistics-count {
-  min-width: 3.8rem;
   text-align: right;
+  white-space: nowrap;
 }
 
 .grade-statistics-count small {
-  display: block;
+  display: inline;
+  margin: 0;
   color: var(--record-muted);
   font-size: 0.75rem;
 }
 
 .grade-statistics-note {
-  margin: 0;
+  margin: 8px 0 0;
   color: var(--record-muted);
   font-size: 0.78rem;
 }
 
-.grade-statistics-panel > .grade-statistics-note {
-  margin-top: 8px;
+@media (min-width: 641px) {
+  .grade-statistics-distribution:has(.grade-statistics-detail) {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    gap: 18px;
+  }
+
+  .grade-statistics-detail {
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid var(--record-line);
+  }
+}
+
+@media (max-width: 640px) {
+  .grade-statistics-dialog {
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .grade-statistics-heading {
+    padding: 10px 12px;
+  }
+
+  .grade-statistics-body {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .grade-statistics-metrics {
+    gap: 4px;
+  }
+
+  .grade-statistics-metrics > div {
+    gap: 2px;
+    padding: 6px;
+  }
+
+  .grade-statistics-metrics dt {
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+
+  .grade-statistics-metrics dd {
+    gap: 4px;
+    font-size: 1.2rem;
+  }
+
+  .grade-statistics-metrics dd svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  .grade-statistics-panel {
+    padding: 8px 10px;
+  }
+
+  .grade-statistics-gpa svg {
+    width: 40px;
+  }
+
+  .grade-statistics-distribution {
+    gap: 8px;
+  }
+
+  .grade-statistics-breakdown {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 4px 6px;
+  }
+
+  .grade-statistics-breakdown li {
+    row-gap: 1px;
+  }
+
+  .grade-statistics-label {
+    grid-row: 1 / span 2;
+  }
+
+  .grade-statistics-count {
+    grid-area: 1 / 2;
+  }
+
+  .grade-statistics-bar {
+    grid-area: 2 / 2;
+  }
+
+  .grade-statistics-bar,
+  .grade-statistics-bar > span {
+    height: 3px;
+  }
+
+  .grade-distribution-chart {
+    max-height: 7rem;
+  }
+
+  .grade-distribution-chart text {
+    font-size: 20px;
+  }
 }
 
 @media (max-width: 520px) {
@@ -255,7 +367,57 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .grade-distribution-chart text {
-    font-size: 20px;
+  .grade-statistics-gpa {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-metrics > div {
+    animation: portal-rise-in 300ms var(--motion-ease) both;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-metrics > div:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-metrics > div:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-metrics > div:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-gpa {
+    animation: portal-rise-in 300ms var(--motion-ease) 100ms both;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-distribution {
+    animation: portal-rise-in 300ms var(--motion-ease) 145ms both;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-gpa-progress {
+    animation: grade-statistics-ring-in 550ms var(--motion-ease) 130ms both;
+  }
+
+  .grade-statistics-dialog[open]:not([data-closing]) .grade-statistics-bar > span {
+    transform-origin: left center;
+    animation: grade-statistics-bar-in 440ms var(--motion-ease) 185ms both;
+  }
+}
+
+@keyframes grade-statistics-ring-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes grade-statistics-bar-in {
+  from {
+    transform: scaleX(0);
   }
 }

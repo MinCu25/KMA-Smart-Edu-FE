@@ -7,7 +7,7 @@ import { TranscriptStatistics } from "./TranscriptStatistics";
 import { useCallback, useState } from "react";
 import { Info } from "lucide-react";
 import { useTabIndicator } from "../../hooks/useTabIndicator";
-import { Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import {
   score10Band,
   TranscriptScore,
@@ -99,6 +99,10 @@ export function StudentAcademics() {
                 <dd>
                   {formatScore(summary.cumulativeGpa)}{" "}
                   <small>/ 4.00</small>
+                  <span className="personal-academic-gpa-note">
+                    <Info size={14} aria-hidden="true" />
+                    GDTC và GDQPAN không tính vào GPA
+                  </span>
                 </dd>
               </div>
               <div>
@@ -124,10 +128,6 @@ export function StudentAcademics() {
           <DataStatus error={overview?.error} variant="metrics" rows={2} />
         )}
       </section>
-      <p className="personal-academic-gpa-note">
-        <Info size={21} aria-hidden="true" />
-        <strong>GDTC và GDQPAN không tính vào GPA</strong>
-      </p>
       <section
         className="personal-academic-records"
         aria-label="Kết quả và chương trình đào tạo"
@@ -495,7 +495,9 @@ export function StudentRegistration() {
               </div>
               <div>
                 <dt>Trạng thái</dt>
-                <dd>{data.registrationAllowed ? "Đang mở" : "Đã đóng"}</dd>
+                <dd>
+                  <StatusBadge status={data.registrationAllowed ? "OPEN" : "CLOSED"} />
+                </dd>
               </div>
             </dl>
           )}
@@ -556,7 +558,7 @@ export function StudentRegistration() {
                   r.lecturerName,
                   `${r.currentSize}/${r.maxCapacity}`,
                   prerequisitesMet ? (
-                    <span className="registration-prerequisite">Đạt</span>
+                    <StatusBadge tone="success" label="Đạt" />
                   ) : (
                     missingPrerequisites.map((s) => s.subjectName).join(", ")
                   ),
@@ -629,12 +631,7 @@ export function StudentRegistration() {
                 r.moduleClassCode,
                 r.subjectName,
                 r.credits,
-                {
-                  REGISTERED: "Đã đăng ký",
-                  DROPPED: "Đã hủy",
-                  COMPLETED: "Hoàn thành",
-                  FAILED: "Không đạt",
-                }[r.status],
+                <StatusBadge status={r.status} label={r.status === "FAILED" ? "Không đạt" : undefined} />,
                 r.status === "REGISTERED" && (
                   <button
                     className="btn"

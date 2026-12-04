@@ -18,7 +18,7 @@
   --overview-text: #fff8f7;
   --overview-muted: #f3d9de;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(21rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(33rem, 1.4fr);
   align-items: center;
   gap: 22px clamp(20px, 4vw, 52px);
   padding: var(--record-gutter);
@@ -58,7 +58,7 @@
 
 .personal-academic-metrics {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  grid-template-columns: minmax(max-content, 1.25fr) minmax(9rem, 1fr);
   gap: 10px;
   margin: 0;
 }
@@ -84,6 +84,27 @@
   color: var(--overview-muted);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+.personal-academic-gpa-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid #a6636b;
+  border-radius: 6px;
+  background: #681f37;
+  color: #ffe7c7;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.personal-academic-gpa-note svg {
+  flex: none;
 }
 
 .personal-academic-credit-progress {
@@ -120,24 +141,6 @@
 .personal-academic-credit-progress progress::-moz-progress-bar {
   border-radius: 99px;
   background: #f4bd9a;
-}
-
-.personal-academic-gpa-note {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin: 0 0 20px;
-  padding: 14px clamp(14px, 2.5vw, 22px);
-  border: 1px solid #e6cea0;
-  border-radius: 9px;
-  background: #fff7e6;
-  color: #64400a;
-  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
-  line-height: 1.4;
-}
-
-.personal-academic-gpa-note svg {
-  flex: none;
 }
 
 .personal-academic-records {
@@ -377,10 +380,13 @@
   text-align: center;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 840px) {
   .personal-academic-overview {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@media (max-width: 680px) {
   .personal-academic-semester-filter {
     width: 100%;
   }
@@ -389,5 +395,26 @@
   }
   .personal-academic-semester-filter select {
     flex: 1;
+  }
+}
+
+@media (max-width: 540px) {
+  .personal-academic-overview {
+    padding-inline: clamp(8px, 2.5vw, 14px);
+  }
+
+  .personal-academic-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 340px) {
+  .personal-academic-gpa-note {
+    padding-inline: 6px;
+    font-size: 0.8rem;
+  }
+
+  .personal-academic-gpa-note svg {
+    display: none;
   }
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { useAcademic } from "../../context/AcademicContext";
 import { useDemoData } from "../../context/DemoDataContext";
 import { useManagement } from "../../context/ManagementContext";
@@ -134,7 +135,7 @@ export default function CourseGradesPage() {
                         <td>
                           {hasProcessScores
                             ? `TP1: ${formatScore(components.tp1)} · TP2: ${formatScore(components.tp2)}`
-                            : "Chưa có TP1, TP2"}
+                            : <StatusBadge tone="warning" label="Chưa có TP1, TP2" />}
                         </td>
                         <td>
                           <form

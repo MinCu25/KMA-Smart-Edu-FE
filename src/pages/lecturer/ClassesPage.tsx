@@ -4,6 +4,8 @@ import { Download, Users, ArrowRight } from "lucide-react";
 import { useDemoData } from "../../context/DemoDataContext";
 import { exportCsv } from "../../utils/exportCsv";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { Badge } from "../../components/common/Badge";
 import type { PageProps } from "../../types/navigation";
 export default function ClassesPage({ onNavigate }: PageProps) {
   const {
@@ -51,7 +53,10 @@ export default function ClassesPage({ onNavigate }: PageProps) {
       <div className="management-grid">
         {classes.map((c) => (
           <section className="card teaching-card" key={c.id}>
-            <span className="badge blue">{c.id}</span>
+            <div className="teaching-card-meta">
+              <Badge tone="blue">{c.id}</Badge>
+              <StatusBadge status={c.status} />
+            </div>
             <h2>{records.subjects.find((s) => s.id === c.subject)?.name}</h2>
             <p>
               {c.day} · Tiết {c.start}–{c.end} · Phòng {c.room}
@@ -118,7 +123,7 @@ export default function ClassesPage({ onNavigate }: PageProps) {
                     <td>{s.name}</td>
                     <td>{s.className}</td>
                     <td>
-                      <span className="badge blue">{s.status}</span>
+                      <StatusBadge status={s.dto.activityStatus} />
                     </td>
                   </tr>
                 ))}

@@ -7,7 +7,7 @@ export const teachingHistory = [
 ].map((term, index) => {
   const classes: RecordRow[] = managementSeed.classes
     .filter((c) => c.teacher === "GV001")
-    .map((c) => ({ ...c, status: "Đã kết thúc" }));
+    .map((c) => ({ ...c, status: "COMPLETED" }));
   const rosters = Object.fromEntries(
     classes.map((c) => [c.id, [...(demoRosters[c.id] ?? [])]]),
   );

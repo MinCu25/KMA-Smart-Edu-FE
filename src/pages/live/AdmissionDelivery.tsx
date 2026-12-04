@@ -1,7 +1,9 @@
 import { RefreshCw } from "lucide-react";
 import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { announce, removeNotification } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { getStatus } from "../../utils/statusLabels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AdmissionNotificationDetailResponse,
@@ -13,13 +15,11 @@ import type {
 import { useLiveRequest } from "./client";
 import { DataTable, useLiveData } from "./LiveData";
 
-const deliveryStates: Record<NotificationDeliveryState, string> = {
-  PENDING: "Chờ gửi",
-  WAITING_RETRY: "Chờ gửi lại",
-  SENT: "Đã gửi",
-  PERMANENTLY_FAILED: "Gửi thất bại",
-  SKIPPED: "Bỏ qua",
-};
+const deliveryStates: NotificationDeliveryState[] = [
+  "PENDING", "WAITING_RETRY", "SENT", "PERMANENTLY_FAILED", "SKIPPED",
+];
+const deliveryLabel = (state: NotificationDeliveryState) =>
+  state === "PENDING" ? "Chờ gửi" : getStatus(state).label;
 
 export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
   const request = useLiveRequest();
@@ -168,9 +168,9 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
             }}
           >
             <option value="">Tất cả trạng thái</option>
-            {Object.entries(deliveryStates).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
+            {deliveryStates.map((state) => (
+              <option key={state} value={state}>
+                {deliveryLabel(state)}
               </option>
             ))}
           </select>
@@ -200,12 +200,7 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
               cells: [
                 item.fullName,
                 item.studentCode,
-                <span
-                  className="admission-status"
-                  data-state={item.deliveryState}
-                >
-                  {deliveryStates[item.deliveryState]}
-                </span>,
+                <StatusBadge status={item.deliveryState} label={deliveryLabel(item.deliveryState)} />,
                 item.failureCount,
                 item.error,
               ],

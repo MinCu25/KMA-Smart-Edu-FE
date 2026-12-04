@@ -1,5 +1,6 @@
 import type { AdvisorNoticeMessage } from "../../../services/api/advisorProtocol";
 import type { NotificationTone } from "../../../utils/notifications";
+import type { StatusTone } from "../../../utils/statusLabels";
 
 type AdvisorElements = {
   "#modal": HTMLDialogElement;
@@ -42,6 +43,10 @@ const entities: Record<string, string> = {
 };
 export const esc = (value: unknown) =>
   String(value).replace(/[&<>"']/g, (char) => entities[char]);
+
+export function renderStatusBadge(label: string, tone: StatusTone) {
+  return `<span class="status-badge" data-tone="${tone}">${esc(label)}</span>`;
+}
 
 const icons: Record<string, string> = {
   spark:

@@ -1,6 +1,7 @@
 import { useTeaching } from "../../hooks/useTeaching";
 import { useManagement } from "../../context/ManagementContext";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { exportCsv } from "../../utils/exportCsv";
 export default function SchedulePage() {
   const {
@@ -12,6 +13,7 @@ export default function SchedulePage() {
     teachingTerm,
     changePeriod,
     periodName,
+    semesterStatus,
   } = useTeaching();
   const classes = historical
     ? assigned.filter((c) => Number(c.start) > 0)
@@ -76,6 +78,7 @@ export default function SchedulePage() {
             ))}
           </select>
         </label>
+        {semesterStatus && <StatusBadge status={semesterStatus} />}
       </section>
       <section className="card">
         <div className="teaching-calendar">

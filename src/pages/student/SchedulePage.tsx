@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { Card, Notice } from "../../components/common";
+import { Card, Notice, StatusBadge } from "../../components/common";
 import {
   formatScheduleDate,
   ScheduleCalendar,
@@ -82,7 +82,7 @@ function StudentCalendar({
             {formatScheduleDate(term.endDate)}
           </span>
           {calendar.hasToday && (
-            <span className="schedule-term-current">Đang diễn ra</span>
+            <StatusBadge status="ONGOING" />
           )}
         </div>
         <button

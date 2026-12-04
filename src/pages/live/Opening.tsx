@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { DataTable } from "./LiveData";
 import { FormSkeleton } from "../../components/common/Skeleton";
 import "./opening.css";
@@ -142,9 +143,7 @@ export function Opening({
                   </strong>,
                   c.subjectName,
                   <span>{c.maxCapacity} sinh viên</span>,
-                  <span className="opening-status">
-                    {c.status === "UNSCHEDULED" ? "Chưa xếp lịch" : c.status}
-                  </span>,
+                  <StatusBadge status={c.status} />,
                 ],
               }))}
             />

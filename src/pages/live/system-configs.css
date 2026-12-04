@@ -86,7 +86,7 @@
 
 .system-config-row {
   display: grid;
-  grid-template-columns: clamp(22rem, 40%, 26rem) minmax(0, 1fr) 6rem;
+  grid-template-columns: clamp(22rem, 40%, 26rem) minmax(0, 1fr) minmax(8rem, max-content);
   grid-template-areas: "label control source";
   align-items: center;
   gap: 0.75rem 1rem;
@@ -135,48 +135,33 @@
   outline-offset: 2px;
 }
 
-.system-config-source {
+.system-config-row > .status-badge {
   grid-area: source;
   justify-self: end;
-  padding: 3px 7px;
-  border-radius: 5px;
-  background: #f1f3f6;
-  color: #526175;
-  font-size: 0.75rem;
-  white-space: nowrap;
 }
 
 .system-config-row > .field-error {
   grid-column: control-start / control-end;
 }
 
-.system-config-source[data-configured="true"] {
-  background: #edf5f0;
-  color: #275d43;
-}
-
-.system-config-source[data-changed="true"] {
-  background: #faeaf0;
-  color: #86142b;
-  font-weight: 600;
-}
-
+.system-config-recovery,
 .system-config-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 0.65rem;
+}
+
+.system-config-actions {
+  justify-content: flex-end;
   padding: 0.75rem 1rem;
   border: 1px solid var(--config-line);
   border-radius: 10px;
   background: #fff;
 }
 
-.system-config-actions span {
-  margin-right: auto;
-  color: #526175;
-  font-size: 0.875rem;
+.system-config-actions > [role="status"] {
+  margin-inline-end: auto;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -200,7 +185,7 @@
 
 @container system-config (width < 42rem) {
   .system-config-row {
-    grid-template-columns: minmax(0, 1fr) 6rem;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, max-content);
     grid-template-areas:
       "label label"
       "control source";

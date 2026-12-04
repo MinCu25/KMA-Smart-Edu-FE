@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GraduationCap, UsersRound } from "lucide-react";
 import type { StudentResponse } from "../../services/api/backendContract";
 import { useAuth } from "../../context/AuthContext";
 import { useFormErrors } from "../../hooks/useFormErrors";
@@ -136,11 +137,17 @@ export function ProfileForm({
         </div>
         <dl>
           <div>
-            <dt>Lớp</dt>
+            <dt>
+              <UsersRound size={16} aria-hidden="true" />
+              Lớp
+            </dt>
             <dd>{currentStudent.className || "—"}</dd>
           </div>
           <div>
-            <dt>Ngành</dt>
+            <dt>
+              <GraduationCap size={16} aria-hidden="true" />
+              Ngành
+            </dt>
             <dd>{currentStudent.majorName || "—"}</dd>
           </div>
         </dl>

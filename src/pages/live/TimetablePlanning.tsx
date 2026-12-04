@@ -9,7 +9,7 @@ import { CalendarPlus, FolderOpen, Pin, ChevronDown } from "lucide-react";
 import "./planning-actions.css";
 import { DataTable } from "./LiveData";
 import { useEffect, useRef, useState } from "react";
-import { Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import type {
   ModuleClassPublicationResponse,
   TimetablePlanResponse,
@@ -320,19 +320,10 @@ export function TimetablePlanning({
                         {pollFailed && " · Dữ liệu lần đọc trước"}
                       </small>
                       <h3 role="status">
-                        {
-                          {
-                            QUEUED: "Đang chờ xếp lịch",
-                            RUNNING: "Đang tìm lịch phù hợp",
-                            STOP_REQUESTED: "Đang dừng xếp lịch",
-                            FEASIBLE: "Phương án sẵn sàng áp dụng",
-                            NO_FEASIBLE_SOLUTION: "Chưa tìm được lịch hợp lệ",
-                            STOPPED: "Đã dừng xếp lịch",
-                            FAILED: "Xếp lịch thất bại",
-                            INTERRUPTED: "Xếp lịch bị gián đoạn",
-                            APPLIED: "Đã áp dụng thời khóa biểu",
-                          }[plan.state]
-                        }
+                        <StatusBadge
+                          status={plan.state}
+                          label={plan.state === "FAILED" ? "Xếp lịch thất bại" : undefined}
+                        />
                       </h3>
                     </div>
                   </div>

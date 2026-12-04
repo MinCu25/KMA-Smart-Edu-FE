@@ -8,6 +8,8 @@ import {
   deleteKnowledge,
 } from "../../services/academic/integrations";
 import { useEffect, useRef, useState } from "react";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { knowledgeStatusLabel } from "../../utils/statusLabels";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useUI } from "../../context/UIContext";
 import { useErrorToast } from "../../hooks/useErrorToast";
@@ -150,16 +152,12 @@ export default function KnowledgePage() {
                     {s.from} → {s.to || "Không giới hạn"}
                   </td>
                   <td>
-                    {
-                      {
-                        INACTIVE: "Đã vô hiệu hóa",
-                        WAITING_API: "Chờ kết nối xử lý",
-                        PROCESSING: `Đang xử lý · ${s.progress ?? 0}%`,
-                        READY: "Đã lập chỉ mục",
-                        FAILED: "Xử lý thất bại",
-                        DELETED: "Đã xóa",
-                      }[s.status]
-                    }
+                    <StatusBadge
+                      status={s.status}
+                      label={s.status === "PROCESSING"
+                        ? `Đang xử lý · ${s.progress ?? 0}%`
+                        : knowledgeStatusLabel(s.status)}
+                    />
                     <small>{s.reason}</small>
                   </td>
                   <td>

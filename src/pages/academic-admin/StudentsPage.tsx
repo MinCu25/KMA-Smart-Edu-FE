@@ -12,9 +12,10 @@ import {
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
 import { formatScore } from "../../utils/formatScore";
 import { studentView } from "../../services/adapters";
-import { Badge, Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import { useStudentManagement } from "../../hooks/useStudentManagement";
 import { useUI } from "../../context/UIContext";
+import { getStatus } from "../../utils/statusLabels";
 export default function StudentsPage() {
   const {
     majorFilter,
@@ -116,9 +117,13 @@ export default function StudentsPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="">Tất cả trạng thái</option>
-              <option>Đang hoạt động</option>
-              <option>Ngừng hoạt động</option>
-              <option>Đã xóa</option>
+              <option value="Đang hoạt động">
+                {getStatus("STUDYING").label}
+              </option>
+              <option value="Ngừng hoạt động">
+                {getStatus("DEACTIVATED").label}
+              </option>
+              <option value="Đã xóa">{getStatus("DELETED").label}</option>
             </select>
           </label>
           <button className="btn primary">Tìm kiếm</button>
@@ -151,17 +156,7 @@ export default function StudentsPage() {
                   <td>{s.major}</td>
                   <td>{s.cohort}</td>
                   <td>
-                    <Badge
-                      tone={
-                        s.status === "Đang hoạt động"
-                          ? "green"
-                          : s.status === "Bảo lưu"
-                            ? "yellow"
-                            : "red"
-                      }
-                    >
-                      {s.status}
-                    </Badge>
+                    <StatusBadge status={s.dto.activityStatus} />
                   </td>
                   <td>
                     <div className="row-actions">
@@ -177,8 +172,7 @@ export default function StudentsPage() {
                                   kind="student"
                                   name={s.name}
                                   code={s.id}
-                                  status={s.status}
-                                  active={s.dto.activityStatus === "STUDYING"}
+                                  status={s.dto.activityStatus}
                                   sections={[
                                     { title: "Thông tin cá nhân và liên hệ", items: [
                                     ["Ngày sinh", s.dto.dateOfBirth],
@@ -207,9 +201,11 @@ export default function StudentsPage() {
                                     ["Ngày tạo hồ sơ", s.dto.createdAt],
                                     [
                                       "Tài khoản",
-                                      auth.users.find(
-                                        (u) => u.username === s.id,
-                                      )?.status ?? "Chưa có tài khoản",
+                                      <StatusBadge
+                                        status={
+                                          auth.users.find((u) => u.username === s.id)?.status ?? "NO_ACCOUNT"
+                                        }
+                                      />,
                                     ],
                                     [
                                       "Email cấp tài khoản",

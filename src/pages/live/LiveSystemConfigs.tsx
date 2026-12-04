@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { announce, beginOperation } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import {
@@ -162,7 +163,14 @@ function ConfigForm({
       }}
     >
       <fieldset className="system-config-fields" disabled={busy}>
-        {stale && <button type="button" className="btn" onClick={() => void reloadValues()}>Tải lại cấu hình</button>}
+        {stale && (
+          <div className="system-config-recovery">
+            <StatusBadge tone="warning" label="Cần đối chiếu cấu hình" />
+            <button type="button" className="btn" onClick={() => void reloadValues()}>
+              Tải lại cấu hình
+            </button>
+          </div>
+        )}
         {!rows.length && <p>Chưa có tham số hệ thống.</p>}
         {!!rows.length && (
           <div className="system-config-layout">
@@ -195,6 +203,7 @@ function ConfigForm({
                     };
                     const inputId = `system-config-${row.key}`;
                     const changed = value !== originalValue;
+                    const unset = row.value == null;
                     const fieldError = fieldErrors[row.key];
                     const fieldProps = {
                       id: inputId,
@@ -247,17 +256,14 @@ function ConfigForm({
                             onChange={(e) => update(e.target.value)}
                           />
                         )}
-                        <span
-                          className="system-config-source"
-                          data-changed={changed}
-                          data-configured={row.configured}
-                        >
-                          {changed
-                            ? "Chưa lưu"
-                            : row.configured
-                              ? "Đã cấu hình"
-                              : "Mặc định"}
-                        </span>
+                        <StatusBadge
+                          tone={changed || unset ? "warning" : row.configured ? "success" : "neutral"}
+                          label={
+                            changed ? "Chưa lưu"
+                              : unset ? "Chưa thiết lập"
+                                : row.configured ? "Đã cấu hình" : "Mặc định"
+                          }
+                        />
                         {fieldError && <p className="field-error" id={`${inputId}-error`}>{fieldError}</p>}
                       </div>
                     );
@@ -267,10 +273,10 @@ function ConfigForm({
           </div>
         )}
         <div className="system-config-actions">
-          <span aria-live="polite">
-            {changedRows.length
-              ? `${changedRows.length} thay đổi chưa lưu`
-              : ""}
+          <span role="status">
+            {changedRows.length > 0 && (
+              <StatusBadge tone="warning" label={`${changedRows.length} thay đổi chưa lưu`} />
+            )}
           </span>
           <button
             type="button"

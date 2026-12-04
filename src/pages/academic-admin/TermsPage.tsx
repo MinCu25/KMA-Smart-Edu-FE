@@ -11,6 +11,7 @@ import {
   type Field,
 } from "../../components/academic-admin/AcademicUI";
 import type { SemesterResponse } from "../../types/dto";
+import { StatusBadge } from "../../components/common/StatusBadge";
 export default function TermsPage() {
   const a = useAcademic(),
     m = useManagement(),
@@ -196,12 +197,14 @@ export default function TermsPage() {
                     {t.registrationStart} → {t.registrationEnd}
                   </td>
                   <td>
-                    {t.endDate! < today()
-                      ? "Đã kết thúc"
-                      : t.startDate! > today()
-                        ? "Sắp diễn ra"
-                        : "Đang diễn ra"}
-                    {t.isLocked ? " · Đã khóa" : ""}
+                    <StatusBadge
+                      status={t.endDate! < today()
+                        ? "ENDED"
+                        : t.startDate! > today() ? "UPCOMING" : "ONGOING"}
+                    />
+                    {t.isLocked && (
+                      <>{" "}<StatusBadge status="LOCKED" /></>
+                    )}
                   </td>
                   <td>
                     <div className="management-actions">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import type { beginOperation } from "../../utils/notifications";
 import type {
   AdmissionApplicantResponse,
@@ -9,15 +10,11 @@ import type {
 import { useLiveRequest } from "./client";
 import { DataTable } from "./LiveData";
 import { formatScore } from "../../utils/formatScore";
+import { getStatus } from "../../utils/statusLabels";
 
-const applicantStates: Record<AdmissionApplicantStatus, string> = {
-  VALID: "Hợp lệ",
-  INVALID: "Không hợp lệ",
-  CONFLICT: "Mâu thuẫn",
-  EXISTING: "Đã tồn tại",
-  ENROLLED: "Đã nhập học",
-  FAILED: "Thất bại",
-};
+const applicantStates: AdmissionApplicantStatus[] = [
+  "VALID", "INVALID", "CONFLICT", "EXISTING", "ENROLLED", "FAILED",
+];
 
 const applicantFields = [
   { name: "applicationCode", label: "Mã hồ sơ", type: "text" },
@@ -266,9 +263,9 @@ export function AdmissionApplicants({
                 }}
               >
                 <option value="">Tất cả trạng thái</option>
-                {Object.entries(applicantStates).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
+                {applicantStates.map((state) => (
+                  <option key={state} value={state}>
+                    {getStatus(state).label}
                   </option>
                 ))}
               </select>
@@ -304,9 +301,7 @@ export function AdmissionApplicants({
                       {item.email && <small>{item.email}</small>}
                     </>,
                     formatScore(item.entranceScore),
-                    <span className="admission-status" data-state={item.state}>
-                      {applicantStates[item.state]}
-                    </span>,
+                    <StatusBadge status={item.state} />,
                     canAdjust &&
                     (item.state === "VALID" || item.state === "FAILED") ? (
                       <select

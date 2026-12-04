@@ -299,6 +299,12 @@
   display: flex;
   margin-top: 25px;
 }
+.teaching-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .teaching-card h2 {
   font-size: 18px;
   margin: 18px 0 12px;
@@ -332,14 +338,11 @@
 }
 .grade-save {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   margin-top: 22px;
   gap: 15px;
-}
-.grade-save > span {
-  font-size: 12px;
-  color: #7c8a9f;
 }
 .teaching-calendar {
   display: grid;

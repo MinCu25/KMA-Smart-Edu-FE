@@ -17,6 +17,7 @@ import {
   str,
 } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import type { CreateLecturerRequest } from "../../types/dto";
 export default function TeachersPage() {
   const a = useAcademic(),
@@ -259,8 +260,7 @@ export default function TeachersPage() {
                                 kind="lecturer"
                                 name={t.fullName}
                                 code={t.lecturerCode}
-                                status={t.status === "ACTIVE" ? "Đang hoạt động" : "Ngừng hoạt động"}
-                                active={t.status === "ACTIVE"}
+                                status={t.status}
                                 sections={[
                                   { title: "Thông tin cá nhân và liên hệ", items: [
                                   [
@@ -319,9 +319,7 @@ export default function TeachersPage() {
                   <td>{t.phone || "—"}</td>
                   <td>{t.facultyName}</td>
                   <td>
-                    {t.status === "ACTIVE"
-                      ? "Đang hoạt động"
-                      : "Ngừng hoạt động"}
+                    <StatusBadge status={t.status} />
                   </td>
                 </tr>
               ))}

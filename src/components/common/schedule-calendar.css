@@ -36,15 +36,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.schedule-term-current {
-  padding: 0.22rem 0.52rem;
-  border-radius: 4px;
-  background: #efe0e6;
-  color: #70162e;
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
 .schedule-term .schedule-term-export {
   flex: 0 0 auto;
   margin-left: auto;

@@ -1,7 +1,7 @@
 import { useDemoData } from "../../context/DemoDataContext";
 import { useState } from "react";
 import { useManagement } from "../../context/ManagementContext";
-import { Badge, Notice, Card } from "../../components/common";
+import { StatusBadge, Notice, Card } from "../../components/common";
 import { useEnrollment } from "../../hooks/useEnrollment";
 import { enrollmentStates } from "../../utils/enrollmentStates";
 export default function CourseRegistrationPage() {
@@ -49,11 +49,7 @@ export default function CourseRegistrationPage() {
             {semester.registrationEnd}
           </p>
         </div>
-        <Badge>
-          {term.registration
-            ? "Đang trong thời gian đăng ký"
-            : "Đã đóng đăng ký"}
-        </Badge>
+        <StatusBadge status={term.registration ? "OPEN" : "CLOSED"} />
       </div>
       {alert && <Notice tone={alert.tone}>{alert.text}</Notice>}
       <div className="register-layout">
@@ -119,13 +115,13 @@ export default function CourseRegistrationPage() {
               <tbody>
                 {filtered.map((c) => {
                   const state = condition(c);
-                  const {label, color} = enrollmentStates[state];
+                  const { label, tone } = enrollmentStates[state];
                   return (
                     <tr
                       key={c.id}
                       className={
                         inspectedId === c.id
-                          ? `condition-row-${color}`
+                          ? `condition-row-${tone}`
                           : ""
                       }
                     >
@@ -142,7 +138,7 @@ export default function CourseRegistrationPage() {
                         {occupancy(c)}/{c.capacity}
                       </td>
                       <td>
-                        <Badge tone={color}>{label}</Badge>
+                        <StatusBadge tone={tone} label={label} />
                       </td>
                       <td>
                         <button

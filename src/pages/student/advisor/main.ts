@@ -22,8 +22,9 @@ import {
   type DemoSession,
 } from "./demo";
 import "../../../assets/fonts/be-vietnam-pro.css";
+import "../../../components/common/status-badge.css";
 import "./advisor.css";
-import { $, esc, ico, hydrate, toast, modal, requireElement } from "./dom";
+import { $, esc, ico, hydrate, toast, modal, renderStatusBadge, requireElement } from "./dom";
 import { createAdvisorBridge } from "./bridge";
 import {
   formatAdvisorScore,
@@ -84,15 +85,14 @@ function sync() {
     c.term + 1e-9 >= v.term
       ? "Đạt mục tiêu " + fmt(v.term)
       : "Chưa đạt mục tiêu " + fmt(v.term);
-  $("#sideStatus").className =
-    "status" + (c.term + 1e-9 >= v.term ? "" : " warn");
+  $("#sideStatus").dataset.tone = c.term + 1e-9 >= v.term ? "success" : "warning";
   $("#remainNote").textContent =
     c.remain > 4
       ? "Vượt cận 4.00 của kế hoạch mẫu"
       : v.g.includes(0)
         ? "Có điểm F · chưa xét học lại"
         : "Cận trung bình · chưa xét tổ hợp điểm";
-  $("#impact").className = "impact-box" + (v.g[0] === 0 ? " bad" : "");
+  $("#impact").dataset.tone = v.g[0] === 0 ? "danger" : "success";
   $("#impact").title =
     v.g[0] === 0
       ? "Spring Boot (F): Microservices bị chặn trực tiếp; Cloud Architecture có thể bị ảnh hưởng."
@@ -262,7 +262,7 @@ function renderCard(m: DemoAnswer) {
     const { g, grad, term } = m;
     const c = calc(g, grad);
     const pass = c.term + 1e-9 >= term;
-    return `<div class="result"><div class="result-head">${ico("book")} Kịch bản học tập <div class="spacer"></div><span class="status ${pass ? "" : "warn"}">${pass ? "Đạt mục tiêu kỳ" : "Chưa đạt mục tiêu kỳ"}</span></div><table><thead><tr><th>Học phần</th><th>TC</th><th>Điểm dự kiến</th><th>Hệ 4</th></tr></thead><tbody>${courses.map((n, i) => `<tr><td>${n}${m.locked?.[i] ? ' <span class="muted">· cố định</span>' : ""}</td><td>3</td><td><span class="grade ${g[i] === 0 ? "bad" : g[i] >= 3.5 ? "good" : ""}">${grade(g[i])}</span></td><td>${formatAdvisorScore(g[i])}</td></tr>`).join("")}</tbody></table><div class="result-kpis"><div><small>GPA học kỳ</small><strong>${fmt(c.term)}</strong></div><div><small>GPA cuối kỳ</small><strong>${fmt(c.cum)}</strong></div><div><small>42 TC còn lại cần TB</small><strong>${fmt(Math.max(0, ceil(c.remain)))}</strong></div></div></div><div class="actions">${m.proposed ? `<button class="btn primary" data-apply="${esc(JSON.stringify({ g: m.g, term: m.term, grad: m.grad, locked: m.locked }))}">${ico("check")} Áp dụng phương án</button>` : ""}<button class="btn" data-prompt="Tìm phương án khác">${ico("target")} Phương án khác</button><button class="btn" data-act="edit">${ico("sliders")} Sửa giả định</button></div>`;
+    return `<div class="result"><div class="result-head">${ico("book")} Kịch bản học tập <div class="spacer"></div>${pass ? renderStatusBadge("Đạt mục tiêu kỳ", "success") : renderStatusBadge("Chưa đạt mục tiêu kỳ", "warning")}</div><table><thead><tr><th>Học phần</th><th>TC</th><th>Điểm dự kiến</th><th>Hệ 4</th></tr></thead><tbody>${courses.map((n, i) => `<tr><td>${n}${m.locked?.[i] ? ' <span class="muted">· cố định</span>' : ""}</td><td>3</td><td><span class="grade ${g[i] === 0 ? "bad" : g[i] >= 3.5 ? "good" : ""}">${grade(g[i])}</span></td><td>${formatAdvisorScore(g[i])}</td></tr>`).join("")}</tbody></table><div class="result-kpis"><div><small>GPA học kỳ</small><strong>${fmt(c.term)}</strong></div><div><small>GPA cuối kỳ</small><strong>${fmt(c.cum)}</strong></div><div><small>42 TC còn lại cần TB</small><strong>${fmt(Math.max(0, ceil(c.remain)))}</strong></div></div></div><div class="actions">${m.proposed ? `<button class="btn primary" data-apply="${esc(JSON.stringify({ g: m.g, term: m.term, grad: m.grad, locked: m.locked }))}">${ico("check")} Áp dụng phương án</button>` : ""}<button class="btn" data-prompt="Tìm phương án khác">${ico("target")} Phương án khác</button><button class="btn" data-act="edit">${ico("sliders")} Sửa giả định</button></div>`;
   }
   return "";
 }

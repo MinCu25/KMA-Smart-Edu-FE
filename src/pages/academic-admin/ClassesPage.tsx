@@ -13,6 +13,7 @@ import { useState, useEffect } from "react";
 import { useAcademic, today } from "../../context/AcademicContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { ClassWorkflow } from "../../components/academic-admin/ClassWorkflow";
 import type { PageProps } from "../../types/navigation";
 import {
@@ -24,18 +25,16 @@ import {
 import { roomTypes } from "./RoomsPage";
 import { conflicts, overlap } from "../../utils/academicRules";
 import { exportCsv } from "../../utils/exportCsv";
+import { getStatus } from "../../utils/statusLabels";
 import type {
   ModuleClassResponse,
   ClassScheduleResponse,
   CreateClassScheduleRequest,
   UpdateModuleClassRequest,
 } from "../../types/dto";
-const labels: Record<string, string> = {
-  UNSCHEDULED: "Chưa xếp lịch",
-  SCHEDULED: "Đã xếp lịch",
-  OPEN: "Mở đăng ký",
-  CANCELLED: "Đã hủy",
-};
+const classStatuses: ModuleClassResponse["status"][] = [
+  "UNSCHEDULED", "SCHEDULED", "OPEN", "CANCELLED",
+];
 function Opening({
   termId,
   close,
@@ -1297,9 +1296,9 @@ export default function ClassesPage({
                   }}
                 >
                   <option value="">Tất cả</option>
-                  {Object.entries(labels).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
+                  {classStatuses.map((state) => (
+                    <option key={state} value={state}>
+                      {getStatus(state).label}
                     </option>
                   ))}
                 </select>
@@ -1369,7 +1368,7 @@ export default function ClassesPage({
                       c.semesterCode,
                       c.currentSize,
                       c.maxCapacity,
-                      labels[c.status],
+                      getStatus(c.status).label,
                       c.schedules
                         .map(
                           (s) =>
@@ -1473,11 +1472,7 @@ export default function ClassesPage({
                         ))}
                       </td>
                       <td>
-                        <span
-                          className={`academic-status ${c.status.toLowerCase()}`}
-                        >
-                          {labels[c.status]}
-                        </span>
+                        <StatusBadge status={c.status} />
                         {tab === "publish" && c.status === "SCHEDULED" && (
                           <div className="class-readiness">
                             {readiness(c).length

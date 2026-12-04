@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import {
   formatScheduleDate,
   ScheduleCalendar,
@@ -148,8 +148,8 @@ function LiveCalendar({
             {formatScheduleDate(term.startDate)} –{" "}
             {formatScheduleDate(term.endDate)}
           </span>
-          {term.status === "ONGOING" && (
-            <span className="schedule-term-current">Đang diễn ra</span>
+          {(kind === "lecturer" || term.status === "ONGOING") && (
+            <StatusBadge status={term.status} />
           )}
         </div>
         {kind === "semester" && (
@@ -202,7 +202,7 @@ function LiveCalendar({
       />
       {!!unscheduled.length && (
         <p>
-          Chưa xếp lịch:{" "}
+          <StatusBadge status="UNSCHEDULED" />{" "}
           {unscheduled.map((item) => item.moduleClassCode).join(", ")}
         </p>
       )}

@@ -2,12 +2,11 @@ import { announce, beginOperation } from "../../utils/notifications";
 import { ApiError } from "../../services/api/httpClient";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useCallback, useId, useState } from "react";
-import { Card } from "../../components/common";
+import { Card, StatusBadge } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import type {
   ModuleClassRosterResponse,
   ModuleClassSimpleResponse,
-  ModuleClassStatus,
   PageResponse,
   ProcessScoreRosterResponse,
   UpdateProcessScoreRequest,
@@ -26,15 +25,6 @@ import {
 } from "./LiveData";
 import { canEnterScores, checkGradeFile } from "./gradeFeedback";
 import "./teaching-page.css";
-
-const classStatuses: Record<ModuleClassStatus, string> = {
-  UNSCHEDULED: "Chưa xếp lịch",
-  SCHEDULED: "Đã xếp lịch",
-  OPEN: "Đang mở",
-  CLOSED: "Đã đóng",
-  COMPLETED: "Đã hoàn thành",
-  CANCELLED: "Đã hủy",
-};
 
 const headers = [
   "MSSV",
@@ -124,11 +114,7 @@ export function TeachingPage({
                     <span className="teaching-capacity">
                       {r.currentSize} / {r.maxCapacity}
                     </span>,
-                    <span
-                      className={`teaching-class-status teaching-status-${r.status.toLowerCase()}`}
-                    >
-                      {classStatuses[r.status] ?? r.status}
-                    </span>,
+                    <StatusBadge status={r.status} />,
                     <button
                       className="btn teaching-class-action"
                       aria-haspopup={!grading || canEnterScores(r.status) ? "dialog" : undefined}
@@ -207,6 +193,7 @@ export function TeachingPage({
               classCode={selectedClass.moduleClassCode}
               students={roster.data.students}
               subjectName={roster.data.moduleClass.subjectName}
+              classStatus={roster.data.moduleClass.status}
             />
           ) : (
             <DataStatus error={roster?.error} variant="table" rows={6} columns={5} />
@@ -222,11 +209,13 @@ function RosterTable({
   classCode,
   students,
   subjectName,
+  classStatus,
 }: {
   classId: number;
   classCode: string;
   students: ModuleClassRosterResponse["students"];
   subjectName: string | null;
+  classStatus: ModuleClassSimpleResponse["status"];
 }) {
   const download = useLiveSpreadsheet();
   const [busy, setBusy] = useState(false);
@@ -256,6 +245,7 @@ function RosterTable({
           {subjectName && <strong>{subjectName}</strong>}
           <p>{students.length} sinh viên</p>
         </div>
+        <StatusBadge status={classStatus} />
         <button
           className="btn"
           type="button"
@@ -377,6 +367,7 @@ function ProcessScoreDialog({
       {roster ? (
         <>
           <div className="teaching-score-tools">
+            <StatusBadge status={roster.moduleClass.status} />
             {needsVerification && (
               <button type="button" className="btn" disabled={busy} onClick={() => void run(
                 "cập nhật danh sách nhập điểm", async () => {
@@ -509,9 +500,16 @@ function ProcessScoreDialog({
                 />
                 <div className="teaching-score-actions">
                   <span role="status">
-                    {changedCount
-                      ? `${changedCount} sinh viên có thay đổi chưa lưu`
-                      : `${roster.students.length} sinh viên`}
+                    {needsVerification ? (
+                      <StatusBadge tone="warning" label="Cần kiểm tra điểm đã lưu" />
+                    ) : changedCount ? (
+                      <StatusBadge
+                        tone="warning"
+                        label={`Chưa lưu thay đổi · ${changedCount} sinh viên`}
+                      />
+                    ) : (
+                      `${roster.students.length} sinh viên`
+                    )}
                   </span>
                   <button className="btn primary" disabled={needsVerification || !changedCount}>
                     Lưu điểm

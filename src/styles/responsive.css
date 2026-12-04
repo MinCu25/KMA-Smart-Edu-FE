@@ -43,9 +43,6 @@
   .registration-table th {
     padding: 10px 7px;
   }
-  .registration-table .badge {
-    font-size: 10px;
-  }
   .registration-table .btn {
     font-size: 11px;
     padding: 8px;
@@ -230,9 +227,6 @@
   }
   .page-title p {
     font-size: 12px;
-  }
-  .page-title > .badge {
-    font-size: 10px;
   }
   .notice {
     font-size: 12px;

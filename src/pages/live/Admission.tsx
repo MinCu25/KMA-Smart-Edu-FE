@@ -7,6 +7,7 @@ import {
   Plus,
 } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { useUI } from "../../context/UIContext";
 import { beginOperation } from "../../utils/notifications";
@@ -18,7 +19,6 @@ import {
   type AdmissionConfirmationResponse,
   type AdmissionPlanLookupResponse,
   type AdmissionPlanResponse,
-  type AdmissionPlanStatus,
   type AdmissionScenario,
   type CohortResponse,
   type ConfirmAdmissionEnrollmentRequest,
@@ -32,15 +32,6 @@ import { DataStatus, useLiveData } from "./LiveData";
 import { errorMap } from "./ActionForm";
 import { useLiveRequest, useLiveSpreadsheet } from "./client";
 import "./admission.css";
-
-const planStates: Record<AdmissionPlanStatus, string> = {
-  DRAFT: "Bản nháp",
-  CLASSES_READY: "Đã chuẩn bị lớp",
-  PREVIEWED: "Đã phân bổ",
-  CONFIRMING: "Đang xác nhận",
-  PARTIALLY_CONFIRMED: "Hoàn tất một phần",
-  CONFIRMED: "Đã nhập học",
-};
 
 type Panel = "cohort" | "upload" | "applicants" | "delivery" | "confirm";
 
@@ -315,9 +306,7 @@ export function Admission() {
         >
           <header className="admission-overview-heading">
             <h2 id="admission-overview-heading">{scopeLabel}</h2>
-            <span className="admission-status" data-state={plan.state}>
-              {planStates[plan.state]}
-            </span>
+            <StatusBadge status={plan.state} />
           </header>
           <dl className="admission-metrics">
             {[
@@ -675,16 +664,10 @@ function ScenarioPicker({
             <span className="admission-scenario-sizes">
               Sĩ số từng lớp: <b>{scenario.targetSizes.join(" · ")}</b>
             </span>
-            <span
-              className="admission-scenario-status"
-              data-level={scenario.level}
-            >
-              {scenario.level === "NORMAL"
-                ? "Trong định mức"
-                : scenario.level === "RESERVE"
-                  ? `Dùng ${scenario.reserveUsed} suất dự bị`
-                  : "Có lớp dưới mức tối thiểu"}
-            </span>
+            <StatusBadge
+              status={scenario.level}
+              label={scenario.level === "RESERVE" ? `Dùng ${scenario.reserveUsed} suất dự bị` : undefined}
+            />
           </button>
         ))}
       </div>

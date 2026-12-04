@@ -2,6 +2,7 @@ import { announce, beginOperation } from "../../utils/notifications";
 import { ApiError } from "../../services/api/httpClient";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { formatScore } from "../../utils/formatScore";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { canEnterScores, checkGradeFile } from "./gradeFeedback";
 import { useCallback, useState } from "react";
 import {
@@ -272,13 +273,11 @@ export function CourseGrades() {
                       row.courseScoreLetter,
                       formatScore(row.courseScore4),
                       row.gradeLocked ? (
-                        <span className="course-grade-locked">
-                          Đã khóa điểm
-                        </span>
+                        <StatusBadge status="LOCKED" label="Đã khóa điểm" />
                       ) : row.processScore == null ? (
-                        <span>Chưa có điểm quá trình</span>
+                        <StatusBadge tone="warning" label="Chưa có điểm quá trình" />
                       ) : !canEnterScores(selectedClass.status) ? (
-                        <span>Lớp chưa chốt đăng ký</span>
+                        <StatusBadge tone="warning" label="Lớp chưa chốt đăng ký" />
                       ) : (
                         <form
                           key={`${row.enrollmentId}:${row.finalExamScore}`}

@@ -62,32 +62,6 @@
   white-space: nowrap;
 }
 
-.teaching-class-status {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: #eff1f5;
-  color: #485468;
-  font-size: 0.8rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.teaching-status-open {
-  background: #e9f5ee;
-  color: #275d43;
-}
-
-.teaching-status-completed {
-  background: #edf1f9;
-  color: #374f7d;
-}
-
-.teaching-status-cancelled {
-  background: #fae9ed;
-  color: #851a36;
-}
-
 .teaching-workspace .teaching-class-action {
   min-height: 36px;
   padding-block: 6px;
@@ -142,6 +116,7 @@
 }
 
 .teaching-score-tools {
+  align-items: center;
   margin-bottom: 0.75rem;
 }
 

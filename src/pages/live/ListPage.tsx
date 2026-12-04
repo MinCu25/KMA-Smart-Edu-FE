@@ -6,12 +6,13 @@ import { removeNotification } from "../../utils/notifications";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
 import { useEffect, useRef, useState } from "react";
-import { catalog, names, labels, type Row, type Action } from "./catalog";
+import { catalog, names, type Row, type Action } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { ActionForm, fieldType, show } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
 import { PortalDialog } from "../../components/common/PortalDialog";
+import { StatusBadge } from "../../components/common/StatusBadge";
 import { FormSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 import type {
   LecturerDetailResponse,
@@ -19,6 +20,7 @@ import type {
   PageResponse,
 } from "../../services/api/backendContract";
 import { closePortalDialog } from "../../utils/closePortalDialog";
+import { getStatus, usageStatusLabel } from "../../utils/statusLabels";
 import "./directory-filters.css";
 import {
   AdministrativeClassSelect,
@@ -50,6 +52,22 @@ const short: Record<string, string> = {
   semesterUpdate: "Cập nhật",
   moduleClassUpdate: "Đổi sức chứa",
 };
+const statusFields = new Set(["status", "activityStatus", "accountNotificationStatus"]);
+
+function fieldValue(key: string, value: unknown, subject = false) {
+  if (statusFields.has(key)) {
+    return (
+      <StatusBadge
+        status={value}
+        label={subject && key === "status" ? usageStatusLabel(value) : undefined}
+      />
+    );
+  }
+  if (value === true && (key === "isLocked" || key === "lockedGrade")) {
+    return <StatusBadge status="LOCKED" label={key === "lockedGrade" ? "Đã khóa điểm" : undefined} />;
+  }
+  return show(key, value);
+}
 
 function ProfileDetails({ row, lecturer }: { row: Row; lecturer: boolean }) {
   const section = (title: string, keys: string[]) => ({
@@ -68,8 +86,7 @@ function ProfileDetails({ row, lecturer }: { row: Row; lecturer: boolean }) {
         lecturer ? "lecturerCode" : "studentCode",
         lecturer ? row.lecturerCode : row.studentCode,
       )}
-      status={show("status", status)}
-      active={status === "ACTIVE" || status === "STUDYING"}
+      status={status}
       sections={[
         section("Thông tin cá nhân", ["dateOfBirth", "citizenId"]),
         section("Liên hệ", ["email", "phone"]),
@@ -302,7 +319,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
         ? [r.registrationStart, r.registrationEnd].join(" → ")
         : k === "size"
           ? r.currentSize + " / " + r.maxCapacity
-          : show(k, r[k]);
+          : fieldValue(k, r[k], page === "subjects");
   return (
     <>
       <div className="page-title">
@@ -456,7 +473,11 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
                     <option value="">Tất cả</option>
                     {options.split(" ").map((o) => (
                       <option key={o} value={o}>
-                        {labels[o] ?? (o === "true" ? "Có" : o)}
+                        {page === "subjects" && k === "status"
+                          ? usageStatusLabel(o)
+                          : statusFields.has(k)
+                            ? getStatus(o).label
+                            : o === "true" ? "Có" : o}
                       </option>
                     ))}
                   </select>
@@ -530,19 +551,6 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
                         <button className="text-link" onClick={() => open(r)}>
                           {cell(k, r)}
                         </button>
-                      ) : k === "activityStatus" || k === "status" ? (
-                        <span
-                          className={
-                            "badge " +
-                            (["ACTIVE", "STUDYING", "OPEN"].includes(
-                              String(r[k]),
-                            )
-                              ? "green"
-                              : "gray")
-                          }
-                        >
-                          {cell(k, r)}
-                        </span>
                       ) : (
                         cell(k, r)
                       )}
@@ -676,7 +684,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               <Detail
                 items={Object.entries(row ?? {}).map(([k, v]) => [
                   names[k] ?? k,
-                  show(k, v),
+                  fieldValue(k, v, page === "subjects"),
                 ])}
               />
               <div className="dialog-actions">

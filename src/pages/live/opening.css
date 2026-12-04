@@ -299,15 +299,6 @@
   color: #82213b;
   font-size: 0.92rem;
 }
-.opening-status {
-  display: inline-block;
-  padding: 5px 10px;
-  border-radius: 5px;
-  background: #f0f2f5;
-  color: #556174;
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
 .opening-next {
   margin: 0;
   color: #526074;
