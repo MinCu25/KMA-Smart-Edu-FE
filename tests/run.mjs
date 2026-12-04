@@ -13,6 +13,7 @@ try {
     banner: {js: 'import {createRequire as __testRequire} from "node:module"; const require=__testRequire(import.meta.url);'},
     platform: "node",
     format: "esm",
+    loader: { ".png": "file", ".webp": "file" },
     outfile,
     define: { "import.meta.env.VITE_API_BASE_URL": '"http://test.invalid"' },
   });

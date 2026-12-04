@@ -3,8 +3,6 @@ import { AcademicBrand } from "../components/common/Brand";
 import { PortalAccount } from "../components/common/PortalAccount";
 import { brandName } from "../config/branding";
 import { useAuth } from "../context/AuthContext";
-import { openAdvisorTab } from "../context/sessionStore";
-import { useUI } from "../context/UIContext";
 import type { ReactNode } from "react";
 import {
   studentNavigation,
@@ -27,7 +25,6 @@ export default function StudentLayout({
   onLogout,
 }: Props) {
   const { session, role } = useAuth();
-  const { notifyError } = useUI();
   const lecturer = role === "lecturer";
   const label = lecturer ? "Giảng viên" : "Sinh viên";
   const menu = lecturer
@@ -132,14 +129,7 @@ export default function StudentLayout({
         </footer>
       </div>
       {!lecturer && !firstLogin && page !== "student-password" && (
-        <StudentChatWidget
-          openAdvisor={() => {
-            if (!openAdvisorTab())
-              notifyError(
-                "Trình duyệt đã chặn tab mới. Hãy cho phép mở tab rồi thử lại.",
-              );
-          }}
-        />
+        <StudentChatWidget openAdvisor={() => onNavigate("chat")} />
       )}
     </div>
   );

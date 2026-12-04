@@ -599,7 +599,7 @@ for (const screen of [
   React.createElement(LoginPage, { onNavigate: navigate }),
 ]) {
   const html = renderToStaticMarkup(React.createElement(AppProviders, null, screen));
-  assert.match(html, /src="\/home\/assets\/eduhub-logo\.png"/);
+  assert.ok(html.includes(`src="${brandLogo}"`));
   assert.match(html, /EduHub/);
   assert.doesNotMatch(html, /KMA|Học viện Kỹ thuật Mật mã|Academy of Cryptography Techniques/i);
   if (html.includes('class="academic-account"')) {
@@ -648,7 +648,7 @@ for (const page of [
     ),
   );
   if (page.startsWith("chat")) {
-    assert.match(html, /<iframe[^>]+src="\/eduhub-ai-advisor-v7\.6\.html"/);
+    assert.match(html, /<iframe[^>]+src="\/edu-gpt\.html"/);
   } else if (page === "academic" || page === "profile") {
     assert.ok(html.trim(), `Page ${page} renders content`);
   } else {
@@ -1257,14 +1257,13 @@ console.log(
 );
 
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { brandLogo } from "../src/config/branding";
 import { formatScore } from "../src/utils/formatScore";
 import { formatTargetGpaInput, validateTarget } from "../src/utils/profileValidation";
-const advisorScore = runInNewContext(`${readFileSync("public/advisor-live.js", "utf8")}\nformatAdvisorScore`) as
-  (score: number | null) => string;
+import { formatAdvisorScore, advisorTerminalOutcome } from "../src/pages/student/advisor/feedback";
 for (const [score, display] of [[0, "0.00"], [2, "2.00"], [3.5, "3.50"], [3.25, "3.25"], [8.275, "8.275"], [null, "—"]] as const) {
   assert.equal(formatScore(score), display);
-  assert.equal(advisorScore(score), display);
+  assert.equal(formatAdvisorScore(score), display);
 }
 assert.equal(formatScore("8,275"), "8.275");
 assert.equal(formatScore(null, ""), "");
@@ -1275,13 +1274,11 @@ for (const [raw, display] of [["2", "2.00"], ["2.5", "2.50"], ["2,5", "2.50"], [
 for (const raw of ["2.501", "2,500", "4.01", "2e0", "2,5.0", "-1"])
   assert.notEqual(validateTarget(raw), "");
 assert.equal(formatTargetGpaInput("2,501"), "2.501");
-const advisorTerminal = runInNewContext(`${readFileSync("public/advisor-live.js", "utf8")}\nadvisorTerminalOutcome`) as
-  (state: string, code?: number) => { title: string; message: string; tone: string };
-assert.equal(advisorTerminal("CANCELLED").tone, "info");
-assert.equal(advisorTerminal("LIMIT_REACHED").tone, "warning");
-assert.equal(advisorTerminal("FAILED").tone, "error");
-assert.match(advisorTerminal("FAILED", 4609).message, /tải lại hội thoại/);
-assert.equal(advisorTerminal("COMPLETED").message, "");
+assert.equal(advisorTerminalOutcome("CANCELLED").tone, "info");
+assert.equal(advisorTerminalOutcome("LIMIT_REACHED").tone, "warning");
+assert.equal(advisorTerminalOutcome("FAILED").tone, "error");
+assert.match(advisorTerminalOutcome("FAILED", 4609).message!, /tải lại hội thoại/);
+assert.equal(advisorTerminalOutcome("COMPLETED").message, "");
 import { ENDPOINTS } from "../src/services/api/backendContract";
 import { legacyRoomCodes, roomCodeFor, roomInput, validateRoom, searchRooms } from "../src/services/academic/rooms";
 const integrationDocs = readFileSync("docs/LIVE_API_COVERAGE.md","utf8");

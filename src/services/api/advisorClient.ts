@@ -1,4 +1,4 @@
-import { API_URLS, type AdvisorChatRequest, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
+import { API_URLS, type AdvisorChatRequest, type AdvisorSseEvent, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
 import { ApiError, apiEventStream, apiRequest } from "./httpClient";
 import { failureNotice } from "../../utils/operationFeedback";
 
@@ -104,12 +104,29 @@ export async function advisorStream(
   );
 }
 
-type AdvisorFrame = {
-  event: string;
-  data: { requestId: string; sequence: number; sessionId: string | null; data: Record<string, unknown> };
+const advisorEvents = {
+  "agent.started": true,
+  "agent.heartbeat": true,
+  "tool.started": true,
+  "tool.completed": true,
+  "tool.failed": true,
+  "text.delta": true,
+  "ui.component": true,
+  "context.updated": true,
+  "agent.completed": true,
+  "agent.cancelled": true,
+  "agent.limit_reached": true,
+  "agent.error": true,
+} satisfies Record<AdvisorSseEvent["event"], true>;
+
+type AdvisorEnvelope = {
+  requestId: string;
+  sequence: number;
+  sessionId: string | null;
+  data: Record<string, unknown>;
 };
 
-export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): AsyncGenerator<AdvisorFrame> {
+export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): AsyncGenerator<AdvisorSseEvent> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -127,11 +144,11 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
         offset = next;
         if (line === "") {
           if (event && data.length) {
-            const envelope = JSON.parse(data.join("\n")) as AdvisorFrame["data"];
+            const envelope = JSON.parse(data.join("\n")) as AdvisorEnvelope;
             if (typeof envelope?.requestId !== "string" || !Number.isSafeInteger(envelope.sequence)
               || envelope.sequence < 1 || !envelope.data || typeof envelope.data !== "object")
               throw new Error("Backend trả sự kiện SSE không hợp lệ.");
-            yield { event, data: envelope };
+            if (Object.hasOwn(advisorEvents, event)) yield { event, data: envelope } as AdvisorSseEvent;
           }
           event = "";
           data = [];

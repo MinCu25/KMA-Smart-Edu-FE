@@ -2,6 +2,14 @@ import { useCallback, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { advisorBridgeError, advisorRequest, advisorStream, readAdvisorFrames } from "../../services/api/advisorClient";
 import type { StudentAcademicOverviewResponse } from "../../services/api/backendContract";
+import type {
+  AdvisorAbortMessage,
+  AdvisorNoticeMessage,
+  AdvisorProfileMessage,
+  AdvisorReadyMessage,
+  AdvisorRequestMessage,
+  AdvisorResponseMessage,
+} from "../../services/api/advisorProtocol";
 import { ApiError, backendEnabled } from "../../services/api/httpClient";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
@@ -38,15 +46,14 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       majorName: data.student.majorName,
       semesterName: data.currentSemester?.semesterName ?? null,
     };
-    frame.current?.contentWindow?.postMessage({
-      type: "eduhub:advisor-profile",
-      status: profile ? "ready" : overview?.error ? "error" : "loading",
-      profile,
-    }, window.location.origin);
+    const message: AdvisorProfileMessage = profile
+      ? { type: "eduhub:advisor-profile", status: "ready", profile }
+      : { type: "eduhub:advisor-profile", status: overview?.error ? "error" : "loading" };
+    frame.current?.contentWindow?.postMessage(message, window.location.origin);
   }, [overview]);
   useEffect(publishProfile, [publishProfile]);
   useEffect(() => {
-    function receive(event: MessageEvent) {
+    function receive(event: MessageEvent<AdvisorNoticeMessage | null>) {
       if (event.source !== frame.current?.contentWindow || event.origin !== window.location.origin) return;
       const data = event.data;
       if (data?.type === "eduhub:open-student-portal") {
@@ -77,7 +84,7 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
   useEffect(() => {
     if (!backendEnabled) return;
     const requests = new Map<string, AbortController>();
-    async function relay(event: MessageEvent) {
+    async function relay(event: MessageEvent<AdvisorRequestMessage | AdvisorAbortMessage | null>) {
       const child = frame.current?.contentWindow;
       const origin = window.location.origin;
       if (!child || event.source !== child || event.origin !== origin) return;
@@ -91,19 +98,20 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       const controller = new AbortController();
       requests.set(data.id, controller);
       const { signal } = controller;
-      function reply(payload: object) {
-        if (!signal.aborted) child?.postMessage({ type: "eduhub:advisor-response", id: data.id, ...payload }, origin);
+      const id = data.id;
+      function reply(payload: Omit<AdvisorResponseMessage, "type" | "id">) {
+        if (!signal.aborted) child?.postMessage({ type: "eduhub:advisor-response", id, ...payload } satisfies AdvisorResponseMessage, origin);
       }
       try {
         if (data.operation === "stream") {
-          const stream = await advisorStream(data.args ?? {}, withAccessToken, signal);
+          const stream = await advisorStream({ ...data.args }, withAccessToken, signal);
           for await (const frame of readAdvisorFrames(stream)) {
             reply({ frame });
             if (["agent.completed", "agent.cancelled", "agent.error", "agent.limit_reached"].includes(frame.event)) break;
           }
           reply({ done: true });
         } else {
-          reply({ done: true, result: await advisorRequest(data, withAccessToken, signal) });
+          reply({ done: true, result: await advisorRequest({ operation: data.operation, args: { ...data.args } }, withAccessToken, signal) });
         }
       } catch (error) {
         if (!signal.aborted && data.operation === "stream" && !(error instanceof ApiError)) logFrontendEvent("stream");
@@ -125,14 +133,14 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
         ref={frame}
         className="student-advisor-frame"
         title="EduGPT"
-        src={`${import.meta.env?.BASE_URL ?? "/"}eduhub-ai-advisor-v7.6.html${backendEnabled ? "?profile=live" : ""}`}
+        src={`${import.meta.env?.BASE_URL ?? "/"}edu-gpt.html${backendEnabled ? "?profile=live" : ""}`}
         onLoad={() => {
           publishProfile();
           if (backendEnabled && session) {
             frame.current?.contentWindow?.postMessage({
               type: "eduhub:advisor-ready",
               accountId: String(session.user.id),
-            }, window.location.origin);
+            } satisfies AdvisorReadyMessage, window.location.origin);
           }
         }}
       />

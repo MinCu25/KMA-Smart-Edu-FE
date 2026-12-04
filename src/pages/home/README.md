@@ -4,6 +4,6 @@ Trang gồm banner tính năng, giới thiệu theo vai trò, đăng nhập, bi�
 
 - [HomePage.tsx](./HomePage.tsx) gắn bố cục vào React và dùng useAuth để đăng nhập. Tài khoản đã xác thực có nút vào khu vực theo vai trò; first-login được App chuyển sang đổi mật khẩu.
 - [home.html](./home.html) và [homeBehavior.js](./homeBehavior.js) chứa nội dung công khai, hộp thoại, tab vai trò và banner luân phiên. Quy trình biểu mẫu còn là nội dung hướng dẫn minh họa.
-- [home.css](./home.css) và [integration.css](./integration.css) giới hạn CSS trong trang chủ; [fonts.css](./fonts.css) tải font cục bộ.
+- [home.css](./home.css) và [integration.css](./integration.css) giới hạn CSS trong trang chủ. Ảnh banner ở [assets](./assets) và font dùng chung ở [src/assets/fonts](../../assets/fonts).
 
 Mục quên mật khẩu hướng dẫn liên hệ quản trị viên. Contract API và trạng thái tích hợp được quản lý tại [docs](../../../docs/API-INTEGRATION.md).

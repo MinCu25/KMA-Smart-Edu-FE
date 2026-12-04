@@ -1,4 +1,5 @@
-@import "../pages/home/fonts.css";
+@import "../assets/fonts/be-vietnam-pro.css";
+@import "../assets/fonts/be-vietnam-pro-portal.css";
 @import "./base.css";
 @import "./layouts.css";
 @import "./components.css";

@@ -29,7 +29,7 @@ import { createEduApi } from "../services/api/eduApi";
 import { ApiError, apiRequest, backendEnabled } from "../services/api/httpClient";
 import { API_URLS, type RefreshTokenResponse } from "../services/api/apiContract";
 import type { LoginResponse } from "../types/dto";
-import { connectAdvisorSession, createSessionStore, getOpenerSession } from "./sessionStore";
+import { createSessionStore } from "./sessionStore";
 
 import { announce, removeNotification } from "../utils/notifications";
 import { failureNotice } from "../utils/operationFeedback";
@@ -51,12 +51,10 @@ function useAuthState() {
       accounts: userResponses,
     }).accounts,
   );
-  const [store] = useState(() => getOpenerSession() ?? createSessionStore());
-  const { getSession, setSession } = store;
-  const subscribe = useCallback((listener: () => void) => store.subscribe(listener, window), [store]);
+  const [store] = useState(createSessionStore);
+  const { getSession, setSession, subscribe } = store;
   const session = useSyncExternalStore(subscribe, getSession, getSession);
   const sessionUser = session?.user;
-  useEffect(() => connectAdvisorSession(store), [store]);
   const seenExpiry = useRef(store.getExpiryRevision());
   useEffect(() => {
     const revision = store.getExpiryRevision();

@@ -132,7 +132,7 @@ export function StudentChatWidget({ openAdvisor }: { openAdvisor: () => void }) 
           ref={launcher}
           type="button"
           className="student-chat-launcher"
-          aria-label="Mở eduGPT trong tab mới"
+          aria-label="Mở EduGPT"
           data-greeting={Boolean(greeting)}
           data-pose={pose}
           onPointerDown={(event) => {

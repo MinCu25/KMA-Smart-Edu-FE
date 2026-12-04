@@ -14,7 +14,7 @@ Nguồn chuẩn: [API_SPECIFICATION.md](./API_SPECIFICATION.md) và [fe-api-cont
 | Học vụ/đăng ký | [StudentAcademics.tsx](../src/pages/live/StudentAcademics.tsx), [SemesterSummaries.tsx](../src/pages/live/SemesterSummaries.tsx): overview/transcript/curriculum, đăng ký/hủy và bảng đăng ký riêng theo kỳ |
 | Lịch và xếp lịch | [WeeklyPage.tsx](../src/pages/live/WeeklyPage.tsx), [TimetablePlanning.tsx](../src/pages/live/TimetablePlanning.tsx): lịch tuần/chính thức, tạo/xem/dừng/áp dụng phương án, công bố/thu hồi |
 | Roster/điểm | [TeachingPage.tsx](../src/pages/live/TeachingPage.tsx), [CourseGrades.tsx](../src/pages/live/CourseGrades.tsx): roster, xuất Excel, điểm quá trình/thi và import/template |
-| Trợ lý | [AdvisorPage.tsx](../src/pages/student/AdvisorPage.tsx), [advisorClient.ts](../src/services/api/advisorClient.ts), [advisor-live.js](../public/advisor-live.js): SSE, status/cancel, lịch sử/tìm/đổi tên/ghim/xóa và What-If |
+| Trợ lý | [AdvisorPage.tsx](../src/pages/student/AdvisorPage.tsx), [advisorClient.ts](../src/services/api/advisorClient.ts), [live.ts](../src/pages/student/advisor/live.ts) và [simulator.ts](../src/pages/student/advisor/simulator.ts): SSE, status/cancel, lịch sử/tìm/đổi tên/ghim/xóa và What-If |
 | Tri thức/cấu hình | [LiveKnowledge.tsx](../src/pages/live/LiveKnowledge.tsx): danh sách/chi tiết/upload/tải tệp/đổi trạng thái/xử lý lại/xóa; [LiveSystemConfigs.tsx](../src/pages/live/LiveSystemConfigs.tsx): đọc/sửa theo revision |
 
 ## Khai báo trong ENDPOINTS

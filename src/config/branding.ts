@@ -1,2 +1,4 @@
+import brandLogo from "../assets/eduhub-logo.png";
+
 export const brandName = "EduHub";
-export const brandLogo = `${import.meta.env?.BASE_URL ?? "/"}home/assets/eduhub-logo.png`;
+export { brandLogo };

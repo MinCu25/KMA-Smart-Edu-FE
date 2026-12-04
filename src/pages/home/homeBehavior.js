@@ -1,8 +1,13 @@
 /** DOM behavior for the public portal. */
 import { closePortalDialog } from "../../utils/closePortalDialog";
+import registrationSlide from "./assets/eduhub-hoc-phan.webp";
+import scheduleSlide from "./assets/eduhub-lich-hoc.webp";
+import academicsSlide from "./assets/eduhub-ket-qua.webp";
+import advisorSlide from "./assets/eduhub-ai.png";
+import gradesSlide from "./assets/eduhub-diem.png";
+import planningSlide from "./assets/eduhub-xep-lich.png";
 
-export function initializeHome(root, assetBase) {
-  const asset = (file) => assetBase + file;
+export function initializeHome(root) {
   const controller = new AbortController();
   const cleanups = [];
   let disposed = false;
@@ -305,28 +310,28 @@ export function initializeHome(root, assetBase) {
   // Muốn đổi ảnh hoặc chú thích thì sửa mảng slides bên dưới.
   const slides = [
     {
-      src: asset("slides/eduhub-hoc-phan.webp"),
+      src: registrationSlide,
       cat: "Học vụ",
       title: "Đăng ký học phần",
       alt: "Đăng ký học phần · Theo dõi kế hoạch mở lớp",
       text: "Đăng nhập bằng tài khoản sinh viên, mở mục Đăng ký học phần và kiểm tra các lớp đang mở trong kỳ.",
     },
     {
-      src: asset("slides/eduhub-lich-hoc.webp"),
+      src: scheduleSlide,
       cat: "Lịch học",
       title: "Xem thời khóa biểu",
       alt: "Thời khóa biểu · Xem lịch học và phòng học",
       text: "Mở mục Thời khóa biểu sau khi đăng nhập để tra cứu lịch học, giờ học và phòng học theo tuần.",
     },
     {
-      src: asset("slides/eduhub-ket-qua.webp"),
+      src: academicsSlide,
       cat: "Kết quả học tập",
       title: "Tra cứu điểm và tín chỉ",
       alt: "Kết quả học tập · Tra cứu điểm và tín chỉ",
       text: "Mở mục Học vụ cá nhân để xem kết quả học tập và theo dõi số tín chỉ đã tích lũy.",
     },
     {
-      src: asset("slides/eduhub-ai.png"),
+      src: advisorSlide,
       cat: "Trợ lý học tập AI",
       title: "Hỏi nhanh, học đúng",
       alt: "Trợ lý học tập AI · Hỏi đáp và phân tích kế hoạch học tập",
@@ -338,7 +343,7 @@ export function initializeHome(root, assetBase) {
       },
     },
     {
-      src: asset("slides/eduhub-diem.png"),
+      src: gradesSlide,
       cat: "Quản lý kết quả",
       title: "Theo dõi tiến độ học tập",
       alt: "Quản lý kết quả · Theo dõi điểm và tiến độ học tập",
@@ -350,7 +355,7 @@ export function initializeHome(root, assetBase) {
       },
     },
     {
-      src: asset("slides/eduhub-xep-lich.png"),
+      src: planningSlide,
       cat: "Quản lý đào tạo",
       title: "Mở lớp và xếp lịch",
       alt: "Quản lý đào tạo · Mở lớp học phần và xếp thời khóa biểu",

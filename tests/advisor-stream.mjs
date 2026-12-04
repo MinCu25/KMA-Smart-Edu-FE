@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
 
-const source = readFileSync("public/advisor-live.js", "utf8");
+const { outputFiles: [compiled] } = await build({
+  entryPoints: ["src/pages/student/advisor/response.ts"],
+  bundle: true,
+  write: false,
+  platform: "node",
+  format: "cjs",
+});
 
 function setup() {
   const timers = new Map();
@@ -13,7 +19,8 @@ function setup() {
     replaceChildren(...children) { this.children = children; },
     get textContent() { return this.children.map((child) => child.data ?? "").join(""); },
   };
-  const createStream = runInNewContext(`${source}\ncreateAdvisorTextStream`, {
+  const createStream = runInNewContext(`${compiled.text}\nmodule.exports.createAdvisorTextStream`, {
+    module: { exports: {} },
     document: {
       createTextNode: (data) => ({ data, appendData(value) { this.data += value; } }),
       createElement: () => (cursor = { removed: false, remove() { this.removed = true; } }),

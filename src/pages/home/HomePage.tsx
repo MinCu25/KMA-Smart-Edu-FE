@@ -9,6 +9,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { roleHome, roleNames } from "../../config/navigation";
+import { brandLogo } from "../../config/branding";
 import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
 import { beginOperation } from "../../utils/notifications";
@@ -19,8 +20,7 @@ import { initializeHome } from "./homeBehavior.js";
 import "./home.css";
 import "./integration.css";
 
-const assetBase = `${import.meta.env.BASE_URL}home/assets/`;
-const markup = template.replaceAll("__HOME_ASSETS__/", assetBase);
+const markup = template.replaceAll("__HOME_LOGO__", brandLogo);
 const portalAccess = {
   student: {
     label: "Vào trang sinh viên",
@@ -325,7 +325,7 @@ export default function HomePage({ onNavigate }: PageProps) {
     if (!root) return;
     setLoginRoot(root.querySelector<HTMLElement>("#portal-login-root"));
     setAccountRoot(root.querySelector<HTMLElement>("#portal-account-root"));
-    return initializeHome(root, assetBase);
+    return initializeHome(root);
   }, []);
   return (
     <>
