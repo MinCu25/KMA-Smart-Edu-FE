@@ -1325,40 +1325,99 @@ import { advisorBridgeError, advisorRequest, advisorStream, readAdvisorFrames } 
 const streamedRequestId = "a10a0741-04c5-467b-9bbc-d6c54f59b963";
 const streamedSessionId = "9223372036854775807";
 const streamedQuestion = "Tính điểm thi tối thiểu.";
-const streamedEnvelope = {
+const synthEnvelope = {
   requestId: streamedRequestId,
   sequence: 1,
+  sessionId: streamedSessionId,
+  data: { displayMessage: "Đang tổng hợp câu trả lời" },
+};
+const streamedEnvelope = {
+  requestId: streamedRequestId,
+  sequence: 2,
   sessionId: streamedSessionId,
   data: { delta: "Điểm thi" },
 };
 const streamBytes = new TextEncoder().encode(
-  `event:text.delta\r\nid:1\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
+  `event:agent.synthesizing\r\nid:1\r\ndata:${JSON.stringify(synthEnvelope)}\r\n\r\n` +
+  `event:text.delta\r\nid:2\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
 );
 async function withAdvisorToken<T>(call: (token: string) => Promise<T>) {
   return call("student-token");
 }
-globalThis.fetch = async (url, init) => {
-  assert.equal(String(url), "http://test.invalid/api/v1/ai/chat/stream");
-  assert.equal(init?.method, "POST");
-  assert.equal(new Headers(init.headers).get("Authorization"), "Bearer student-token");
-  assert.deepEqual(JSON.parse(String(init.body)), {
-    clientRequestId: streamedRequestId, sessionId: streamedSessionId, message: streamedQuestion,
-  });
-  return new Response(new ReadableStream<Uint8Array>({
-    start(controller) {
-      for (const byte of streamBytes) controller.enqueue(Uint8Array.of(byte));
-      controller.close();
-    },
-  }), { headers: { "Content-Type": "text/event-stream" } });
-};
 const advisorSignal = new AbortController().signal;
-const advisorBody = await advisorStream(
-  { message: streamedQuestion, sessionId: streamedSessionId, clientRequestId: streamedRequestId },
-  withAdvisorToken, advisorSignal,
+const chatConfig = {
+  defaultModel: "qwen3:8b",
+  thinkDefault: false,
+  models: [
+    { name: "qwen3:8b", supportsThinking: true },
+    { name: "other:latest", supportsThinking: false },
+  ],
+};
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "http://test.invalid/api/v1/ai/chat/config");
+  assert.equal(init?.method ?? "GET", "GET");
+  assert.equal(init?.cache, "no-store");
+  assert.equal(init?.body, undefined);
+  assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+  return new Response(JSON.stringify({ success: true, data: chatConfig }));
+};
+assert.deepEqual(
+  await advisorRequest({ operation: "chatConfig" }, withAdvisorToken, advisorSignal),
+  chatConfig,
 );
-const advisorFrames = [];
-for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
-assert.deepEqual(advisorFrames, [{ event: "text.delta", data: streamedEnvelope }]);
+
+const streamedArgs = {
+  clientRequestId: streamedRequestId,
+  sessionId: streamedSessionId,
+  message: streamedQuestion,
+};
+for (const choices of [
+  {},
+  { model: "qwen3:8b", think: true },
+  { model: "other:latest", think: false },
+  { model: null, think: null },
+]) {
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), "http://test.invalid/api/v1/ai/chat/stream");
+    assert.equal(init?.method, "POST");
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer student-token");
+    assert.deepEqual(JSON.parse(String(init?.body)), { ...streamedArgs, ...choices });
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const byte of streamBytes) controller.enqueue(Uint8Array.of(byte));
+        controller.close();
+      },
+    }), { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const advisorBody = await advisorStream(
+    { ...streamedArgs, ...choices, studentId: 123, context: { exam: true } },
+    withAdvisorToken, advisorSignal,
+  );
+  const advisorFrames = [];
+  for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
+  assert.deepEqual(advisorFrames, [
+    { event: "agent.synthesizing", data: synthEnvelope },
+    { event: "text.delta", data: streamedEnvelope },
+  ]);
+}
+
+globalThis.fetch = async () => { throw new Error("Không được gửi lựa chọn không hợp lệ."); };
+for (const [field, value] of [["model", ""], ["model", 42], ["think", "false"]] as const) {
+  await assert.rejects(
+    advisorStream({ ...streamedArgs, [field]: value }, withAdvisorToken, advisorSignal),
+    (error: unknown) => error instanceof ApiError && error.code === 1001 && error.errors[0]?.field === field,
+  );
+}
+
+globalThis.fetch = async () => new Response(
+  JSON.stringify({ success: false, code: 4605 }),
+  { status: 503, headers: { "Content-Type": "application/json" } },
+);
+await assert.rejects(
+  advisorRequest({ operation: "chatConfig" }, withAdvisorToken, advisorSignal),
+  (error: unknown) => error instanceof ApiError && error.code === 4605,
+);
+
 const whatIfArgs = { snapshotRef: "a".repeat(64), assumptions: [{ enrollmentId: 42, grade4: 0 }] };
 globalThis.fetch = async (url, init) => {
   assert.equal(String(url), "http://test.invalid/api/v1/ai/what-if/preview");
@@ -1369,10 +1428,29 @@ globalThis.fetch = async (url, init) => {
 assert.deepEqual(await advisorRequest(
   { operation: "preview", args: whatIfArgs }, withAdvisorToken, advisorSignal,
 ), { semesterGpa: 0 });
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "http://test.invalid/api/v1/ai/what-if/analyze");
+  assert.equal(init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(init?.body)), whatIfArgs);
+  return new Response(JSON.stringify({ success: false, code: 4613 }), {
+    status: 503,
+    headers: { "Content-Type": "application/json", "Retry-After": "10" },
+  });
+};
+await assert.rejects(
+  advisorRequest(
+    { operation: "analyze", args: { ...whatIfArgs, model: "other:latest", think: true } },
+    withAdvisorToken, advisorSignal,
+  ),
+  (error: unknown) => {
+    const failure = advisorBridgeError(error, "analyze");
+    return failure.code === 4613 && /10 giây/.test(failure.message);
+  },
+);
 await assert.rejects(advisorRequest(
   { operation: "session", args: { sessionId: "../admin" } }, withAdvisorToken, advisorSignal,
 ));
-console.log("PASS: authenticated Advisor SSE, byte framing, string session IDs and What-If preview request");
+console.log("PASS: authenticated model config, Advisor SSE choices and synthesis, independent What-If requests");
 
 const sessionSummary = {
   sessionId: streamedSessionId, title: "Học vụ cá nhân", pinned: false, topicType: "KNOWLEDGE",

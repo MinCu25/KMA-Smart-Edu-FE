@@ -388,7 +388,9 @@ export function LiveKnowledge() {
                   fields: [
                     ["Số đoạn", detail.chunkCount],
                     ["Mô hình embedding", detail.embeddingModel],
-                    ["Phiên bản mô hình", detail.embeddingModelVersion],
+                    ...(detail.embeddingModelVersion
+                      ? [["Phiên bản mô hình", detail.embeddingModelVersion]]
+                      : []),
                   ],
                 },
               ].map(({ title, fields }) => (

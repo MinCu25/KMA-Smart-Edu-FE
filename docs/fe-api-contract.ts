@@ -1083,12 +1083,28 @@ export interface AdvisorChatRequest {
   message: string; // Không blank, tối đa 2.000 ký tự.
   clientRequestId: string; // UUID bắt buộc; giữ nguyên khi cần xác định request gửi trùng.
   sessionId?: Nullable<string>; // Tối đa 20 ký tự; bỏ/null/blank chỉ tạo phiên khi lưu xong.
+  model?: Nullable<string>; // Dùng tên trong chatConfig. Bỏ hoặc null dùng model mặc định của BE.
+  think?: Nullable<boolean>; // Bỏ hoặc null dùng mặc định khi model hỗ trợ công tắc.
+}
+export interface AdvisorChatModelResponse {
+  name: string;
+  supportsThinking: boolean;
+}
+export interface AdvisorChatConfigResponse {
+  defaultModel: string; // Có thể chưa được cài. Nếu vắng trong models, FE yêu cầu chọn model khả dụng.
+  thinkDefault: boolean;
+  models: AdvisorChatModelResponse[];
 }
 // Quick Tool chỉ điền vào composer; người dùng thay các dấu ... trước khi gửi qua chat thường.
 export const MINIMUM_EXAM_SCORE_PROMPT =
   "Môn ... có điểm TP1 là ... và điểm TP2 là ... thì muốn đạt điểm ... tôi cần được ít nhất bao nhiêu điểm thi kết thúc học phần ?";
-// Body chỉ nhận ba field trên; không gửi studentId, conversationId hoặc context mô phỏng.
+// Body chỉ nhận các field của AdvisorChatRequest. Danh tính luôn lấy từ JWT.
 // Công cụ được BE cấp cho model; thiếu đầu vào có thể hỏi rõ, thiếu capability/kết quả thì nêu giới hạn.
+// Prompt hướng dẫn chỉ gọi tool cần thiết; FE không giả định số lượng/thứ tự tool hoặc luôn có payload hồ sơ.
+// Phạm vi và giới hạn của chỉ dẫn chọn tool xem API_SPECIFICATION.md mục 11.
+// Lời đáp chat/What-If được prompt yêu cầu dùng tiếng Việt; ngoại lệ tên/mã và giới hạn xem cùng mục 11.
+// Mô tả tool/tham số gửi model dùng tiếng Anh; nhãn displayMessage của trace vẫn bằng tiếng Việt.
+// Quy tắc dùng tool chung ở system-prompt; cách xử lý đầu vào riêng ở mô tả tool/tham số, xem cùng mục 11.
 // Popup What-If độc lập chat: không tạo session/message, không có cờ khóa môn.
 export interface GpaSimulationRequest {
   // BE tự xác định kỳ hiện tại; không gửi semesterId hoặc mục tiêu từ FE.
@@ -1245,7 +1261,7 @@ export interface AdvisorMessagePayloadResponse {
   academicProgress?: Nullable<AcademicProgressResponse>;
   graduationGoal?: Nullable<GraduationGoalResponse>;
 }
-// Hai tool mới vẫn đi qua streamChat; không thêm endpoint hoặc field vào AdvisorChatRequest.
+// Hai tool này vẫn đi qua streamChat và nhận điều kiện học vụ từ message.
 export interface AcademicProgressResponse {
   historyComplete: boolean;
   scopeNotice: Nullable<string>;
@@ -1355,6 +1371,7 @@ export interface AdvisorEventPayloads {
   "tool.started": AdvisorToolEventResponse & { displayMessage: string };
   "tool.completed": AdvisorToolEventResponse;
   "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
+  "agent.synthesizing": { displayMessage: string }; // Hiện khi model xử lý kết quả tool. Gỡ khi chạy tool mới, có text hoặc kết thúc.
   "ui.component": AdvisorUiComponentResponse;
   "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }
     | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse }
@@ -1441,7 +1458,7 @@ export interface KnowledgeSourceResponse {
   status: KnowledgeSourceStatus;
   errorMessage: Nullable<string>;
   embeddingModel: Nullable<string>;
-  embeddingModelVersion: Nullable<string>;
+  embeddingModelVersion: Nullable<string>; // Metadata cũ. Worker Ollama ghi null khi nạp hoặc xử lý lại.
   chunkCount: number;
 }
 // POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
@@ -1468,6 +1485,7 @@ export const API_URLS = {
     whatIfSnapshot: API_BASE_PATH + "/ai/what-if/snapshot", // GET kỳ hiện tại, không có query chọn kỳ.
     whatIfPreview: API_BASE_PATH + "/ai/what-if/preview", // POST GpaSimulationRequest, không gọi model.
     whatIfAnalyze: API_BASE_PATH + "/ai/what-if/analyze", // POST cùng request, một nhận xét AI tạm; không dùng SSE.
+    chatConfig: API_BASE_PATH + "/ai/chat/config", // GET danh sách model local có tool calling.
     streamChat: API_BASE_PATH + "/ai/chat/stream",
     chatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId),
     cancelChatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId) + "/cancel",

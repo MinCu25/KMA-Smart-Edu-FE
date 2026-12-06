@@ -10,25 +10,15 @@
       <aside class="rail" aria-label="Công cụ">
         <button
           type="button"
-          class="rail-brand"
-          data-act="portal"
-          data-tip="Về cổng sinh viên"
-          hidden
-        >
-          E.
-        </button>
-        <div class="rail-brand" id="standaloneBrand" aria-hidden="true">E.</div>
-        <button data-act="new" data-tip="Trò chuyện mới" data-i="new"></button
-        ><button
-          type="button"
           data-act="history"
           data-tip="Thu gọn lịch sử hội thoại"
           aria-controls="history"
           aria-expanded="true"
           id="railHistory"
           data-i="left"
-        ></button
-        ><button
+        ></button>
+        <button data-act="new" data-tip="Trò chuyện mới" data-i="new"></button>
+        <button
           type="button"
           data-act="search"
           data-tip="Tìm kiếm hội thoại"
@@ -123,12 +113,45 @@
                 <form class="inputbox" id="chatForm">
                   <textarea
                     id="prompt"
-                    rows="2"
+                    rows="1"
                     maxlength="2000"
-                    placeholder="Hỏi EduHub về môn học, quy chế, GPA hoặc kế hoạch của bạn…"
+                    placeholder="Hỏi EduGPT về học vụ…"
                     aria-label="Nhập câu hỏi"
-                  ></textarea
-                  ><button
+                  ></textarea>
+                  <div class="advisor-chat-settings" id="advisorChatSettings" hidden>
+                    <button
+                      type="button"
+                      class="advisor-model-trigger"
+                      id="advisorModel"
+                      aria-controls="advisorModelPopover"
+                      aria-describedby="advisorModelStatus"
+                      aria-expanded="false"
+                    >
+                      <span id="advisorModelName">Chọn mô hình</span>
+                      <span data-i="chevdown"></span>
+                    </button>
+                    <div class="advisor-model-popover" id="advisorModelPopover" hidden>
+                      <div class="advisor-model-header">
+                        <strong id="advisorModelTitle">Mô hình</strong>
+                        <button
+                          type="button"
+                          class="advisor-model-reload"
+                          id="advisorModelReload"
+                          title="Tải lại danh sách mô hình"
+                          aria-label="Tải lại danh sách mô hình"
+                          data-i="refresh"
+                          disabled
+                        ></button>
+                      </div>
+                      <p class="advisor-model-status" id="advisorModelStatus" role="status" hidden></p>
+                      <div class="advisor-model-options" id="advisorModelOptions" role="group" aria-labelledby="advisorModelTitle"></div>
+                      <label class="advisor-thinking-toggle">
+                        <span>Chế độ Thinking</span>
+                        <input id="advisorThink" type="checkbox" role="switch" disabled />
+                      </label>
+                    </div>
+                  </div>
+                  <button
                     type="submit"
                     class="send"
                     id="send"

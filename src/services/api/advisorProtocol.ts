@@ -8,6 +8,7 @@ import type {
 } from "../../../docs/fe-api-contract";
 import type { NotificationTone } from "../../utils/notifications";
 import type {
+  AdvisorChatConfigResponse,
   AdvisorChatRequest,
   AdvisorSseEvent,
   ChatSessionDetailResponse,
@@ -17,6 +18,7 @@ import type {
 } from "./apiContract";
 
 export type AdvisorBridgeOperations = {
+  chatConfig: [undefined, AdvisorChatConfigResponse];
   sessions: [
     SearchChatSessionsRequest,
     PageResponse<ChatSessionSummaryResponse>,

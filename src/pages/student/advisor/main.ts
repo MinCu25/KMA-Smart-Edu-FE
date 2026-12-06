@@ -1,3 +1,4 @@
+import { MINIMUM_EXAM_SCORE_PROMPT } from "../../../../docs/fe-api-contract";
 import type {
   AdvisorNoticeMessage,
   AdvisorProfile,
@@ -195,7 +196,7 @@ function welcome() {
     [
       "calc",
       liveProfileMode
-        ? liveExamPrompt
+        ? MINIMUM_EXAM_SCORE_PROMPT
         : "Tôi cần thi bao nhiêu điểm nếu điểm quá trình là 6 và muốn tổng kết 7?",
       "Tính điểm thi tối thiểu",
     ],
@@ -297,8 +298,8 @@ function setBusy(b: boolean) {
   $("#send").title = b ? "Dừng phản hồi" : "Gửi";
   $("#send").setAttribute("aria-label", b ? "Dừng phản hồi" : "Gửi");
   $("#prompt").placeholder = b
-    ? "EduHub AI đang phản hồi…"
-    : "Hỏi EduHub về môn học, quy chế, GPA hoặc kế hoạch của bạn…";
+    ? "EduGPT đang phản hồi…"
+    : "Hỏi EduGPT về học vụ…";
 }
 function stop() {
   if (liveAdvisor) return void liveAdvisor.stop();
@@ -434,20 +435,6 @@ function newChat() {
   switchTo(session);
   closeMobilePanels();
   $("#prompt").focus();
-}
-function goHome() {
-  if (liveAdvisor) return liveAdvisor.newChat();
-  if (busy) {
-    toast("Hãy dừng phản hồi trước khi về trang chủ.");
-    return;
-  }
-  let session = store.sessions.find((item) => !item.messages.length);
-  if (!session) {
-    session = blankSession();
-    store.sessions.unshift(session);
-  }
-  switchTo(session);
-  closeMobilePanels();
 }
 function deleteSession(sessionId: string) {
   if (busy) return;
@@ -676,9 +663,6 @@ function draftQuestion(text: string) {
 }
 function act(action: string) {
   switch (action) {
-    case "portal":
-      goHome();
-      break;
     case "student-academics":
       if (window.parent === window) {
         window.location.assign(`${import.meta.env.BASE_URL}#academic`);
@@ -811,15 +795,9 @@ const simulator = createSimulator(
   () => busy,
   () => current.id,
 );
-const liveExamPrompt =
-  "Tôi cần thi bao nhiêu điểm để đạt B+ nếu TP1 là … và TP2 là …?";
-if (window.parent !== window) {
-  $('[data-act="portal"]').hidden = false;
-  $("#standaloneBrand").hidden = true;
-}
 if (liveAdvisor) {
   $("#advisorMode").textContent = "TRỢ LÝ HỌC VỤ";
-  $("[data-exam-preset]").dataset.draft = liveExamPrompt;
+  $("[data-exam-preset]").dataset.draft = MINIMUM_EXAM_SCORE_PROMPT;
   $(".composer-note").textContent =
     "EduHub AI có thể mắc lỗi. Hãy đối chiếu thông tin quan trọng với quy chế và hồ sơ.";
   window.addEventListener(
@@ -907,11 +885,13 @@ $("#chatForm").addEventListener("submit", (e) => {
     stop();
     return;
   }
-  let p = $("#prompt");
+  const p = $("#prompt");
   if (p.value.trim()) {
-    send(p.value);
-    p.value = "";
-    p.style.height = "";
+    void send(p.value);
+    if (!liveAdvisor) {
+      p.value = "";
+      p.style.height = "";
+    }
   }
 });
 $("#prompt").addEventListener("keydown", (e) => {
@@ -923,7 +903,8 @@ $("#prompt").addEventListener("keydown", (e) => {
 $("#prompt").addEventListener("input", () => {
   const prompt = $("#prompt");
   prompt.style.height = "auto";
-  prompt.style.height = Math.min(115, prompt.scrollHeight) + "px";
+  // Dư một pixel cho line-height lẻ để tránh hiện thanh cuộn khi vừa đủ chỗ.
+  prompt.style.height = Math.min(115, prompt.scrollHeight + 1) + "px";
 });
 document.addEventListener("input", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.matches("[data-range]"))
@@ -948,8 +929,6 @@ if (liveAdvisor) {
 (function () {
   const botSvg =
     '<svg class="bot-mascot" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22V13" stroke="#ed93a6" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="10" r="5" fill="#ffc1cd"/><rect x="8" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="80" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="17" y="23" width="66" height="53" rx="19" fill="#e28197"/><rect x="23" y="30" width="54" height="37" rx="13" fill="#fff4f6"/><rect x="33" y="40" width="8" height="13" rx="4" fill="#84253c"/><rect x="59" y="40" width="8" height="13" rx="4" fill="#84253c"/><path d="M44 57q6 6 12 0" stroke="#84253c" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="34" y="79" width="32" height="10" rx="5" fill="#ffc1cd"/><path d="M79 14v10m-5-5h10" stroke="#ffc1cd" stroke-width="2" stroke-linecap="round"/></svg>';
-  const homeSvg =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>';
   const updateMark = (mark: Element) => {
     if (!mark.firstElementChild?.classList.contains("bot-mascot"))
       mark.innerHTML = botSvg;
@@ -969,17 +948,6 @@ if (liveAdvisor) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) updateText(walker.currentNode);
   };
-  const portal = document.querySelector<HTMLElement>(
-    '.rail-brand[data-act="portal"]',
-  );
-  const standalone = document.getElementById("standaloneBrand");
-  if (portal) {
-    portal.hidden = false;
-    portal.innerHTML = homeSvg;
-    portal.dataset.tip = "Về trang chủ";
-    portal.setAttribute("aria-label", "Về trang chủ");
-  }
-  if (standalone) standalone.hidden = true;
   document.querySelector(".history-search-trigger")?.remove();
   updateBrand(document.body);
   new MutationObserver((mutations) => {

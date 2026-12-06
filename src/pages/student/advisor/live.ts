@@ -15,6 +15,7 @@ import {
   type AdvisorAnswer,
 } from "./live-cards";
 import { advisorUuid, type AdvisorBridge, type AdvisorPending } from "./bridge";
+import { createAdvisorChatSettings } from "./chat-settings";
 import {
   appendAdvisorSkeletonRows,
   advisorFailureToast,
@@ -60,6 +61,7 @@ type Turn = {
   requestId?: string;
   final: boolean;
   stopping: boolean;
+  pendingLabel?: string;
   startedAt: number;
   elapsedMs?: number;
   text: ReturnType<typeof createAdvisorTextStream>;
@@ -83,7 +85,7 @@ export function createLiveAdvisor({
   welcome,
   userNode,
   aiNode,
-  setBusy,
+  setBusy: setComposerBusy,
   scroll,
   onOpen,
 }: {
@@ -101,6 +103,7 @@ export function createLiveAdvisor({
   onOpen: () => void;
 }) {
   const request = bridge.request;
+  const chatSettings = createAdvisorChatSettings(bridge);
   let sessionId: string | undefined;
   let messages: (AdvisorAnswer & { role: "USER" | "ASSISTANT" })[] = [];
   let active: Turn | undefined;
@@ -137,6 +140,11 @@ export function createLiveAdvisor({
       return true;
     },
   });
+
+  function setBusy(busy: boolean) {
+    setComposerBusy(busy);
+    chatSettings.setBusy(busy);
+  }
 
   function updateScenario() {
     const latest = [...messages]
@@ -397,11 +405,7 @@ export function createLiveAdvisor({
       requireElement(turn.node, ".trace"),
       [...turn.tools.values()],
       {
-        pendingLabel: turn.final
-          ? undefined
-          : turn.tools.size
-            ? "Đang soạn câu trả lời…"
-            : "Đang chờ trợ lý…",
+        pendingLabel: turn.pendingLabel,
         elapsedMs: turn.elapsedMs,
       },
     );
@@ -411,6 +415,8 @@ export function createLiveAdvisor({
     if (active !== turn || turn.response) return;
     clearTimeout(turn.statusTimer);
     turn.elapsedMs = performance.now() - turn.startedAt;
+    turn.pendingLabel = undefined;
+    showTrace(turn);
     sessionId = response.sessionId;
     const payload = advisorPayload(response);
     const fromEvent: AdvisorAnswer =
@@ -461,6 +467,7 @@ export function createLiveAdvisor({
           : "Lượt trả lời chưa hoàn tất.";
     }
     turn.elapsedMs ??= performance.now() - turn.startedAt;
+    turn.pendingLabel = undefined;
     for (const tool of turn.tools.values()) {
       if (!tool.running) continue;
       tool.running = false;
@@ -545,6 +552,11 @@ export function createLiveAdvisor({
       toast("Câu hỏi tối đa 2.000 ký tự.", "warning", "Câu hỏi quá dài");
       return;
     }
+    const settings = chatSettings.getSelection();
+    if (!settings) return;
+    const prompt = $("#prompt");
+    prompt.value = "";
+    prompt.style.height = "";
     document.querySelector(".welcome")?.remove();
     userNode(question);
     const node = aiNode();
@@ -558,11 +570,9 @@ export function createLiveAdvisor({
       requestId: undefined,
       final: false,
       stopping: false,
+      pendingLabel: "Đang chờ trợ lý…",
       startedAt: performance.now(),
-      text: createAdvisorTextStream(requireElement(node, ".prose"), () => {
-        if (!turn.tools.size) requireElement(node, ".trace").replaceChildren();
-        scroll();
-      }),
+      text: createAdvisorTextStream(requireElement(node, ".prose"), scroll),
     };
     active = turn;
     setBusy(true);
@@ -570,7 +580,12 @@ export function createLiveAdvisor({
     scroll();
     turn.stream = bridge.start(
       "stream",
-      { message: question, sessionId, clientRequestId: turn.clientRequestId },
+      {
+        message: question,
+        sessionId,
+        clientRequestId: turn.clientRequestId,
+        ...settings,
+      },
       (frame) => {
         const envelope = frame.data;
         if (active !== turn || turn.stopInitiated || turn.response) return;
@@ -588,6 +603,7 @@ export function createLiveAdvisor({
         turn.sequence = envelope.sequence;
         if (frame.event === "tool.started") {
           const data = frame.data.data;
+          turn.pendingLabel = undefined;
           turn.tools.set(data.toolCallId, {
             label: data.displayMessage,
             running: true,
@@ -604,7 +620,14 @@ export function createLiveAdvisor({
               tool.note = frame.data.data.displayMessage || "Gặp lỗi";
             showTrace(turn);
           }
+        } else if (frame.event === "agent.synthesizing") {
+          turn.pendingLabel = frame.data.data.displayMessage;
+          showTrace(turn);
         } else if (frame.event === "text.delta") {
+          if (turn.pendingLabel) {
+            turn.pendingLabel = undefined;
+            showTrace(turn);
+          }
           turn.text.append(frame.data.data.delta);
         } else if (
           frame.event === "ui.component" &&
@@ -658,13 +681,31 @@ export function createLiveAdvisor({
       } catch {
         void loadSessions(0, false);
       }
+      const invalidSetting =
+        error.code === 1001
+          ? error.errors?.find(({ field }) => field === "model" || field === "think")
+          : undefined;
+      if (
+        !requestId &&
+        !prompt.value &&
+        (invalidSetting || error.code === 4605 || error.code === 4606 || error.code === 4613)
+      ) {
+        prompt.value = raw;
+        prompt.dispatchEvent(new Event("input"));
+      }
+      let message = error.message || unknownTurn.message;
+      if (invalidSetting?.field === "model") {
+        message = "Mô hình đã chọn không khả dụng. Hãy chọn mô hình khác hoặc tải lại danh sách.";
+      } else if (invalidSetting?.field === "think") {
+        message = "Hãy tắt chế độ suy nghĩ hoặc tải lại danh sách mô hình.";
+      }
       conclude(
         turn,
         requestId || error.code === 4612
           ? unknownTurn
           : {
               title: error.title || unknownTurn.title,
-              message: error.message || unknownTurn.message,
+              message,
               tone: error.tone || "error",
             },
       );
@@ -721,6 +762,7 @@ export function createLiveAdvisor({
     render,
     start() {
       void loadSessions();
+      void chatSettings.load();
     },
     search() {
       historySearch.open();

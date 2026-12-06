@@ -176,7 +176,7 @@ export function renderAdvisorProgress(
     details = document.createElement("details");
     details.className = "advisor-progress";
     details.innerHTML = `
-      <summary><span class="advisor-progress-label"></span></summary>
+      <summary><span class="advisor-progress-label" aria-live="polite"></span></summary>
       <div class="advisor-progress-panel">
         <p class="advisor-progress-time" hidden></p>
         <ul class="advisor-progress-steps" role="list"></ul>

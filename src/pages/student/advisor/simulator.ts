@@ -391,7 +391,7 @@ export function createSimulator(
     schedulePreview(v);
   }
   async function edit(reconcile = false) {
-    if (isBusy()) {
+    if (!api.live && isBusy()) {
       toast("Hãy dừng phản hồi trước khi sửa giả định.");
       return;
     }

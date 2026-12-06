@@ -13,6 +13,9 @@ type AdvisorElements = {
   "#prompt": HTMLTextAreaElement;
   "#chatForm": HTMLFormElement;
   "#send": HTMLButtonElement;
+  "#advisorModel": HTMLButtonElement;
+  "#advisorModelReload": HTMLButtonElement;
+  "#advisorThink": HTMLInputElement;
   "#simReset": HTMLButtonElement;
   "#simAnalyze": HTMLButtonElement;
 };
@@ -82,6 +85,7 @@ Object.assign(icons, {
   moon: '<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',
+  chevdown: '<path d="m6 9 6 6 6-6"/>',
   chevright: '<path d="M9 6l6 6-6 6"/>',
   arrowleft: '<path d="m12 19-7-7 7-7M5 12h14"/>',
   chart: '<path d="M3 3v18h18M7 16l5-5 4 2 5-7"/>',

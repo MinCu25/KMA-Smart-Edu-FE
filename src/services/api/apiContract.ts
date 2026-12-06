@@ -1007,6 +1007,7 @@ export interface RoomResponse {
 // AI — hội thoại SSE, lịch sử cá nhân và quản trị nguồn.
 export type {
   AcademicProgressResponse,
+  AdvisorChatConfigResponse,
   AdvisorChatRequest,
   AdvisorSseEvent,
   AdvisorMessagePayloadResponse,
@@ -1081,7 +1082,7 @@ export interface KnowledgeSourceResponse {
   status: KnowledgeSourceStatus;
   errorMessage: Nullable<string>;
   embeddingModel: Nullable<string>;
-  embeddingModelVersion: Nullable<string>;
+  embeddingModelVersion: Nullable<string>; // Metadata lịch sử; BE ghi null khi lập chỉ mục bằng Ollama.
   chunkCount: number;
 }
 // POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
@@ -1106,6 +1107,8 @@ export const API_URLS = {
   },
   ai: {
     chat: API_BASE_PATH + "/ai/chat",
+    chatConfig: API_BASE_PATH + "/ai/chat/config",
+    streamChat: API_BASE_PATH + "/ai/chat/stream",
     sessions: API_BASE_PATH + "/ai/sessions",
     session: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
     renameSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/title",

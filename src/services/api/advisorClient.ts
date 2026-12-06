@@ -27,6 +27,9 @@ export async function advisorRequest(
   let path: string;
   let init: RequestInit = { signal, cache: "no-store" };
   switch (message.operation) {
+    case "chatConfig":
+      path = API_URLS.ai.chatConfig;
+      break;
     case "sessions": {
       const query = new URLSearchParams({ page: String(args.page ?? 0) });
       if (args.size != null) query.set("size", String(args.size));
@@ -77,7 +80,12 @@ export async function advisorRequest(
     case "preview":
     case "analyze": {
       path = aiBase + "/what-if/" + message.operation;
-      init = { signal, method: "POST", body: JSON.stringify(args) };
+      const { snapshotRef, assumptions } = args;
+      init = {
+        signal,
+        method: "POST",
+        body: JSON.stringify({ snapshotRef, assumptions }),
+      };
       break;
     }
     default:
@@ -91,16 +99,34 @@ export async function advisorStream(
   withAccessToken: WithAccessToken,
   signal: AbortSignal,
 ) {
-  const { message } = args;
+  const { message, model, think } = args;
   if (typeof message !== "string" || !message.trim() || message.length > 2000)
     throw new Error("Câu hỏi phải có từ 1 đến 2.000 ký tự.");
+  if (model != null && (typeof model !== "string" || !model.trim()))
+    throw new ApiError("Mô hình không hợp lệ.", 400, 1001, [
+      { field: "model", message: "Hãy chọn một mô hình khả dụng." },
+    ]);
+  if (think != null && typeof think !== "boolean")
+    throw new ApiError("Tùy chọn suy nghĩ không hợp lệ.", 400, 1001, [
+      { field: "think", message: "Tùy chọn suy nghĩ phải là true hoặc false." },
+    ]);
+  const sessionId =
+    typeof args.sessionId === "string" && !args.sessionId.trim()
+      ? undefined
+      : args.sessionId;
   const body: AdvisorChatRequest = {
     message,
-    sessionId: args.sessionId == null ? undefined : stringId(args.sessionId, sessionPattern),
+    sessionId: sessionId == null ? undefined : stringId(sessionId, sessionPattern),
     clientRequestId: stringId(args.clientRequestId, uuidPattern),
+    model,
+    think,
   };
   return withAccessToken((token) =>
-    apiEventStream(aiBase + "/chat/stream", { method: "POST", body: JSON.stringify(body), signal }, token),
+    apiEventStream(
+      API_URLS.ai.streamChat,
+      { method: "POST", body: JSON.stringify(body), signal },
+      token,
+    ),
   );
 }
 
@@ -110,6 +136,7 @@ const advisorEvents = {
   "tool.started": true,
   "tool.completed": true,
   "tool.failed": true,
+  "agent.synthesizing": true,
   "text.delta": true,
   "ui.component": true,
   "context.updated": true,
@@ -168,6 +195,7 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
 }
 
 const advisorActions: Record<string, string> = {
+  chatConfig: "tải danh sách mô hình",
   sessions: "tải lịch sử hội thoại",
   session: "tải hội thoại",
   renameSession: "đổi tên hội thoại",

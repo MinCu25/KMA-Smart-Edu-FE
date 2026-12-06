@@ -607,6 +607,192 @@ svg {
   max-width: 880px;
   margin: auto;
 }
+.advisor-chat-settings {
+  min-width: 0;
+  max-width: min(42%, 12rem);
+}
+.advisor-model-trigger {
+  display: flex;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 7px;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.advisor-model-trigger:hover:not(:disabled),
+.advisor-model-trigger[aria-expanded="true"] {
+  background: var(--soft);
+}
+.advisor-model-trigger:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+#advisorModelName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.advisor-model-trigger svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.advisor-model-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.advisor-model-popover {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(18rem, 100%);
+  max-block-size: min(24rem, 55dvh);
+  padding: 6px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.advisor-model-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline-start: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.advisor-model-reload {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.advisor-model-reload:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.advisor-model-reload svg {
+  width: 16px;
+  height: 16px;
+}
+.advisor-model-reload:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.advisor-model-status {
+  margin: 2px 8px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.advisor-model-options {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.advisor-model-option {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.advisor-model-option:hover,
+.advisor-model-option[aria-pressed="true"] {
+  background: var(--soft);
+}
+.advisor-model-option:focus-visible {
+  outline-offset: -2px;
+}
+.advisor-model-option[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.advisor-model-option[aria-pressed="false"] .advisor-model-check {
+  visibility: hidden;
+}
+.advisor-model-check svg {
+  width: 16px;
+  height: 16px;
+}
+.advisor-thinking-toggle {
+  display: flex;
+  flex: none;
+  min-height: 39px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 8px 3px;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+}
+.advisor-thinking-toggle input {
+  appearance: none;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: var(--soft);
+  cursor: inherit;
+}
+.advisor-thinking-toggle input::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.advisor-thinking-toggle input:checked {
+  justify-content: flex-end;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.advisor-thinking-toggle input:checked::before {
+  background: var(--surface);
+}
+.advisor-thinking-toggle:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.advisor-thinking-toggle input:disabled {
+  opacity: 0.6;
+}
+@media (forced-colors: active) {
+  .advisor-thinking-toggle input {
+    appearance: auto;
+    width: 20px;
+  }
+  .advisor-thinking-toggle input::before {
+    display: none;
+  }
+}
 .suggestions {
   display: flex;
   gap: 6px;
@@ -624,14 +810,15 @@ svg {
   padding: 5px 10px;
 }
 .inputbox {
+  position: relative;
   border: 1px solid #caa5b4;
-  border-radius: 14px;
+  border-radius: 18px;
   background: white;
   box-shadow: 0 3px 12px #7b21350c;
   display: flex;
   align-items: flex-end;
-  padding: 10px;
-  gap: 9px;
+  padding: 8px;
+  gap: 6px;
 }
 .inputbox:focus-within {
   border-color: var(--red);
@@ -640,11 +827,13 @@ svg {
 .inputbox textarea {
   flex: 1;
   min-width: 0;
+  min-height: 36px;
   resize: none;
   border: 0;
   outline: 0;
-  padding: 5px 3px;
+  padding: 7px 4px;
   max-height: 115px;
+  scrollbar-width: thin;
   background: white;
 }
 .send {
@@ -1093,13 +1282,6 @@ dialog::backdrop {
   gap: 12px;
   background: linear-gradient(180deg, #84172e, #601123);
   z-index: 8;
-}
-.rail-brand {
-  font-size: 23px;
-  font-weight: 800;
-  letter-spacing: -1px;
-  margin: 0 0 8px;
-  color: white;
 }
 .rail-rule {
   width: 26px;
@@ -1566,12 +1748,6 @@ html[data-theme="dark"] .search input {
 }
 .date {
   margin-bottom: 15px;
-}
-.inputbox textarea {
-  rows: 1;
-}
-.inputbox {
-  padding: 8px;
 }
 .composer {
   padding: 8px 18px;
@@ -2804,9 +2980,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
     height: 34px;
     flex: none;
   }
-  .rail-brand {
-    margin-bottom: 0;
-  }
 }
 
 /* Profile uses the same surfaces in light and dark mode. */
@@ -2979,16 +3152,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   #modal.academic-profile-dialog :is(.modal-body, .modal-head, .modal-foot) {
     padding-inline: 1rem;
   }
-}
-.rail .rail-brand {
-  font-size: 23px;
-  letter-spacing: -1px;
-  color: white;
-}
-.rail button.rail-brand {
-  height: 36px;
-  flex: none;
-  margin-bottom: 0;
 }
 @media (max-width: 420px) {
   #advisorMode {
@@ -3280,15 +3443,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   .history-search-dialog[open]::backdrop {
     animation: none;
   }
-}
-.rail-brand[data-act="portal"] svg {
-  width: 24px;
-  height: 24px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .ai-mark svg.bot-mascot {
   display: block;
