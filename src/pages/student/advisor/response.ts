@@ -82,12 +82,16 @@ export function createAdvisorTextStream(
     if (!cancelled && timer === undefined) timer = setTimeout(tick, 16);
   }
 
-  function reveal(count: number) {
-    if (!count && !completion) return;
+  function mount() {
     if (!mounted) {
       container.replaceChildren(text, cursor);
       mounted = true;
     }
+  }
+
+  function reveal(count: number) {
+    if (!count && !completion) return;
+    mount();
     const end = Math.min(position + count, characters.length);
     text.appendData(characters.slice(position, end).join(""));
     position = end;
@@ -110,6 +114,15 @@ export function createAdvisorTextStream(
   return {
     get hasContent() {
       return characters.length > 0;
+    },
+    showPreview(delta: string, replace: boolean) {
+      if (cancelled) return;
+      mount();
+      if (replace) text.data = delta;
+      else text.appendData(delta);
+      characters = Array.from(text.data);
+      position = characters.length;
+      onUpdate();
     },
     append(delta: unknown) {
       if (cancelled || typeof delta !== "string" || !delta) return;

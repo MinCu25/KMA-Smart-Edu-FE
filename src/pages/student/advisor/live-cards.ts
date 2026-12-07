@@ -415,14 +415,20 @@ function artifacts(row: AdvisorAnswer, payload: AdvisorAnswer["payload"]) {
   return content + citations;
 }
 
-export function finish(node: HTMLElement, row: AdvisorAnswer) {
+export function finish(
+  node: HTMLElement,
+  row: AdvisorAnswer,
+  { preserveStreamedText = false }: { preserveStreamedText?: boolean } = {},
+) {
   const payload = advisorPayload(row);
   const prose = requireElement(node, ".prose");
   const extras = requireElement(node, ".extras");
   extras.innerHTML = artifacts(row, payload);
   if (payload?.gpaGoal) {
-    prose.hidden = true;
-    prose.replaceChildren();
+    if (!preserveStreamedText) {
+      prose.hidden = true;
+      prose.replaceChildren();
+    }
     if (row.content) {
       const details = document.createElement("details");
       details.className = "live-result-details";
@@ -434,12 +440,13 @@ export function finish(node: HTMLElement, row: AdvisorAnswer) {
       details.append(summary, explanation);
       extras.append(details);
     }
-  } else {
+  } else if (!preserveStreamedText) {
     renderAdvisorText(prose, row.content);
   }
-  if (row.content)
+  const copyText = preserveStreamedText ? prose.textContent : row.content;
+  if (copyText)
     extras.insertAdjacentHTML(
       "beforeend",
-      `<div class="msg-actions"><button type="button" data-copy="${esc(row.content)}" title="Sao chép câu trả lời" aria-label="Sao chép câu trả lời">${ico("copy")}</button></div>`,
+      `<div class="msg-actions"><button type="button" data-copy="${esc(copyText)}" title="Sao chép câu trả lời" aria-label="Sao chép câu trả lời">${ico("copy")}</button></div>`,
     );
 }

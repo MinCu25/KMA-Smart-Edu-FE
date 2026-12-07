@@ -3,7 +3,13 @@ import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
 
 const { outputFiles: [compiled] } = await build({
-  entryPoints: ["src/pages/student/advisor/response.ts"],
+  stdin: {
+    contents: `
+      export { createAdvisorTextStream } from "./src/pages/student/advisor/response.ts";
+      export { finish } from "./src/pages/student/advisor/live-cards.ts";
+    `,
+    resolveDir: process.cwd(),
+  },
   bundle: true,
   write: false,
   platform: "node",
@@ -19,7 +25,7 @@ function setup() {
     replaceChildren(...children) { this.children = children; },
     get textContent() { return this.children.map((child) => child.data ?? "").join(""); },
   };
-  const createStream = runInNewContext(`${compiled.text}\nmodule.exports.createAdvisorTextStream`, {
+  const { createAdvisorTextStream, finish } = runInNewContext(`${compiled.text}\nmodule.exports`, {
     module: { exports: {} },
     document: {
       createTextNode: (data) => ({ data, appendData(value) { this.data += value; } }),
@@ -31,9 +37,9 @@ function setup() {
     },
     clearTimeout: (id) => timers.delete(id),
   });
-  const stream = createStream(container, () => {});
+  const stream = createAdvisorTextStream(container, () => {});
   return {
-    stream, container, timers,
+    stream, container, timers, finish,
     get cursorRemoved() { return cursor.removed; },
     tick() {
       assert.equal(timers.size, 1, "Only one reveal timer should be active");
@@ -100,6 +106,44 @@ corrected.tick();
 corrected.stream.complete("Kết quả chính thức", () => {});
 corrected.drain();
 assert.equal(corrected.container.textContent, "Kết quả chính thức");
+
+// Bản nháp xuất hiện ngay và được thay tại chỗ khi backend chốt lượt.
+const live = setup();
+live.stream.showPreview("Theo quy chế ", false);
+live.stream.showPreview("[K21].", false);
+assert.equal(live.container.textContent, "Theo quy chế [K21].");
+assert.equal(live.timers.size, 0);
+live.stream.showPreview("", true);
+assert.equal(live.container.textContent, "");
+live.stream.showPreview("Câu trả lời mới.", false);
+let liveCompleted = false;
+live.stream.complete("Kết quả đã xác minh.", () => { liveCompleted = true; });
+live.stream.flush();
+assert.equal(live.container.textContent, "Kết quả đã xác minh.");
+assert(liveCompleted);
+
+// Khi lượt chốt, thẻ nguồn được thêm phía dưới mà vẫn giữ nguyên nút text đã stream.
+const preserved = setup();
+preserved.stream.showPreview("Theo quy chế [K21].", false);
+const streamedTextNode = preserved.container.children[0];
+const extras = {
+  innerHTML: "",
+  insertAdjacentHTML(_position, html) { this.innerHTML += html; },
+};
+preserved.finish({
+  querySelector(selector) {
+    if (selector === ".prose") return preserved.container;
+    if (selector === ".extras") return extras;
+    return null;
+  },
+}, {
+  content: "Nội dung đã lưu ở backend.",
+  citations: [{ referenceCode: "K21", sourceTitle: "Quy chế học vụ", sourceAvailable: true }],
+}, { preserveStreamedText: true });
+assert.equal(preserved.container.children[0], streamedTextNode);
+assert.equal(preserved.container.textContent, "Theo quy chế [K21].");
+assert.match(extras.innerHTML, /Quy chế học vụ/);
+assert.match(extras.innerHTML, /data-copy="Theo quy chế \[K21\]\."/);
 
 // Ending a failed/deleted turn cancels queued work and its completion callback.
 const cancelled = setup();

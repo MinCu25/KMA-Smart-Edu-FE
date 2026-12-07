@@ -3333,6 +3333,11 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   font-size: 13px;
   line-height: 1.6;
 }
+.advisor-stream-status {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .prose.live-advisor-prose {
   white-space: normal;
   overflow-wrap: anywhere;

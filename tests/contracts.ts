@@ -1333,13 +1333,17 @@ const synthEnvelope = {
 };
 const streamedEnvelope = {
   requestId: streamedRequestId,
-  sequence: 2,
+  sequence: 4,
   sessionId: streamedSessionId,
   data: { delta: "Điểm thi" },
 };
+const previewEnvelope = { ...streamedEnvelope, sequence: 2, data: { text: "Điểm ", replace: false } };
+const verifyingEnvelope = { ...streamedEnvelope, sequence: 3, data: { displayMessage: "Đang tổng hợp các nguồn thông tin…" } };
 const streamBytes = new TextEncoder().encode(
   `event:agent.synthesizing\r\nid:1\r\ndata:${JSON.stringify(synthEnvelope)}\r\n\r\n` +
-  `event:text.delta\r\nid:2\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
+  `event:text.preview\r\nid:2\r\ndata:${JSON.stringify(previewEnvelope)}\r\n\r\n` +
+  `event:agent.verifying\r\nid:3\r\ndata:${JSON.stringify(verifyingEnvelope)}\r\n\r\n` +
+  `event:text.delta\r\nid:4\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
 );
 async function withAdvisorToken<T>(call: (token: string) => Promise<T>) {
   return call("student-token");
@@ -1397,6 +1401,8 @@ for (const choices of [
   for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
   assert.deepEqual(advisorFrames, [
     { event: "agent.synthesizing", data: synthEnvelope },
+    { event: "text.preview", data: previewEnvelope },
+    { event: "agent.verifying", data: verifyingEnvelope },
     { event: "text.delta", data: streamedEnvelope },
   ]);
 }

@@ -19,6 +19,7 @@ export function createAdvisorBridge() {
     string,
     {
       onFrame?: (frame: AdvisorSseEvent) => void;
+      onActivity?: () => void;
       finish: (error?: AdvisorFailure, result?: unknown) => void;
     }
   >();
@@ -37,7 +38,10 @@ export function createAdvisorBridge() {
       const entry = pending.get(id);
       if (!entry) return;
       try {
-        if (frame) entry.onFrame?.(frame);
+        if (frame) {
+          entry.onActivity?.();
+          entry.onFrame?.(frame);
+        }
       } catch {
         window.parent.postMessage(
           { type: "eduhub:advisor-abort", id } satisfies AdvisorAbortMessage,
@@ -71,8 +75,8 @@ export function createAdvisorBridge() {
     }
     const promise = new Promise<AdvisorBridgeOperations[K][1]>(
       (resolve, reject) => {
-        const timeout = setTimeout(
-          () => {
+        const timeoutMs = operation === "stream" || operation === "analyze" ? 95000 : 20000;
+        const expire = () => {
             const entry = pending.get(id);
             if (!entry) return;
             const mayWrite = [
@@ -98,11 +102,15 @@ export function createAdvisorBridge() {
               } satisfies AdvisorAbortMessage,
               origin,
             );
-          },
-          operation === "stream" || operation === "analyze" ? 95000 : 20000,
-        );
+        };
+        let timeout = setTimeout(expire, timeoutMs);
         pending.set(id, {
           onFrame,
+          onActivity: operation === "stream" ? () => {
+            // Heartbeat xác nhận SSE vẫn hoạt động trong lúc chờ Ollama hoặc hậu kiểm.
+            clearTimeout(timeout);
+            timeout = setTimeout(expire, timeoutMs);
+          } : undefined,
           finish(error, result) {
             clearTimeout(timeout);
             pending.delete(id);

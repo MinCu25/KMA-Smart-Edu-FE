@@ -137,6 +137,8 @@ const advisorEvents = {
   "tool.completed": true,
   "tool.failed": true,
   "agent.synthesizing": true,
+  "text.preview": true,
+  "agent.verifying": true,
   "text.delta": true,
   "ui.component": true,
   "context.updated": true,

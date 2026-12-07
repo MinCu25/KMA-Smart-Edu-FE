@@ -65,6 +65,8 @@ type Turn = {
   startedAt: number;
   elapsedMs?: number;
   text: ReturnType<typeof createAdvisorTextStream>;
+  streamStatus: HTMLElement;
+  hasLivePreview?: boolean;
   response?: AdvisorAnswer;
   stream?: AdvisorPending<void>;
   statusTimer?: ReturnType<typeof setTimeout>;
@@ -433,10 +435,11 @@ export function createLiveAdvisor({
           ? { ...response, payload: { ...turn.payload, ...payload } }
           : response;
     turn.response = fromEvent;
-    turn.text.complete(fromEvent.content, () => {
+    const preserveStreamedText = turn.hasLivePreview === true && turn.text.hasContent;
+    function finishTurn() {
       if (active !== turn) return;
       turn.final = true;
-      finish(turn.node, fromEvent);
+      finish(turn.node, fromEvent, { preserveStreamedText });
       messages.push(
         { role: "USER", content: turn.question },
         { role: "ASSISTANT", ...fromEvent },
@@ -445,14 +448,20 @@ export function createLiveAdvisor({
       updateFollowups();
       void loadSessions();
       conclude(turn);
-    });
-    if (turn.stopInitiated) turn.text.flush();
+    }
+    if (preserveStreamedText) {
+      finishTurn();
+      return;
+    }
+    turn.text.complete(fromEvent.content, finishTurn);
+    if (turn.stopInitiated || turn.hasLivePreview) turn.text.flush();
   }
 
   function conclude(turn: Turn, outcome?: AdvisorFailure) {
     if (active !== turn) return;
     clearTimeout(turn.statusTimer);
     turn.text.cancel();
+    turn.streamStatus.hidden = true;
     if (outcome && !outcome.suppressed)
       toast(
         outcome.message || outcome.title || "Lượt trả lời chưa hoàn tất.",
@@ -560,6 +569,12 @@ export function createLiveAdvisor({
     document.querySelector(".welcome")?.remove();
     userNode(question);
     const node = aiNode();
+    const prose = requireElement(node, ".prose");
+    const streamStatus = document.createElement("p");
+    streamStatus.className = "advisor-stream-status";
+    streamStatus.setAttribute("role", "status");
+    streamStatus.hidden = true;
+    prose.after(streamStatus);
     const turn: Turn = {
       question,
       node,
@@ -572,7 +587,8 @@ export function createLiveAdvisor({
       stopping: false,
       pendingLabel: "Đang chờ trợ lý…",
       startedAt: performance.now(),
-      text: createAdvisorTextStream(requireElement(node, ".prose"), scroll),
+      text: createAdvisorTextStream(prose, scroll),
+      streamStatus,
     };
     active = turn;
     setBusy(true);
@@ -601,7 +617,10 @@ export function createLiveAdvisor({
         )
           return;
         turn.sequence = envelope.sequence;
-        if (frame.event === "tool.started") {
+        if (frame.event === "agent.started") {
+          turn.pendingLabel = "Đang phân tích yêu cầu…";
+          showTrace(turn);
+        } else if (frame.event === "tool.started") {
           const data = frame.data.data;
           turn.pendingLabel = undefined;
           turn.tools.set(data.toolCallId, {
@@ -623,7 +642,27 @@ export function createLiveAdvisor({
         } else if (frame.event === "agent.synthesizing") {
           turn.pendingLabel = frame.data.data.displayMessage;
           showTrace(turn);
+        } else if (frame.event === "text.preview") {
+          const { text, replace } = frame.data.data;
+          if (typeof text !== "string" || typeof replace !== "boolean") return;
+          turn.hasLivePreview = true;
+          turn.text.showPreview(text, replace);
+          turn.streamStatus.textContent = "Bản nháp";
+          turn.streamStatus.hidden = !turn.text.hasContent;
+          if (turn.pendingLabel) {
+            turn.pendingLabel = undefined;
+            showTrace(turn);
+          }
+        } else if (frame.event === "agent.verifying") {
+          turn.hasLivePreview = true;
+          turn.text.flush();
+          turn.streamStatus.textContent = frame.data.data.displayMessage;
+          turn.streamStatus.hidden = false;
+          turn.pendingLabel = undefined;
+          showTrace(turn);
+          scroll();
         } else if (frame.event === "text.delta") {
+          if (turn.hasLivePreview) return;
           if (turn.pendingLabel) {
             turn.pendingLabel = undefined;
             showTrace(turn);
