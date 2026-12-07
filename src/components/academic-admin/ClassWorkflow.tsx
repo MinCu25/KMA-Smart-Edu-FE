@@ -1,3 +1,5 @@
+import "./class-workflow.css";
+
 type Stage = "classes" | "planning" | "publication";
 
 export function ClassWorkflow({

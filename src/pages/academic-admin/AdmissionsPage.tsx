@@ -19,6 +19,8 @@ import type {
   TrainingType,
   AdministrativeClassResponse,
 } from "../../types/dto";
+import "./admissions.css";
+
 type Candidate = {
   existingId?: number;
   row: number;

@@ -18,6 +18,8 @@ import type { Grade } from "../../types/management";
 import { exportCsv } from "../../utils/exportCsv";
 import { formatScore } from "../../utils/formatScore";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
+import "./grades.css";
+
 export default function GradesPage() {
   const { data: academicData } = useAcademic();
 

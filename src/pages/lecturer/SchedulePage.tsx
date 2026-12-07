@@ -3,6 +3,8 @@ import { useManagement } from "../../context/ManagementContext";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { exportCsv } from "../../utils/exportCsv";
+import "./schedule.css";
+
 export default function SchedulePage() {
   const {
     records,

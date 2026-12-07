@@ -33,6 +33,8 @@ import {
   AdministrativeClassSelect,
   useAdministrativeClassScopes,
 } from "./AdministrativeClassSelect";
+import "./action-form.css";
+
 const createSections: Partial<Record<Action["op"], Record<string, string>>> = {
   studentCreate: {
     fullName: "Thông tin cá nhân",

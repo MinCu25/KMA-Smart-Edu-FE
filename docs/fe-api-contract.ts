@@ -1372,8 +1372,8 @@ export interface AdvisorEventPayloads {
   "tool.completed": AdvisorToolEventResponse;
   "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
   "agent.synthesizing": { displayMessage: string }; // Hiện khi model xử lý kết quả tool. Gỡ khi chạy tool mới, có text hoặc kết thúc.
-  "text.preview": { text: string; replace: boolean }; // Bản nháp từ Ollama. replace=true thay toàn bộ phần nháp.
-  "agent.verifying": { displayMessage: string }; // Hiện bên dưới bản nháp khi backend đang hậu kiểm.
+  "text.preview": { text: string; replace: boolean }; // replace=true cập nhật đoạn hiện tại, text rỗng đóng đoạn để chuyển bước.
+  "agent.verifying": { displayMessage: string }; // FE hiện tối thiểu 3 giây trước khi hiển thị kết quả thành công.
   "ui.component": AdvisorUiComponentResponse;
   "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }
     | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse }

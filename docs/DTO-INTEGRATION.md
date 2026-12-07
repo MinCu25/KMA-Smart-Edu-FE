@@ -7,7 +7,7 @@ Trong mã chạy, [apiContract.ts](../src/services/api/apiContract.ts) hiện c�
 | Snapshot | Mục đích |
 |---|---|
 | [backend-contract.json](./backend-contract.json) | Bản đối chiếu Java cũ tại SHA được giữ trong file; chỉ tra cứu lịch sử |
-| [develop-contract.json](./develop-contract.json) | Baseline cho [dto-snapshot.mjs](../tests/dto-snapshot.mjs) và các DTO demo |
+| [develop-contract.json](./develop-contract.json) | Baseline cho [dto-snapshot.ts](../tests/dto-snapshot.ts) và các DTO demo |
 | [scheduling-contract.json](./scheduling-contract.json) | Bản đối chiếu Scheduling lịch sử; bộ test hiện tại không đọc trực tiếp file này |
 
 Snapshot giữ nguyên SHA và mã Java gốc, có metadata chỉ rõ đây là dữ liệu lịch sử. Các field như `isLast` trong Java, `AiIntent`, `lockedGrade`, request phòng hoặc mã học phần cũ không thay thế contract JSON hiện hành. Một số kiểm thử có quy tắc tương thích riêng cho boolean Jackson và citation.

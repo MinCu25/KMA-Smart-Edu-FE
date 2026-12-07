@@ -4,6 +4,8 @@ import { useManagement } from "../../context/ManagementContext";
 import { StatusBadge, Notice, Card } from "../../components/common";
 import { useEnrollment } from "../../hooks/useEnrollment";
 import { enrollmentStates } from "../../utils/enrollmentStates";
+import "./course-registration.css";
+
 export default function CourseRegistrationPage() {
   const { term, semester } = useManagement();
   const {

@@ -5,7 +5,6 @@ import { PageErrorBoundary } from "./components/common/PageErrorBoundary";
 import { logFrontendEvent } from "./utils/logger";
 import { announce } from "./utils/notifications";
 import "./styles/index.css";
-import "./styles.css";
 
 function reportRuntimeFailure() {
   logFrontendEvent("runtime");

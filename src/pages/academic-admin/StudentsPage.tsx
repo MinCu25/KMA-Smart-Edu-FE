@@ -16,6 +16,8 @@ import { Card, StatusBadge } from "../../components/common";
 import { useStudentManagement } from "../../hooks/useStudentManagement";
 import { useUI } from "../../context/UIContext";
 import { getStatus } from "../../utils/statusLabels";
+import "./students.css";
+
 export default function StudentsPage() {
   const {
     majorFilter,

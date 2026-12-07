@@ -7,7 +7,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("./be-vietnam-pro-regular.ttf") format("truetype");
+  src: url("../assets/fonts/be-vietnam-pro-regular.ttf") format("truetype");
 }
 
 @font-face {
@@ -15,5 +15,5 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url("./be-vietnam-pro-semibold.ttf") format("truetype");
+  src: url("../assets/fonts/be-vietnam-pro-semibold.ttf") format("truetype");
 }

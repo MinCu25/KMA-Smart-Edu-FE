@@ -20,6 +20,8 @@ import {
   prerequisiteRequest,
 } from "../../services/api/requestBuilders";
 import type { SubjectResponse, SubjectActionRequest } from "../../types/dto";
+import "./prerequisite-choices.css";
+
 function Prerequisites({
   subject,
   close,

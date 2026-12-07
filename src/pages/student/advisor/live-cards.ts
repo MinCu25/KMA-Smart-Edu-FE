@@ -3,6 +3,7 @@ import type {
   AdvisorAcademicProfileResponse,
   AdvisorMessagePayloadResponse,
   ChatResponse,
+  CitationResponse,
   GpaGoalResponse,
   GraduationGoalResponse,
   MinimumExamScoreResponse,
@@ -14,7 +15,7 @@ import { esc, ico, renderStatusBadge, requireElement } from "./dom";
 
 import { formatAdvisorScore } from "./feedback";
 
-import { renderAdvisorText } from "./response";
+import { createAdvisorStreamingDots, renderAdvisorText } from "./response";
 
 export type AdvisorAnswer = {
   content: string;
@@ -379,8 +380,8 @@ export function advisorPayload(row: AdvisorAnswer) {
     return payload;
 }
 
-function artifacts(row: AdvisorAnswer, payload: AdvisorAnswer["payload"]) {
-  const content = payload
+function academicArtifacts(payload: AdvisorAnswer["payload"]) {
+  return payload
     ? [
         payload.gpaGoal && gpaCard(payload.gpaGoal),
         payload.prerequisiteImpact &&
@@ -396,40 +397,151 @@ function artifacts(row: AdvisorAnswer, payload: AdvisorAnswer["payload"]) {
         .filter(Boolean)
         .join("")
     : "";
-  const citations = (row.citations ?? [])
+}
+
+function citationTitle(citation: CitationResponse) {
+  return [
+    citation.referenceCode && `[${citation.referenceCode}]`,
+    citation.sourceTitle,
+    citation.pageNumber != null && `Trang ${citation.pageNumber}`,
+    !citation.sourceAvailable && "Nguồn không còn khả dụng",
+  ].filter(Boolean).join(" · ");
+}
+
+function citationSnippet(citation: CitationResponse) {
+  return citation.sourceAvailable && citation.snippet
+    ? `<p>${esc(citation.snippet)}</p>`
+    : "";
+}
+
+function historySources(citations: CitationResponse[] = []) {
+  return citations
     .map(
-      (citation) => `<details class="source"><summary>
-    ${esc(
-      [
-        citation.referenceCode && `[${citation.referenceCode}]`,
-        citation.sourceTitle,
-        citation.pageNumber != null && `Trang ${citation.pageNumber}`,
-        !citation.sourceAvailable && "Nguồn không còn khả dụng",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    )}
-    </summary>${citation.sourceAvailable && citation.snippet ? `<p>${esc(citation.snippet)}</p>` : ""}</details>`,
+      (citation) => `<details class="source"><summary>${esc(citationTitle(citation))}</summary>
+        ${citationSnippet(citation)}</details>`,
     )
     .join("");
-  return content + citations;
+}
+
+function readCitations(citations: unknown): CitationResponse[] | undefined {
+  if (!Array.isArray(citations)) return;
+  const areCitationsValid = citations.every((citation: unknown) => {
+    if (!citation || typeof citation !== "object") return false;
+    const fields = citation as Record<string, unknown>;
+    return typeof fields.sourceTitle === "string" && fields.sourceTitle.trim().length > 0
+      && typeof fields.sourceAvailable === "boolean"
+      && (fields.referenceCode == null || typeof fields.referenceCode === "string")
+      && (fields.snippet == null || typeof fields.snippet === "string")
+      && (fields.pageNumber == null || Number.isInteger(fields.pageNumber))
+      && (fields.sourceId == null || Number.isInteger(fields.sourceId))
+      && (fields.chunkId == null || Number.isInteger(fields.chunkId));
+  });
+  if (areCitationsValid) return citations;
+}
+
+const MINIMUM_SOURCE_LOADING_MS = 3000;
+
+export function createAdvisorSources(
+  container: HTMLElement,
+  onUpdate: () => void,
+  onSettled: () => void,
+) {
+  let startedAt: number | undefined;
+  let citations: CitationResponse[] | null | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let loadingDots: HTMLElement | undefined;
+  let isSettled = false;
+
+  function stopLoading() {
+    clearTimeout(timer);
+    timer = undefined;
+    loadingDots?.remove();
+    loadingDots = undefined;
+  }
+
+  function settle() {
+    stopLoading();
+    isSettled = true;
+    onSettled();
+  }
+
+  function showSourcesIfReady() {
+    if (isSettled || startedAt === undefined || citations === undefined) return;
+    const remainingMs = MINIMUM_SOURCE_LOADING_MS - (performance.now() - startedAt);
+    if (remainingMs > 0) {
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        showSourcesIfReady();
+      }, remainingMs);
+      return;
+    }
+
+    if (citations === null) {
+      const error = document.createElement("p");
+      error.className = "advisor-stream-status";
+      error.setAttribute("role", "status");
+      error.textContent = "Không thể hiển thị nguồn tham chiếu.";
+      container.replaceChildren(error);
+    } else {
+      container.innerHTML = citations.length ? card(
+        "Nguồn thông tin tham chiếu",
+        `<ul>${citations.map((citation) => `<li>
+          <strong>${esc(citationTitle(citation))}</strong>${citationSnippet(citation)}
+        </li>`).join("")}</ul>`,
+      ) : "";
+    }
+    settle();
+    onUpdate();
+  }
+
+  function beginVerification() {
+    if (isSettled || startedAt !== undefined) return;
+    const loading = document.createElement("p");
+    loading.className = "advisor-stream-status";
+    loading.setAttribute("role", "status");
+    loading.textContent = "Đang tổng hợp các nguồn thông tin";
+    loadingDots = createAdvisorStreamingDots();
+    loading.append(loadingDots);
+    container.append(loading);
+    startedAt = performance.now();
+    onUpdate();
+    showSourcesIfReady();
+  }
+
+  return {
+    beginVerification,
+    stopLoading,
+    receive(componentCitations: unknown) {
+      citations ??= readCitations(componentCitations);
+      showSourcesIfReady();
+    },
+    complete(confirmedCitations: unknown) {
+      citations ??= readCitations(confirmedCitations) ?? null;
+      // Phản hồi đã lưu xác nhận Ollama sinh xong nếu SSE ngắt hoặc không gửi agent.verifying.
+      if (startedAt === undefined) beginVerification();
+      else showSourcesIfReady();
+      return citations ?? [];
+    },
+    cancel() {
+      container.replaceChildren();
+      settle();
+    },
+  };
 }
 
 export function finish(
   node: HTMLElement,
   row: AdvisorAnswer,
-  { preserveStreamedText = false }: { preserveStreamedText?: boolean } = {},
+  { streamedText }: { streamedText?: string } = {},
 ) {
   const payload = advisorPayload(row);
-  const prose = requireElement(node, ".prose");
   const extras = requireElement(node, ".extras");
-  extras.innerHTML = artifacts(row, payload);
+  const isLiveAnswer = streamedText !== undefined;
+  extras.innerHTML = academicArtifacts(payload)
+    + (isLiveAnswer ? "" : historySources(row.citations ?? []));
   if (payload?.gpaGoal) {
-    if (!preserveStreamedText) {
-      prose.hidden = true;
-      prose.replaceChildren();
-    }
-    if (row.content) {
+    if (!isLiveAnswer) requireElement(node, ".prose").hidden = true;
+    if (row.content && row.content !== streamedText) {
       const details = document.createElement("details");
       details.className = "live-result-details";
       const summary = document.createElement("summary");
@@ -440,10 +552,10 @@ export function finish(
       details.append(summary, explanation);
       extras.append(details);
     }
-  } else if (!preserveStreamedText) {
-    renderAdvisorText(prose, row.content);
+  } else if (!isLiveAnswer) {
+    renderAdvisorText(requireElement(node, ".prose"), row.content);
   }
-  const copyText = preserveStreamedText ? prose.textContent : row.content;
+  const copyText = streamedText ?? row.content;
   if (copyText)
     extras.insertAdjacentHTML(
       "beforeend",

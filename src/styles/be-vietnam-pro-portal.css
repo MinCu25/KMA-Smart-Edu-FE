@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url("./be-vietnam-pro-medium.ttf") format("truetype");
+  src: url("../assets/fonts/be-vietnam-pro-medium.ttf") format("truetype");
 }
 
 @font-face {
@@ -11,7 +11,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("./be-vietnam-pro-bold.ttf") format("truetype");
+  src: url("../assets/fonts/be-vietnam-pro-bold.ttf") format("truetype");
 }
 
 @font-face {
@@ -19,5 +19,5 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url("./be-vietnam-pro-extra-bold-latin.woff2") format("woff2");
+  src: url("../assets/fonts/be-vietnam-pro-extra-bold-latin.woff2") format("woff2");
 }

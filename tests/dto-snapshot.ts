@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const snapshot = JSON.parse(readFileSync("docs/develop-contract.json", "utf8"));
+import { posix } from "node:path";
+
+type Snapshot = {
+  sha: string;
+  files: { path: string; content: string }[];
+};
+
+const snapshot: Snapshot = JSON.parse(
+  readFileSync("docs/develop-contract.json", "utf8"),
+);
 const files = snapshot.files.filter(
   (f) =>
     f.path.includes("/dto/") ||
@@ -9,7 +18,7 @@ const files = snapshot.files.filter(
 const types = readFileSync("src/types/dto.ts", "utf8");
 let checked = 0;
 for (const file of files) {
-  const name = file.path.split("/").pop().replace(".java", "");
+  const name = posix.basename(file.path, ".java");
   const match = types.match(
     new RegExp(
       "export interface " + name + "(?:<[^>]+>)?\\s*\\{([\\s\\S]*?)\\n\\}",
@@ -57,17 +66,19 @@ console.log(
 );
 
 for (const file of snapshot.files.filter((f) => f.path.includes("/enums/"))) {
-  const name = file.path.split("/").pop().replace(".java", "");
+  const name = posix.basename(file.path, ".java");
   const source = file.content.replace(/\/\/[^\n]*/g, "");
-  const body = source.match(
+  const declaration = source.match(
     new RegExp("enum " + name + "\\s*\\{([\\s\\S]*?)\\}"),
-  )[1];
-  const javaValues = body.match(/[A-Z][A-Z_0-9]*/g).sort();
+  );
+  assert.ok(declaration, `${name}: missing enum in backend snapshot`);
+  const javaValues = [...declaration[1].matchAll(/[A-Z][A-Z_0-9]*/g)]
+    .map(([value]) => value)
+    .sort();
   const match = types.match(new RegExp("export type " + name + " =([^;]+);"));
   assert.ok(match, `${name}: missing enum`);
-  const tsValues = match[1]
-    .match(/"([A-Z_0-9]+)"/g)
-    .map((v) => v.slice(1, -1))
+  const tsValues = [...match[1].matchAll(/"([A-Z_0-9]+)"/g)]
+    .map(([, value]) => value)
     .sort();
   assert.deepEqual(tsValues, javaValues, `${name}: enum mismatch`);
 }

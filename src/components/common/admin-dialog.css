@@ -12,3 +12,14 @@
 .admin-dialog-backdrop .btn.primary { background:#941b2e; border-color:#941b2e; color:white; }
 .admin-dialog-backdrop .btn.primary:hover { background:#751324; border-color:#751324; }
 .admin-dialog-backdrop button:focus-visible { outline:3px solid #b98532; outline-offset:3px; }
+
+.close-dialog {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  display: flex;
+  padding: 3px;
+  background: none;
+  border: 0;
+  color: #9aa2af;
+}

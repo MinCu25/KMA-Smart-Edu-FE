@@ -567,7 +567,7 @@ for (const [action, forbidden] of [
       React.createElement(ActionForm, {
         action,
         row: { id: 1 },
-        done: navigate,
+        done: async () => true,
         cancel: navigate,
       }),
     ),
@@ -1159,6 +1159,7 @@ const invalidIdentity = syncLecturerAccounts(
       id: 900,
       username: "NOEMAIL",
       fullName: "X",
+      email: null,
       role: "LECTURER",
       status: "ACTIVE",
       firstLogin: false,
@@ -1259,7 +1260,7 @@ console.log(
 import { readFileSync } from "node:fs";
 import { brandLogo } from "../src/config/branding";
 import { formatScore } from "../src/utils/formatScore";
-import { formatTargetGpaInput, validateTarget } from "../src/utils/profileValidation";
+import { formatTargetGpaInput } from "../src/utils/profileValidation";
 import { formatAdvisorScore, advisorTerminalOutcome } from "../src/pages/student/advisor/feedback";
 for (const [score, display] of [[0, "0.00"], [2, "2.00"], [3.5, "3.50"], [3.25, "3.25"], [8.275, "8.275"], [null, "—"]] as const) {
   assert.equal(formatScore(score), display);
@@ -1450,7 +1451,7 @@ await assert.rejects(
   ),
   (error: unknown) => {
     const failure = advisorBridgeError(error, "analyze");
-    return failure.code === 4613 && /10 giây/.test(failure.message);
+    return "code" in failure && failure.code === 4613 && /10 giây/.test(failure.message);
   },
 );
 await assert.rejects(advisorRequest(
@@ -1523,5 +1524,7 @@ for (const pinned of [undefined, null, "true", 1, [], {}]) {
 await assert.rejects(advisorRequest({ operation: "deleteSession", args: { sessionId: "../admin" } },
   withAdvisorToken, advisorSignal));
 const titleFieldErrors = [{ field: "title", message: "Tên hội thoại không hợp lệ." }];
-assert.deepEqual(advisorBridgeError(new ApiError("Dữ liệu không hợp lệ.", 400, 1001, titleFieldErrors)).errors, titleFieldErrors);
+const invalidTitle = advisorBridgeError(new ApiError("Dữ liệu không hợp lệ.", 400, 1001, titleFieldErrors));
+assert.ok("errors" in invalidTitle);
+assert.deepEqual(invalidTitle.errors, titleFieldErrors);
 console.log("PASS: tìm hội thoại, chuẩn hóa tên, ghim/bỏ ghim, xóa HTTP 200 và validation đúng contract");

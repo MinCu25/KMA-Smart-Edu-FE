@@ -83,15 +83,6 @@
 .academic-portal table td { padding:17px 18px; border-bottom:1px solid #e9ebef; font-size:12px; }
 .academic-portal tbody tr:hover { background:#fcf8f8; }
 .academic-portal .class-tabs button.active { color:#941b2e; border-color:#941b2e; }
-.academic-portal .class-workflow { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:-8px 0 22px; padding:0; border:0; }
-.academic-portal .class-workflow > button { display:grid; grid-template-columns:30px 1fr; column-gap:10px; align-items:center; padding:12px 14px; border:1px solid #dce0e5; border-radius:6px; background:#fff; color:#657080; text-align:left; font:inherit; cursor:pointer; }
-.academic-portal .class-workflow > button:hover { border-color:#b76c7b; background:#fffafa; }
-.academic-portal .class-workflow > button:focus-visible { outline:2px solid #941b2e; outline-offset:2px; }
-.academic-portal .class-workflow > button.active { border-color:#d6a8b0; background:#fff7f7; color:#941b2e; }
-.academic-portal .class-workflow span { grid-row:span 2; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:#eef0f3; color:#657080; font-weight:700; }
-.academic-portal .class-workflow .active span { background:#941b2e; color:#fff; }
-.academic-portal .class-workflow strong { font-size:13px; }
-.academic-portal .class-workflow small { font-size:11px; color:#657080; }
 .academic-portal .demo-opening-step { display:flex; flex-wrap:wrap; align-items:end; gap:1rem; }
 .academic-portal .demo-opening-step > div:first-child { flex:1 1 20rem; }
 .academic-portal .demo-opening-step h2 { margin:0; color:#591b2e; font-size:1.1rem; }
@@ -107,7 +98,6 @@
   .academic-nav--flat { position:absolute; top:100%; left:0; right:0; box-shadow:0 18px 30px #26162230; }
   .academic-nav--flat > div { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); align-items:stretch; gap:4px; max-height:min(70dvh, 500px); overflow-y:auto; padding-block:9px 12px; }
   .academic-nav--flat button { width:100%; min-height:44px; padding:8px 12px; text-align:left; white-space:normal; }
-  .academic-portal .class-workflow { grid-template-columns:1fr; }
 }
 .academic-portal .academic-footer { display:block; flex:none; margin:0; padding:0; background:white; border-top:1px solid #dce0e5; }
 .academic-footer > div { display:flex; justify-content:space-between; align-items:center; gap:20px; min-height:66px; font-size:11px; color:#7c8490; }

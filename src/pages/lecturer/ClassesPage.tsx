@@ -7,6 +7,8 @@ import { ManagementHeading } from "../../components/common/ManagementHeading";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { Badge } from "../../components/common/Badge";
 import type { PageProps } from "../../types/navigation";
+import "./classes.css";
+
 export default function ClassesPage({ onNavigate }: PageProps) {
   const {
     lecturerCode,

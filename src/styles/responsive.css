@@ -6,15 +6,6 @@
   .register-layout {
     grid-template-columns: minmax(0, 2.55fr) minmax(300px, 1fr);
   }
-  .registration-table {
-    font-size: 14px;
-  }
-  .registration-table td {
-    padding: 16px 12px;
-  }
-  .open-courses {
-    min-height: 650px;
-  }
 }
 @media (max-width: 1200px) {
   .student-header {
@@ -36,32 +27,8 @@
   .card {
     padding: 17px;
   }
-  .registration-table {
-    font-size: 12px;
-  }
-  .registration-table td,
-  .registration-table th {
-    padding: 10px 7px;
-  }
-  .registration-table .btn {
-    font-size: 11px;
-    padding: 8px;
-  }
-  .registration-table small {
-    font-size: 11px;
-  }
   .registration-side .card {
     padding: 17px;
-  }
-  .selected-courses li {
-    font-size: 12px;
-  }
-  .credit-value {
-    font-size: 25px;
-  }
-  .credit-value span {
-    font-size: 11px;
-    margin-left: 5px;
   }
   .admin-sidebar {
     width: 205px;
@@ -91,25 +58,11 @@
   .admin-card {
     padding: 18px;
   }
-  .row-actions .btn {
-    padding: 6px;
-    font-size: 10px;
-  }
-  .overview-info {
-    gap: 18px;
-    font-size: 12px;
-  }
 }
 @media (max-width: 1000px) {
   .register-layout {
     grid-template-columns: minmax(0, 1fr) 260px;
     gap: 13px;
-  }
-  .registration-table {
-    min-width: 680px;
-  }
-  .brand {
-    font-size: 15px;
   }
   .student-header nav {
     gap: 17px;
@@ -131,15 +84,6 @@
   }
   .page-title p {
     font-size: 12px;
-  }
-  .overview-info {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .metric-grid {
-    gap: 13px;
-  }
-  .metric-grid strong {
-    font-size: 24px;
   }
   .admin-filter {
     grid-template-columns: 2fr 1fr 1fr;
@@ -241,46 +185,12 @@
     grid-template-columns: 1fr;
     gap: 0;
   }
-  .open-courses {
-    min-height: 0;
-    margin-bottom: 2px;
-  }
-  .registration-table {
-    min-width: 720px;
-  }
-  .registration-table td {
-    padding: 13px 9px;
-  }
   .registration-side .card {
     padding: 18px;
-  }
-  .selected-courses li {
-    font-size: 13px;
   }
   .card {
     padding: 17px;
     border-radius: 9px;
-  }
-  .metric-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .metric-grid .card {
-    margin-bottom: 0;
-  }
-  .metric-grid {
-    margin-bottom: 16px;
-  }
-  .overview-info {
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-  .metric-grid strong {
-    font-size: 23px;
-  }
-  .bottom-grid {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
   .card-heading h2 {
     font-size: 14px;
@@ -289,9 +199,6 @@
     font-size: 11px;
     padding: 8px;
     max-width: 175px;
-  }
-  .bottom-grid .badge {
-    font-size: 10px;
   }
   table:not(.registration-table) {
     min-width: 650px;

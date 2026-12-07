@@ -10,6 +10,8 @@ import {
   termWeeks,
   weeklyClasses,
 } from "../../utils/timetable";
+import "./timetable.css";
+
 const displayDate = (day: string) => day.split("-").reverse().join("/");
 export default function TimetablePage({ onNavigate }: Partial<PageProps> = {}) {
   const a = useAcademic(),

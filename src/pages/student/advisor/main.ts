@@ -22,7 +22,7 @@ import {
   type DemoOverride,
   type DemoSession,
 } from "./demo";
-import "../../../assets/fonts/be-vietnam-pro.css";
+import "../../../styles/be-vietnam-pro.css";
 import "../../../components/common/status-badge.css";
 import "./advisor.css";
 import { $, esc, ico, hydrate, toast, modal, renderStatusBadge, requireElement } from "./dom";
@@ -180,6 +180,11 @@ function followups() {
 const scroll = () => {
   msgs.scrollTop = msgs.scrollHeight;
 };
+let isFollowingLiveChat = true;
+function scrollLiveChat() {
+  if (isFollowingLiveChat)
+    msgs.scrollTo({ top: msgs.scrollHeight, behavior: "instant" });
+}
 function welcome() {
   thread.innerHTML = `<div class="welcome"><div class="ai-mark">${ico("spark")}</div><h2>Hôm nay bạn muốn tìm hiểu gì?</h2><p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p><div class="welcome-grid">${[
     ["book", "Điều kiện tiên quyết là gì?", "Hỏi đáp học vụ"],
@@ -750,8 +755,12 @@ const liveAdvisor = advisorBridge
       userNode,
       aiNode,
       setBusy,
-      scroll,
-      onOpen: closeMobilePanels,
+      scroll: scrollLiveChat,
+      onOpen() {
+        closeMobilePanels();
+        isFollowingLiveChat = true;
+        scrollLiveChat();
+      },
     })
   : null;
 const demoSessionSummaries = () =>
@@ -796,6 +805,15 @@ const simulator = createSimulator(
   () => current.id,
 );
 if (liveAdvisor) {
+  msgs.addEventListener(
+    "scroll",
+    () => {
+      isFollowingLiveChat =
+        msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop <= 48;
+    },
+    { passive: true },
+  );
+  window.addEventListener("pagehide", liveAdvisor.dispose);
   $("#advisorMode").textContent = "TRỢ LÝ HỌC VỤ";
   $("[data-exam-preset]").dataset.draft = MINIMUM_EXAM_SCORE_PROMPT;
   $(".composer-note").textContent =
@@ -934,7 +952,10 @@ if (liveAdvisor) {
       mark.innerHTML = botSvg;
   };
   const updateText = (node: Node) => {
-    if (node.nodeValue?.includes("EduHub AI"))
+    if (
+      node.nodeValue?.includes("EduHub AI") &&
+      !node.parentElement?.closest(".advisor-text-block, .advisor-sources")
+    )
       node.nodeValue = node.nodeValue.replaceAll("EduHub AI", "EduGPT");
   };
   const updateBrand = (root: Node) => {

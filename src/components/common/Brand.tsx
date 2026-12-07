@@ -1,4 +1,5 @@
 import { brandLogo, brandName } from "../../config/branding";
+import "./brand.css";
 
 export function Brand() {
   return (

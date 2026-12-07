@@ -26,7 +26,6 @@ import type {
 import type { Page, PageProps } from "../../types/navigation";
 import { Card } from "../../components/common/Card";
 import { normalizePhone } from "../../utils/profileValidation";
-import "../live/live.css";
 function StudentProfile() {
   const request = useLiveRequest();
   const [savedProfile, setProfile] = useState<StudentResponse>();

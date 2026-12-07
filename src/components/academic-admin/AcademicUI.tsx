@@ -4,6 +4,7 @@ import { beginOperation } from "../../utils/notifications";
 import { validateEmail, validatePhone, validateTarget } from "../../utils/profileValidation";
 import { TargetGpaInput } from "../common/TargetGpaInput";
 import "./academic-edit.css";
+import "./academic-ui.css";
 export type Field = {
   key: string;
   label: string;

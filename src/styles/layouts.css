@@ -7,21 +7,6 @@
   gap: 28px;
   border-bottom: 1px solid #ecedf1;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-  font-size: 16px;
-  color: #15213a;
-}
-.brand-icon {
-  flex-shrink: 0;
-  object-fit: contain;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
-}
 .student-header nav {
   display: flex;
   align-items: center;

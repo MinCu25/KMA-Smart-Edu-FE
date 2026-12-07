@@ -3338,6 +3338,80 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   color: var(--muted);
   font-size: 13px;
 }
+.advisor-live-activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+}
+.advisor-processing-block {
+  margin: 0;
+}
+.advisor-processing-block > summary::after {
+  transform: rotate(-45deg);
+}
+.advisor-processing-block[open] > summary::after {
+  transform: rotate(45deg);
+}
+.advisor-processing-seconds {
+  font-variant-numeric: tabular-nums;
+}
+.advisor-processing-block .advisor-progress-steps > li + li {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+.advisor-stream-dots {
+  display: inline-block;
+  white-space: nowrap;
+}
+@property --advisor-visible-dots {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+/* Nhịp dấu chấm của text nằm trên block để việc render lại Markdown không đặt lại animation. */
+.advisor-text-block[data-streaming],
+.advisor-stream-dots {
+  animation: advisor-dot-cycle 1.5s steps(1, end) infinite;
+}
+.advisor-text-block .advisor-stream-dots {
+  animation: none;
+}
+.advisor-stream-dots > span {
+  opacity: clamp(0, calc(var(--advisor-visible-dots, 0) - var(--advisor-dot-index, 0)), 1);
+}
+.advisor-stream-dots > span:nth-child(2) {
+  --advisor-dot-index: 1;
+}
+.advisor-stream-dots > span:nth-child(3) {
+  --advisor-dot-index: 2;
+}
+@keyframes advisor-dot-cycle {
+  0% { --advisor-visible-dots: 0; }
+  20% { --advisor-visible-dots: 1; }
+  40% { --advisor-visible-dots: 2; }
+  60%, 100% { --advisor-visible-dots: 3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .advisor-text-block[data-streaming],
+  .advisor-stream-dots {
+    animation: none;
+    --advisor-visible-dots: 3;
+  }
+}
+.advisor-sources ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.advisor-sources li {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.advisor-sources li + li {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+}
 .prose.live-advisor-prose {
   white-space: normal;
   overflow-wrap: anywhere;

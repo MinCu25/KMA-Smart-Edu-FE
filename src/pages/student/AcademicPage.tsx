@@ -14,6 +14,8 @@ import { useManagement } from "../../context/ManagementContext";
 import { useAcademic } from "../../context/AcademicContext";
 import { useEnrollment } from "../../hooks/useEnrollment";
 import { academicSummary } from "../../data/mock/grades";
+import "./academic.css";
+
 export default function AcademicPage({ onNavigate }: PageProps) {
   const { selected, target, studentData, courses } = useDemoData();
   const { session } = useAuth();

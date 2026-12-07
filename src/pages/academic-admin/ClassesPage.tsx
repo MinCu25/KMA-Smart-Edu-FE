@@ -32,6 +32,8 @@ import type {
   CreateClassScheduleRequest,
   UpdateModuleClassRequest,
 } from "../../types/dto";
+import "./classes.css";
+
 const classStatuses: ModuleClassResponse["status"][] = [
   "UNSCHEDULED", "SCHEDULED", "OPEN", "CANCELLED",
 ];

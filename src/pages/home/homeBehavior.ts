@@ -7,17 +7,22 @@ import advisorSlide from "./assets/eduhub-ai.png";
 import gradesSlide from "./assets/eduhub-diem.png";
 import planningSlide from "./assets/eduhub-xep-lich.png";
 
-export function initializeHome(root) {
+export function initializeHome(root: HTMLElement): () => void {
   const controller = new AbortController();
-  const cleanups = [];
+  const cleanups: Array<() => void> = [];
   let disposed = false;
-  function listen(target, type, listener, options = {}) {
-    target.addEventListener(type, listener, {
+  function listen<EventName extends keyof DocumentEventMap>(
+    target: EventTarget,
+    type: EventName,
+    listener: (event: DocumentEventMap[EventName]) => void,
+    options: AddEventListenerOptions = {},
+  ) {
+    target.addEventListener(type, listener as EventListener, {
       ...options,
       signal: controller.signal,
     });
   }
-  const iconPaths = {
+  const iconPaths: Record<string, string> = {
     home: '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     "log-in": '<path d="M14 3h6v18h-6M3 12h12m-5-5 5 5-5 5"/>',
@@ -49,30 +54,36 @@ export function initializeHome(root) {
     eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     x: '<path d="m6 6 12 12M6 18 18 6"/>',
   };
-  const icon = (name) =>
-    `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${iconPaths[name] || ""}</svg>`;
-  root.querySelectorAll("[data-icon]").forEach((el) => {
+  const icon = (name: string | undefined) =>
+    `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${iconPaths[name ?? ""] || ""}</svg>`;
+  root.querySelectorAll<HTMLElement>("[data-icon]").forEach((el) => {
     el.innerHTML = icon(el.dataset.icon);
   });
-  const $ = (id) => root.querySelector(`[id="${id}"]`);
-  const escapeHTML = (value) =>
-    String(value).replace(
-      /[&<>"']/g,
-      (ch) =>
-        ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;",
-        })[ch],
-    );
+  const findById = <ElementType extends HTMLElement = HTMLElement>(
+    id: string,
+  ) => root.querySelector<ElementType>(`[id="${id}"]`);
+  function $<ElementType extends HTMLElement = HTMLElement>(
+    id: string,
+  ): ElementType {
+    const element = findById<ElementType>(id);
+    if (!element) throw new Error(`Không tìm thấy phần tử trang chủ: ${id}`);
+    return element;
+  }
+  const htmlEntities: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  };
+  const escapeHTML = (value: string) =>
+    value.replace(/[&<>"']/g, (character) => htmlEntities[character]);
   const sampleNote =
     '<p class="sample-note">Nội dung minh họa. Vui lòng kiểm tra thông tin chính thức với đơn vị phụ trách đào tạo.</p>';
-  const dialog = $("detail-dialog");
+  const dialog = $<HTMLDialogElement>("detail-dialog");
   const closeDialog = (afterClose = () => {}) =>
     closePortalDialog(dialog, afterClose);
-  function showDialog(category, title, html) {
+  function showDialog(category: string, title: string, html: string) {
     $("dialog-category").textContent = category;
     $("dialog-title").textContent = title;
     $("dialog-content").innerHTML = html;
@@ -97,7 +108,7 @@ export function initializeHome(root) {
       closeDialog();
   });
   const prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  function scrollToSection(section) {
+  function scrollToSection(section: HTMLElement) {
     section.scrollIntoView({
       behavior: prefersReducedMotion.matches ? "auto" : "smooth",
       block: "start",
@@ -110,7 +121,8 @@ export function initializeHome(root) {
       return;
     }
     const target =
-      $("account") ?? root.querySelector(".home-account-panel .login-submit");
+      findById("account") ??
+      root.querySelector<HTMLElement>(".home-account-panel .login-submit");
     if (!target) return;
     target.scrollIntoView({
       behavior: prefersReducedMotion.matches ? "auto" : "smooth",
@@ -120,7 +132,7 @@ export function initializeHome(root) {
     const accessPanel = $("access");
     accessPanel.classList.add("is-highlighted", "is-revealed");
     clearTimeout(loginHighlightTimer);
-    loginHighlightTimer = setTimeout(
+    loginHighlightTimer = window.setTimeout(
       () => accessPanel.classList.remove("is-highlighted"),
       1600,
     );
@@ -132,8 +144,8 @@ export function initializeHome(root) {
   // Giữ điều hướng trong trang tách khỏi hash điều hướng khu vực đã đăng nhập.
   root.querySelectorAll('a[href^="#"]').forEach((link) => {
     listen(link, "click", (event) => {
-      const sectionId = link.getAttribute("href").slice(1) || "main";
-      const section = $(sectionId);
+      const sectionId = link.getAttribute("href")?.slice(1) || "main";
+      const section = findById(sectionId);
       if (!section) return;
       event.preventDefault();
       scrollToSection(section);
@@ -156,18 +168,28 @@ export function initializeHome(root) {
       }),
     );
   listen($("dialog-content"), "click", (event) => {
-    if (event.target.closest("[data-modal-login]")) focusLogin();
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-modal-login]")
+    )
+      focusLogin();
   });
   // Keyboard navigation for tabs, including roving tabindex.
-  function bindTabs(container, attribute, onSelect) {
-    const buttons = [...container.querySelectorAll('[role="tab"]')];
-    function select(button) {
+  function bindTabs(
+    container: HTMLElement,
+    attribute: string,
+    onSelect: (value: string | null) => void,
+  ) {
+    const buttons = [
+      ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ];
+    function select(button: HTMLButtonElement) {
       buttons.forEach((item) => {
         const selected = item === button;
         item.setAttribute("aria-selected", String(selected));
         item.tabIndex = selected ? 0 : -1;
       });
-      onSelect(button.getAttribute(attribute), button);
+      onSelect(button.getAttribute(attribute));
     }
     buttons.forEach((button, index) => {
       listen(button, "click", () => select(button));
@@ -187,41 +209,49 @@ export function initializeHome(root) {
   }
   // Đây là bộ chọn nội dung giới thiệu; vai trò thực tế vẫn do phiên đăng nhập quyết định.
   bindTabs(
-    root.querySelector(".audience-tabs"),
+    root.querySelector<HTMLElement>(".audience-tabs")!,
     "data-audience",
     (audience) => {
-      root.querySelectorAll(".audience-panel").forEach((panel) => {
+      root.querySelectorAll<HTMLElement>(".audience-panel").forEach((panel) => {
         panel.hidden = panel.id !== `audience-${audience}-panel`;
       });
     },
   );
-  root.querySelectorAll("[data-audience-target]").forEach((button) => {
-    listen(button, "click", () => {
-      const audienceTab = $(`audience-${button.dataset.audienceTarget}`);
-      audienceTab.click();
-      scrollToSection($("audiences"));
-      audienceTab.focus({ preventScroll: true });
+  root
+    .querySelectorAll<HTMLButtonElement>("[data-audience-target]")
+    .forEach((button) => {
+      listen(button, "click", () => {
+        const audienceTab = $(`audience-${button.dataset.audienceTarget}`);
+        audienceTab.click();
+        scrollToSection($("audiences"));
+        audienceTab.focus({ preventScroll: true });
+      });
     });
-  });
-  const advisorQuestions = {
+  const advisorQuestions: Record<string, string | undefined> = {
     gpa: "Làm sao để đạt mục tiêu GPA học kỳ của mình?",
     exam: "Mình cần đạt bao nhiêu điểm thi để qua học phần?",
     regulations: "Mình có thể tra cứu quy chế đăng ký học phần ở đâu?",
   };
-  root.querySelectorAll("[data-advisor-topic]").forEach((button) => {
-    listen(button, "click", () => {
-      root.querySelectorAll("[data-advisor-topic]").forEach((topicButton) => {
-        topicButton.setAttribute(
-          "aria-pressed",
-          String(topicButton === button),
-        );
+  root
+    .querySelectorAll<HTMLButtonElement>("[data-advisor-topic]")
+    .forEach((button) => {
+      listen(button, "click", () => {
+        const question = advisorQuestions[button.dataset.advisorTopic ?? ""];
+        if (!question) return;
+        root.querySelectorAll("[data-advisor-topic]").forEach((topicButton) => {
+          topicButton.setAttribute(
+            "aria-pressed",
+            String(topicButton === button),
+          );
+        });
+        // Chỉ đổi câu hỏi gợi ý, không gửi yêu cầu AI khi chưa đăng nhập.
+        $("advisor-question").textContent = question;
       });
-      // Chỉ đổi câu hỏi gợi ý, không gửi yêu cầu AI khi chưa đăng nhập.
-      $("advisor-question").textContent =
-        advisorQuestions[button.dataset.advisorTopic];
     });
-  });
-  const featureDetails = {
+  const featureDetails: Record<
+    string,
+    { category: string; title: string; html: string } | undefined
+  > = {
     registration: {
       category: "ĐĂNG KÝ HỌC PHẦN",
       title: "Chủ động xây dựng kế hoạch học kỳ",
@@ -248,16 +278,19 @@ export function initializeHome(root) {
       html: "<p>Không gian quản lý học vụ tập trung các công việc tổ chức đào tạo của nhà trường.</p><ul><li>Tiếp nhận danh sách nhập học, theo dõi sinh viên và giảng viên.</li><li>Quản lý danh mục học phần, học kỳ, lớp và phòng học.</li><li>Tổ chức thời khóa biểu và quản lý điểm thi học phần.</li><li>Cập nhật nguồn tri thức phục vụ hỏi đáp cùng trợ lý AI.</li></ul>",
     },
   };
-  root.querySelectorAll("[data-feature]").forEach((button) => {
-    listen(button, "click", () => {
-      const feature = featureDetails[button.dataset.feature];
-      showDialog(
-        feature.category,
-        feature.title,
-        `${feature.html}<button type="button" class="primary" data-modal-login>Đăng nhập để sử dụng</button>`,
-      );
+  root
+    .querySelectorAll<HTMLButtonElement>("[data-feature]")
+    .forEach((button) => {
+      listen(button, "click", () => {
+        const feature = featureDetails[button.dataset.feature ?? ""];
+        if (!feature) return;
+        showDialog(
+          feature.category,
+          feature.title,
+          `${feature.html}<button type="button" class="primary" data-modal-login>Đăng nhập để sử dụng</button>`,
+        );
+      });
     });
-  });
   listen(document, "keydown", (event) => {
     if (event.key === "Escape" && $("nav-links").classList.contains("open")) {
       $("nav-links").classList.remove("open");
@@ -265,27 +298,31 @@ export function initializeHome(root) {
       menu.focus();
     }
   });
-  const documents = {
-    regulations: {
-      title: "Quy chế đào tạo đại học",
-      html: "<p>Mục tài liệu đề xuất giúp sinh viên tra cứu các nội dung liên quan đến học vụ.</p><ul><li>Đăng ký và điều chỉnh học phần.</li><li>Đánh giá kết quả học tập và tích lũy tín chỉ.</li><li>Điều kiện xét tốt nghiệp và các thủ tục học vụ.</li></ul><p>Văn bản chính thức cần được cập nhật bởi đơn vị quản lý trước khi hệ thống đi vào sử dụng.</p>",
-    },
-    certificate: {
-      title: "Đề nghị xác nhận sinh viên",
-      html: '<p>Quy trình đề xuất cho yêu cầu xác nhận sinh viên trực tuyến:</p><ol><li>Đăng nhập vào cổng thông tin đào tạo.</li><li>Chọn Dịch vụ sinh viên → Đề nghị xác nhận sinh viên.</li><li>Chọn mục đích sử dụng, kiểm tra thông tin và gửi yêu cầu.</li><li>Theo dõi trạng thái và hướng dẫn nhận kết quả.</li></ol><button class="primary" data-modal-login>Đến phần đăng nhập</button>',
-    },
-    transcript: {
-      title: "Đề nghị cấp bảng điểm",
-      html: '<p>Quy trình đề xuất cho yêu cầu cấp bảng điểm:</p><ol><li>Đăng nhập và kiểm tra kết quả học tập.</li><li>Chọn Dịch vụ sinh viên → Đề nghị cấp bảng điểm.</li><li>Điền mục đích, phạm vi học kỳ và thông tin nhận kết quả.</li><li>Gửi yêu cầu và theo dõi quá trình xử lý.</li></ol><button class="primary" data-modal-login>Đến phần đăng nhập</button>',
-    },
-  };
-  root.querySelectorAll("[data-document]").forEach((button) =>
-    listen(button, "click", () => {
-      const doc = documents[button.dataset.document];
-      showDialog("VĂN BẢN & BIỂU MẪU", doc.title, doc.html + sampleNote);
-    }),
-  );
-  function showHelp(type) {
+  const documents: Record<string, { title: string; html: string } | undefined> =
+    {
+      regulations: {
+        title: "Quy chế đào tạo đại học",
+        html: "<p>Mục tài liệu đề xuất giúp sinh viên tra cứu các nội dung liên quan đến học vụ.</p><ul><li>Đăng ký và điều chỉnh học phần.</li><li>Đánh giá kết quả học tập và tích lũy tín chỉ.</li><li>Điều kiện xét tốt nghiệp và các thủ tục học vụ.</li></ul><p>Văn bản chính thức cần được cập nhật bởi đơn vị quản lý trước khi hệ thống đi vào sử dụng.</p>",
+      },
+      certificate: {
+        title: "Đề nghị xác nhận sinh viên",
+        html: '<p>Quy trình đề xuất cho yêu cầu xác nhận sinh viên trực tuyến:</p><ol><li>Đăng nhập vào cổng thông tin đào tạo.</li><li>Chọn Dịch vụ sinh viên → Đề nghị xác nhận sinh viên.</li><li>Chọn mục đích sử dụng, kiểm tra thông tin và gửi yêu cầu.</li><li>Theo dõi trạng thái và hướng dẫn nhận kết quả.</li></ol><button class="primary" data-modal-login>Đến phần đăng nhập</button>',
+      },
+      transcript: {
+        title: "Đề nghị cấp bảng điểm",
+        html: '<p>Quy trình đề xuất cho yêu cầu cấp bảng điểm:</p><ol><li>Đăng nhập và kiểm tra kết quả học tập.</li><li>Chọn Dịch vụ sinh viên → Đề nghị cấp bảng điểm.</li><li>Điền mục đích, phạm vi học kỳ và thông tin nhận kết quả.</li><li>Gửi yêu cầu và theo dõi quá trình xử lý.</li></ol><button class="primary" data-modal-login>Đến phần đăng nhập</button>',
+      },
+    };
+  root
+    .querySelectorAll<HTMLButtonElement>("[data-document]")
+    .forEach((button) =>
+      listen(button, "click", () => {
+        const doc = documents[button.dataset.document ?? ""];
+        if (!doc) return;
+        showDialog("VĂN BẢN & BIỂU MẪU", doc.title, doc.html + sampleNote);
+      }),
+    );
+  function showHelp(type: string | undefined) {
     if (type === "password")
       showDialog(
         "HỖ TRỢ TÀI KHOẢN",
@@ -300,7 +337,7 @@ export function initializeHome(root) {
       );
   }
   root
-    .querySelectorAll("[data-help]")
+    .querySelectorAll<HTMLButtonElement>("[data-help]")
     .forEach((button) =>
       listen(button, "click", () => showHelp(button.dataset.help)),
     );
@@ -370,16 +407,17 @@ export function initializeHome(root) {
   (function initHeroCarousel() {
     const DURATION = 5800,
       FADE_TIME = 950;
-    const box = $("hero-carousel"),
-      frame = $("slides"),
-      caption = $("slide-text");
+    const carousel = findById("hero-carousel");
+    const frame = findById("slides");
+    if (!carousel || !frame || !slides.length) return;
+    const box = carousel;
+    const caption = $("slide-text");
     const progress = $("slide-progress-fill"),
       toggle = $("slide-toggle"),
       dots = $("slide-dots");
-    const stage = box.querySelector(".stage");
+    const stage = box.querySelector<HTMLElement>(".stage")!;
     const motion = matchMedia("(prefers-reduced-motion: reduce)"),
       n = slides.length;
-    if (!box || !frame || !n) return;
     iconPaths.pause = '<path d="M8 5v14M16 5v14"/>';
     iconPaths.play = '<path d="m7 4 13 8-13 8z"/>';
     frame.innerHTML = slides
@@ -394,14 +432,14 @@ export function initializeHome(root) {
           `<button type="button" class="slide-dot" data-slide="${i}" aria-label="Ảnh ${i + 1}: ${escapeHTML(s.title)}" aria-controls="slides" aria-pressed="${i === 0}"></button>`,
       )
       .join("");
-    const figs = [...frame.children],
+    const figs = [...frame.querySelectorAll<HTMLElement>(".slide")],
       dotButtons = [...dots.children];
-    const ready = new Map();
+    const ready = new Map<number, Promise<void>>();
     let cur = 0,
       requested = 0,
       requestId = 0,
       frameId = 0,
-      lastTime = null,
+      lastTime: number | null = null,
       elapsed = 0;
     // Every fresh page load starts autoplay. Reduced-motion only disables visual motion.
     let changing = false,
@@ -409,7 +447,7 @@ export function initializeHome(root) {
       hover = matchMedia("(hover: hover)").matches && stage.matches(":hover"),
       focus = false,
       inView = true,
-      drag = null;
+      drag: { id: number; x: number; y: number } | null = null;
     let settleTimer = 0,
       captionTimer = 0,
       measureFrame = 0;
@@ -423,15 +461,15 @@ export function initializeHome(root) {
       inView &&
       !dialog.open;
 
-    function ensureReady(index) {
+    function ensureReady(index: number): Promise<void> {
       if (!ready.has(index)) {
-        const image = figs[index].querySelector("img");
+        const image = figs[index].querySelector("img")!;
         ready.set(
           index,
           (async () => {
             if (!image.complete)
-              await new Promise((resolve, reject) => {
-                listen(image, "load", resolve, { once: true });
+              await new Promise<void>((resolve, reject) => {
+                listen(image, "load", () => resolve(), { once: true });
                 listen(image, "error", reject, { once: true });
               });
             if (!image.naturalWidth)
@@ -443,7 +481,7 @@ export function initializeHome(root) {
           }),
         );
       }
-      return ready.get(index);
+      return ready.get(index)!;
     }
     function renderProgress() {
       progress.style.transform = `scaleX(${Math.min(1, elapsed / DURATION)})`;
@@ -465,7 +503,7 @@ export function initializeHome(root) {
       caption.setAttribute("aria-live", playing ? "off" : "polite");
       if (playing && !changing) frameId = requestAnimationFrame(tick);
     }
-    function tick(now) {
+    function tick(now: number) {
       if (!playbackAllowed() || changing) {
         syncPlayback();
         return;
@@ -479,13 +517,13 @@ export function initializeHome(root) {
       }
       frameId = requestAnimationFrame(tick);
     }
-    function updateCaption(index) {
+    function updateCaption(index: number) {
       $("slide-cat").textContent = slides[index].cat;
       $("slide-title").textContent = slides[index].title;
       $("slide-count").textContent =
         String(index + 1).padStart(2, "0") + " / " + String(n).padStart(2, "0");
     }
-    function animateCaption(index) {
+    function animateCaption(index: number) {
       clearTimeout(captionTimer);
       caption.getAnimations().forEach((animation) => animation.cancel());
       if (motion.matches || !caption.animate) {
@@ -499,7 +537,7 @@ export function initializeHome(root) {
         ],
         { duration: 160, easing: "ease", fill: "forwards" },
       );
-      captionTimer = setTimeout(() => {
+      captionTimer = window.setTimeout(() => {
         updateCaption(index);
         caption.getAnimations().forEach((animation) => animation.cancel());
         caption.animate(
@@ -511,7 +549,7 @@ export function initializeHome(root) {
         );
       }, 150);
     }
-    async function show(index, direction = 1) {
+    async function show(index: number, direction = 1) {
       const target = (index + n) % n;
       requested = target;
       const token = ++requestId;
@@ -571,7 +609,7 @@ export function initializeHome(root) {
         ensureReady((cur + 1) % n).catch(() => {});
       };
       if (motion.matches) finish();
-      else settleTimer = setTimeout(finish, FADE_TIME + 40);
+      else settleTimer = window.setTimeout(finish, FADE_TIME + 40);
     }
     function queueMeasure() {
       if (disposed) return;
@@ -580,7 +618,7 @@ export function initializeHome(root) {
     }
     function reserveCaptionHeight() {
       if (!caption.clientWidth) return;
-      const measure = caption.cloneNode(true);
+      const measure = caption.cloneNode(true) as HTMLElement;
       measure.removeAttribute("id");
       measure.removeAttribute("aria-live");
       measure.classList.add("slide-measure");
@@ -596,8 +634,8 @@ export function initializeHome(root) {
       root.append(measure);
       let max = 0;
       for (const s of slides) {
-        measure.querySelector(".slide-cat").textContent = s.cat;
-        measure.querySelector(".slide-title>span:first-child").textContent =
+        measure.querySelector(".slide-cat")!.textContent = s.cat;
+        measure.querySelector(".slide-title>span:first-child")!.textContent =
           s.title;
         max = Math.max(max, measure.offsetHeight);
       }
@@ -613,7 +651,10 @@ export function initializeHome(root) {
       syncPlayback();
     });
     listen(dots, "click", (event) => {
-      const button = event.target.closest("[data-slide]");
+      const button =
+        event.target instanceof Element
+          ? event.target.closest<HTMLButtonElement>("[data-slide]")
+          : null;
       if (!button) return;
       const target = Number(button.dataset.slide);
       show(target, target < cur ? -1 : 1);
@@ -640,14 +681,16 @@ export function initializeHome(root) {
       }
     });
     listen(box, "focusin", (event) => {
-      focus = event.target.matches(":focus-visible");
+      focus =
+        event.target instanceof Element &&
+        event.target.matches(":focus-visible");
       syncPlayback();
     });
     listen(box, "focusout", () =>
       queueMicrotask(() => {
+        const active = document.activeElement;
         focus =
-          box.contains(document.activeElement) &&
-          document.activeElement.matches(":focus-visible");
+          !!active && box.contains(active) && active.matches(":focus-visible");
         syncPlayback();
       }),
     );
@@ -756,7 +799,8 @@ export function initializeHome(root) {
       .querySelectorAll("[data-reveal]")
       .forEach((section) => revealObserver.observe(section));
     listen(root, "focusin", (event) => {
-      event.target.closest("[data-reveal]")?.classList.add("is-revealed");
+      if (event.target instanceof Element)
+        event.target.closest("[data-reveal]")?.classList.add("is-revealed");
     });
     cleanups.push(() => {
       revealObserver.disconnect();

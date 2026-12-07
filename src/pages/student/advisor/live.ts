@@ -10,6 +10,7 @@ import { requireElement } from "./dom";
 import type * as dom from "./dom";
 import {
   advisorPayload,
+  createAdvisorSources,
   finish,
   goalBadge,
   type AdvisorAnswer,
@@ -31,11 +32,8 @@ import {
   manageAdvisorHistory,
   renderAdvisorHistory,
 } from "./history";
-import {
-  createAdvisorTextStream,
-  type AdvisorProgressStep,
-  renderAdvisorProgress,
-} from "./response";
+import { createAdvisorActivity } from "./response";
+
 const componentFields = {
   academic_profile: "academicProfile",
   gpa_goal: "gpaGoal",
@@ -54,20 +52,14 @@ type TurnPayload = Partial<
 type Turn = {
   question: string;
   node: HTMLElement;
+  prose: HTMLElement;
   clientRequestId: string;
   sequence: number;
-  tools: Map<string, AdvisorProgressStep>;
+  activity: ReturnType<typeof createAdvisorActivity>;
+  sources: ReturnType<typeof createAdvisorSources>;
   payload: TurnPayload;
   requestId?: string;
-  final: boolean;
   stopping: boolean;
-  pendingLabel?: string;
-  startedAt: number;
-  elapsedMs?: number;
-  text: ReturnType<typeof createAdvisorTextStream>;
-  streamStatus: HTMLElement;
-  hasLivePreview?: boolean;
-  response?: AdvisorAnswer;
   stream?: AdvisorPending<void>;
   statusTimer?: ReturnType<typeof setTimeout>;
   stopInitiated?: boolean;
@@ -109,6 +101,7 @@ export function createLiveAdvisor({
   let sessionId: string | undefined;
   let messages: (AdvisorAnswer & { role: "USER" | "ASSISTANT" })[] = [];
   let active: Turn | undefined;
+  const pendingSources = new Set<ReturnType<typeof createAdvisorSources>>();
   let selectedVersion = 0;
   let loading = false;
   let listVersion = 0;
@@ -192,7 +185,21 @@ export function createLiveAdvisor({
       : "";
   }
 
+  function clearPendingSources() {
+    for (const sources of pendingSources) sources.cancel();
+  }
+
+  function dispose() {
+    const turn = active;
+    if (turn) {
+      conclude(turn, { suppressed: true });
+      turn.stream?.abort();
+    }
+    clearPendingSources();
+  }
+
   function render() {
+    clearPendingSources();
     $("#thread").replaceChildren();
     $("#thread").setAttribute("aria-busy", "false");
     if (!messages.length) welcome();
@@ -258,12 +265,7 @@ export function createLiveAdvisor({
     sessions.delete(id);
     if (sessionId !== id) return;
     // Bỏ lựa chọn và kết nối phía FE; DELETE không tự hủy lượt model đang chạy trên BE.
-    const previousTurn = active;
-    active = undefined;
-    clearTimeout(previousTurn?.statusTimer);
-    previousTurn?.text.cancel();
-    previousTurn?.stream?.abort();
-    setBusy(false);
+    dispose();
     newChat();
   }
 
@@ -365,6 +367,7 @@ export function createLiveAdvisor({
     }
     const version = ++selectedVersion;
     loading = true;
+    clearPendingSources();
     $("#thread").replaceChildren();
     $("#thread").setAttribute("aria-busy", "true");
     appendAdvisorSkeletonRows($("#thread"), 3);
@@ -402,29 +405,18 @@ export function createLiveAdvisor({
     $("#prompt").focus();
   }
 
-  function showTrace(turn: Turn) {
-    renderAdvisorProgress(
-      requireElement(turn.node, ".trace"),
-      [...turn.tools.values()],
-      {
-        pendingLabel: turn.pendingLabel,
-        elapsedMs: turn.elapsedMs,
-      },
-    );
-  }
-
   function accept(turn: Turn, response: ChatResponse) {
-    if (active !== turn || turn.response) return;
-    clearTimeout(turn.statusTimer);
-    turn.elapsedMs = performance.now() - turn.startedAt;
-    turn.pendingLabel = undefined;
-    showTrace(turn);
+    if (active !== turn) return;
+    turn.activity.complete(response.content);
+    turn.prose.replaceChildren();
+    const citations = turn.sources.complete(response.citations);
+    const savedResponse = { ...response, citations };
     sessionId = response.sessionId;
     const payload = advisorPayload(response);
     const fromEvent: AdvisorAnswer =
       response.payload == null && Object.keys(turn.payload).length
         ? {
-            ...response,
+            ...savedResponse,
             payload: {
               ...turn.payload,
               schemaVersion: 3,
@@ -432,59 +424,42 @@ export function createLiveAdvisor({
             },
           }
         : payload
-          ? { ...response, payload: { ...turn.payload, ...payload } }
-          : response;
-    turn.response = fromEvent;
-    const preserveStreamedText = turn.hasLivePreview === true && turn.text.hasContent;
-    function finishTurn() {
-      if (active !== turn) return;
-      turn.final = true;
-      finish(turn.node, fromEvent, { preserveStreamedText });
-      messages.push(
-        { role: "USER", content: turn.question },
-        { role: "ASSISTANT", ...fromEvent },
-      );
-      updateScenario();
-      updateFollowups();
-      void loadSessions();
-      conclude(turn);
-    }
-    if (preserveStreamedText) {
-      finishTurn();
-      return;
-    }
-    turn.text.complete(fromEvent.content, finishTurn);
-    if (turn.stopInitiated || turn.hasLivePreview) turn.text.flush();
+          ? { ...savedResponse, payload: { ...turn.payload, ...payload } }
+          : savedResponse;
+    finish(turn.node, fromEvent, { streamedText: turn.activity.streamedText });
+    messages.push(
+      { role: "USER", content: turn.question },
+      { role: "ASSISTANT", ...fromEvent },
+    );
+    releaseTurn(turn);
+    updateScenario();
+    updateFollowups();
+    void loadSessions();
+    scroll();
   }
 
-  function conclude(turn: Turn, outcome?: AdvisorFailure) {
-    if (active !== turn) return;
+  function releaseTurn(turn: Turn) {
     clearTimeout(turn.statusTimer);
-    turn.text.cancel();
-    turn.streamStatus.hidden = true;
-    if (outcome && !outcome.suppressed)
+    active = undefined;
+    setBusy(false);
+  }
+
+  function conclude(turn: Turn, outcome: AdvisorFailure) {
+    if (active !== turn) return;
+    turn.activity.interrupt();
+    turn.activity.discardPreviews();
+    turn.sources.cancel();
+    turn.prose.textContent =
+      outcome.tone === "info" && outcome.title === "Đã dừng lượt trả lời"
+        ? "Lượt trả lời đã dừng."
+        : "Lượt trả lời chưa hoàn tất.";
+    releaseTurn(turn);
+    if (!outcome.suppressed)
       toast(
         outcome.message || outcome.title || "Lượt trả lời chưa hoàn tất.",
         outcome.tone,
         outcome.message ? outcome.title : undefined,
       );
-    if (!turn.final) {
-      turn.final = true;
-      requireElement(turn.node, ".prose").textContent =
-        outcome?.tone === "info" && outcome.title === "Đã dừng lượt trả lời"
-          ? "Lượt trả lời đã dừng."
-          : "Lượt trả lời chưa hoàn tất.";
-    }
-    turn.elapsedMs ??= performance.now() - turn.startedAt;
-    turn.pendingLabel = undefined;
-    for (const tool of turn.tools.values()) {
-      if (!tool.running) continue;
-      tool.running = false;
-      tool.note = "Chưa hoàn tất";
-    }
-    showTrace(turn);
-    active = undefined;
-    setBusy(false);
     scroll();
   }
 
@@ -516,7 +491,7 @@ export function createLiveAdvisor({
   async function recover(turn: Turn, requestId?: string) {
     if (!requestId) return false;
     const status = await request("status", { requestId });
-    if (active !== turn || turn.stopping || turn.response) return true;
+    if (active !== turn || turn.stopping) return true;
     if (status.clientRequestId !== turn.clientRequestId) {
       conclude(turn, {
         title: "Lượt gửi trùng đã được đối chiếu",
@@ -531,9 +506,8 @@ export function createLiveAdvisor({
     }
     turn.requestId = requestId;
     if (status.state === "RUNNING") {
-      if (!turn.text.hasContent)
-        requireElement(turn.node, ".prose").textContent =
-          "Đang xác minh trạng thái lượt trả lời…";
+      if (!turn.activity.streamedText)
+        turn.prose.textContent = "Đang xác minh trạng thái lượt trả lời…";
       clearTimeout(turn.statusTimer);
       turn.statusTimer = setTimeout(
         () =>
@@ -569,30 +543,31 @@ export function createLiveAdvisor({
     document.querySelector(".welcome")?.remove();
     userNode(question);
     const node = aiNode();
+    const clientRequestId = advisorUuid();
+    node.id = `advisor-message-${clientRequestId}`;
     const prose = requireElement(node, ".prose");
-    const streamStatus = document.createElement("p");
-    streamStatus.className = "advisor-stream-status";
-    streamStatus.setAttribute("role", "status");
-    streamStatus.hidden = true;
-    prose.after(streamStatus);
+    const sourcesContainer = document.createElement("div");
+    sourcesContainer.id = `${node.id}-sources`;
+    sourcesContainer.className = "advisor-sources";
+    requireElement(node, ".answer").append(sourcesContainer);
+    const sources = createAdvisorSources(sourcesContainer, scroll, () => {
+      pendingSources.delete(sources);
+    });
+    pendingSources.add(sources);
     const turn: Turn = {
       question,
       node,
-      clientRequestId: advisorUuid(),
+      prose,
+      clientRequestId,
       sequence: 0,
-      tools: new Map(),
+      activity: createAdvisorActivity(requireElement(node, ".trace"), node.id, scroll),
+      sources,
       payload: {},
       requestId: undefined,
-      final: false,
       stopping: false,
-      pendingLabel: "Đang chờ trợ lý…",
-      startedAt: performance.now(),
-      text: createAdvisorTextStream(prose, scroll),
-      streamStatus,
     };
     active = turn;
     setBusy(true);
-    showTrace(turn);
     scroll();
     turn.stream = bridge.start(
       "stream",
@@ -604,7 +579,7 @@ export function createLiveAdvisor({
       },
       (frame) => {
         const envelope = frame.data;
-        if (active !== turn || turn.stopInitiated || turn.response) return;
+        if (active !== turn || turn.stopInitiated) return;
         if (
           !turn.requestId &&
           frame.event === "agent.started" &&
@@ -618,67 +593,38 @@ export function createLiveAdvisor({
           return;
         turn.sequence = envelope.sequence;
         if (frame.event === "agent.started") {
-          turn.pendingLabel = "Đang phân tích yêu cầu…";
-          showTrace(turn);
+          turn.activity.startAnalysis();
         } else if (frame.event === "tool.started") {
           const data = frame.data.data;
-          turn.pendingLabel = undefined;
-          turn.tools.set(data.toolCallId, {
-            label: data.displayMessage,
-            running: true,
-          });
-          showTrace(turn);
-        } else if (
-          frame.event === "tool.completed" ||
-          frame.event === "tool.failed"
-        ) {
-          const tool = turn.tools.get(frame.data.data.toolCallId);
-          if (tool) {
-            tool.running = false;
-            if (frame.event === "tool.failed")
-              tool.note = frame.data.data.displayMessage || "Gặp lỗi";
-            showTrace(turn);
-          }
+          turn.activity.startTool(data.toolCallId, data.displayMessage);
+        } else if (frame.event === "tool.completed") {
+          turn.activity.finishTool(frame.data.data.toolCallId);
+        } else if (frame.event === "tool.failed") {
+          const data = frame.data.data;
+          turn.activity.finishTool(
+            data.toolCallId,
+            data.displayMessage || "Gặp lỗi",
+          );
         } else if (frame.event === "agent.synthesizing") {
-          turn.pendingLabel = frame.data.data.displayMessage;
-          showTrace(turn);
+          turn.activity.showSynthesis(frame.data.data.displayMessage);
         } else if (frame.event === "text.preview") {
           const { text, replace } = frame.data.data;
           if (typeof text !== "string" || typeof replace !== "boolean") return;
-          turn.hasLivePreview = true;
-          turn.text.showPreview(text, replace);
-          turn.streamStatus.textContent = "Bản nháp";
-          turn.streamStatus.hidden = !turn.text.hasContent;
-          if (turn.pendingLabel) {
-            turn.pendingLabel = undefined;
-            showTrace(turn);
-          }
+          turn.activity.showPreview(text, replace);
         } else if (frame.event === "agent.verifying") {
-          turn.hasLivePreview = true;
-          turn.text.flush();
-          turn.streamStatus.textContent = frame.data.data.displayMessage;
-          turn.streamStatus.hidden = false;
-          turn.pendingLabel = undefined;
-          showTrace(turn);
-          scroll();
+          turn.activity.beginVerification();
+          turn.sources.beginVerification();
         } else if (frame.event === "text.delta") {
-          if (turn.hasLivePreview) return;
-          if (turn.pendingLabel) {
-            turn.pendingLabel = undefined;
-            showTrace(turn);
-          }
-          turn.text.append(frame.data.data.delta);
+          const { delta } = frame.data.data;
+          if (typeof delta === "string") turn.activity.appendVerifiedText(delta);
         } else if (
           frame.event === "ui.component" &&
-          frame.data.data.schemaVersion === 1 &&
-          frame.data.data.type !== "knowledge_sources" &&
-          Object.hasOwn(componentFields, frame.data.data.type)
+          frame.data.data.schemaVersion === 1
         ) {
           const data = frame.data.data;
-          Object.assign(turn.payload, {
-            [componentFields[data.type as keyof typeof componentFields]]:
-              data.payload,
-          });
+          if (data.type === "knowledge_sources") turn.sources.receive(data.payload);
+          else if (Object.hasOwn(componentFields, data.type))
+            Object.assign(turn.payload, { [componentFields[data.type]]: data.payload });
         } else if (frame.event === "context.updated") {
           const data: TurnPayload = frame.data.data;
           for (const field of Object.values(componentFields)) {
@@ -702,14 +648,14 @@ export function createLiveAdvisor({
     );
     try {
       await turn.stream.promise;
-      if (active !== turn || turn.stopInitiated || turn.response) return;
+      if (active !== turn || turn.stopInitiated) return;
       if (!(await recover(turn, turn.requestId))) {
         reportAdvisorDiagnostic("stream");
         conclude(turn, unknownTurn);
       }
     } catch (caught) {
       const error = getAdvisorFailure(caught);
-      if (active !== turn || turn.stopInitiated || turn.response) return;
+      if (active !== turn || turn.stopInitiated) return;
       if (error.suppressed) {
         conclude(turn, error);
         return;
@@ -755,10 +701,10 @@ export function createLiveAdvisor({
   async function stop() {
     const turn = active;
     if (!turn || turn.stopping) return;
-    turn.text.flush();
-    if (active !== turn) return;
     turn.stopping = true;
     turn.stopInitiated = true;
+    turn.activity.interrupt();
+    turn.sources.stopLoading();
     clearTimeout(turn.statusTimer);
     const unknownStop = {
       ...unknownTurn,
@@ -799,6 +745,7 @@ export function createLiveAdvisor({
     stop,
     newChat,
     render,
+    dispose,
     start() {
       void loadSessions();
       void chatSettings.load();

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import "./management-heading.css";
+
 export function ManagementHeading({
   title,
   description,
