@@ -100,8 +100,21 @@
               <div class="spacer"></div>
               <span class="demo" id="advisorMode">MÔ PHỎNG AGENT</span>
             </div>
-            <div class="messages" id="messages">
-              <div class="thread" id="thread"></div>
+            <div class="advisor-message-viewport">
+              <div class="messages" id="messages">
+                <div class="thread" id="thread"></div>
+              </div>
+              <button
+                class="advisor-scroll-indicator"
+                id="advisorScrollIndicator"
+                type="button"
+                hidden
+                aria-label="Cuộn xuống phản hồi mới nhất"
+                title="Cuộn xuống phản hồi mới nhất"
+              >
+                <span class="advisor-scroll-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                <svg class="advisor-scroll-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+              </button>
             </div>
             <div class="composer">
               <div class="composer-inner">

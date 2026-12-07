@@ -81,6 +81,7 @@ export function createLiveAdvisor({
   aiNode,
   setBusy: setComposerBusy,
   scroll,
+  onStreamingChange,
   onOpen,
 }: {
   bridge: AdvisorBridge;
@@ -94,6 +95,7 @@ export function createLiveAdvisor({
   aiNode: () => HTMLElement;
   setBusy: (busy: boolean) => void;
   scroll: () => void;
+  onStreamingChange: (streaming: boolean) => void;
   onOpen: () => void;
 }) {
   const request = bridge.request;
@@ -409,8 +411,7 @@ export function createLiveAdvisor({
     if (active !== turn) return;
     turn.activity.complete(response.content);
     turn.prose.replaceChildren();
-    const citations = turn.sources.complete(response.citations);
-    const savedResponse = { ...response, citations };
+    const savedResponse = response;
     sessionId = response.sessionId;
     const payload = advisorPayload(response);
     const fromEvent: AdvisorAnswer =
@@ -426,10 +427,13 @@ export function createLiveAdvisor({
         : payload
           ? { ...savedResponse, payload: { ...turn.payload, ...payload } }
           : savedResponse;
-    finish(turn.node, fromEvent, { streamedText: turn.activity.streamedText });
+    const citations = turn.sources.complete(response.citations, () => {
+      finish(turn.node, fromEvent, { streamedText: turn.activity.streamedText });
+      return requireElement(turn.node, ".extras");
+    });
     messages.push(
       { role: "USER", content: turn.question },
-      { role: "ASSISTANT", ...fromEvent },
+      { role: "ASSISTANT", ...fromEvent, citations },
     );
     releaseTurn(turn);
     updateScenario();
@@ -549,7 +553,7 @@ export function createLiveAdvisor({
     const sourcesContainer = document.createElement("div");
     sourcesContainer.id = `${node.id}-sources`;
     sourcesContainer.className = "advisor-sources";
-    requireElement(node, ".answer").append(sourcesContainer);
+    requireElement(node, ".answer").insertBefore(sourcesContainer, requireElement(node, ".extras"));
     const sources = createAdvisorSources(sourcesContainer, scroll, () => {
       pendingSources.delete(sources);
     });
@@ -560,7 +564,7 @@ export function createLiveAdvisor({
       prose,
       clientRequestId,
       sequence: 0,
-      activity: createAdvisorActivity(requireElement(node, ".trace"), node.id, scroll),
+      activity: createAdvisorActivity(requireElement(node, ".trace"), node.id, scroll, onStreamingChange),
       sources,
       payload: {},
       requestId: undefined,

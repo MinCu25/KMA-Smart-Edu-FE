@@ -39,6 +39,7 @@ import {
   renderAdvisorHistory,
 } from "./history";
 import { renderAdvisorProgress } from "./response";
+import { createAdvisorScroll } from "./scroll";
 import { createLiveAdvisor } from "./live";
 import {
   createDemoSimulator,
@@ -52,7 +53,11 @@ let current =
   busy = false,
   controller: { cancel: boolean } | null = null;
 const thread = $("#thread"),
-  msgs = $("#messages");
+  msgs = $("#messages"),
+  scrollIndicator = $("#advisorScrollIndicator");
+const chatScroll = createAdvisorScroll(msgs, scrollIndicator);
+new ResizeObserver(() => chatScroll.scroll()).observe(thread);
+new ResizeObserver(() => chatScroll.scroll()).observe(msgs);
 function persist() {
   store.current = current.id;
   try {
@@ -177,14 +182,8 @@ function followups() {
         .join("")
     : "";
 }
-const scroll = () => {
-  msgs.scrollTop = msgs.scrollHeight;
-};
-let isFollowingLiveChat = true;
-function scrollLiveChat() {
-  if (isFollowingLiveChat)
-    msgs.scrollTo({ top: msgs.scrollHeight, behavior: "instant" });
-}
+const scroll = () => chatScroll.scroll();
+const scrollLiveChat = scroll;
 function welcome() {
   thread.innerHTML = `<div class="welcome"><div class="ai-mark">${ico("spark")}</div><h2>Hôm nay bạn muốn tìm hiểu gì?</h2><p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p><div class="welcome-grid">${[
     ["book", "Điều kiện tiên quyết là gì?", "Hỏi đáp học vụ"],
@@ -295,10 +294,12 @@ function render() {
   }
   hist();
   sync();
-  requestAnimationFrame(scroll);
+  requestAnimationFrame(() => chatScroll.follow());
 }
 function setBusy(b: boolean) {
+  if (b && !busy) chatScroll.follow();
   busy = b;
+  if (!b) chatScroll.setStreaming(false);
   $("#send").innerHTML = ico(b ? "stop" : "send");
   $("#send").title = b ? "Dừng phản hồi" : "Gửi";
   $("#send").setAttribute("aria-label", b ? "Dừng phản hồi" : "Gửi");
@@ -367,6 +368,7 @@ async function send(raw: string, override?: DemoOverride) {
     const cursor = document.createElement("span");
     cursor.className = "cursor";
     prose.append(node, cursor);
+    chatScroll.setStreaming(true);
     for (let i = 0; i < chars.length; i += 4) {
       if (token.cancel) throw 0;
       node.appendData(chars.slice(i, i + 4).join(""));
@@ -374,6 +376,7 @@ async function send(raw: string, override?: DemoOverride) {
       await delay(16);
     }
     cursor.remove();
+    chatScroll.setStreaming(false);
     if (token.cancel) throw 0;
     if (steps.length) result.processingMs = elapsedMs;
     session.state = state;
@@ -756,10 +759,10 @@ const liveAdvisor = advisorBridge
       aiNode,
       setBusy,
       scroll: scrollLiveChat,
+      onStreamingChange: (streaming) => chatScroll.setStreaming(streaming),
       onOpen() {
         closeMobilePanels();
-        isFollowingLiveChat = true;
-        scrollLiveChat();
+        chatScroll.follow();
       },
     })
   : null;
@@ -805,14 +808,6 @@ const simulator = createSimulator(
   () => current.id,
 );
 if (liveAdvisor) {
-  msgs.addEventListener(
-    "scroll",
-    () => {
-      isFollowingLiveChat =
-        msgs.scrollHeight - msgs.clientHeight - msgs.scrollTop <= 48;
-    },
-    { passive: true },
-  );
   window.addEventListener("pagehide", liveAdvisor.dispose);
   $("#advisorMode").textContent = "TRỢ LÝ HỌC VỤ";
   $("[data-exam-preset]").dataset.draft = MINIMUM_EXAM_SCORE_PROMPT;
@@ -954,7 +949,7 @@ if (liveAdvisor) {
   const updateText = (node: Node) => {
     if (
       node.nodeValue?.includes("EduHub AI") &&
-      !node.parentElement?.closest(".advisor-text-block, .advisor-sources")
+      !node.parentElement?.closest(".advisor-text-block, .advisor-sources, .advisor-source-list")
     )
       node.nodeValue = node.nodeValue.replaceAll("EduHub AI", "EduGPT");
   };

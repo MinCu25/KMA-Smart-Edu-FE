@@ -192,6 +192,7 @@ export function createAdvisorActivity(
   container: HTMLElement,
   messageId: string,
   onUpdate: () => void,
+  onStreamingChange: (streaming: boolean) => void = () => {},
 ) {
   const runningTools = new Map<string, AdvisorProcessingStep>();
   let textBlocks: AdvisorTextBlock[] = [];
@@ -292,6 +293,7 @@ export function createAdvisorActivity(
     if (!activeText) return;
     activeText.dots.remove();
     activeText.element.removeAttribute("data-streaming");
+    onStreamingChange(false);
   }
 
   function closeTextBlock() {
@@ -327,6 +329,7 @@ export function createAdvisorActivity(
       };
       textBlocks.push(activeText);
       container.append(element);
+      onStreamingChange(true);
     }
     const nextText = replace
       ? text

@@ -9,7 +9,7 @@ type AdvisorExports = Pick<
   Pick<
     typeof import("../src/pages/student/advisor/live-cards"),
     "createAdvisorSources" | "finish"
-  >;
+  > & Pick<typeof import("../src/pages/student/advisor/scroll"), "createAdvisorScroll">;
 
 const {
   outputFiles: [compiled],
@@ -17,7 +17,8 @@ const {
   stdin: {
     contents:
       'export { createAdvisorActivity } from "./src/pages/student/advisor/response.ts";' +
-      'export { createAdvisorSources, finish } from "./src/pages/student/advisor/live-cards.ts";',
+      'export { createAdvisorSources, finish } from "./src/pages/student/advisor/live-cards.ts";' +
+      'export { createAdvisorScroll } from "./src/pages/student/advisor/scroll.ts";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -79,9 +80,17 @@ class TestElement extends TestNode {
       this.className += " " + name;
     },
   };
-  listeners = new Map<string, () => void>();
+  listeners = new Map<string, (event?: any) => void>();
   html = "";
   isOpen = false;
+  hidden = false;
+  scrollTop = 0;
+  scrollHeight = 1000;
+  clientHeight = 200;
+
+  scrollTo({ top }: { top: number }) {
+    this.scrollTop = Math.max(0, Math.min(top, this.scrollHeight - this.clientHeight));
+  }
 
   get childNodes() {
     return this.nodes;
@@ -152,11 +161,18 @@ class TestElement extends TestNode {
   removeAttribute(name: string) {
     this.attributes.delete(name);
   }
-  addEventListener(type: string, callback: () => void) {
+  addEventListener(type: string, callback: (event?: any) => void) {
     this.listeners.set(type, callback);
   }
   matches(selector: string) {
+    if (selector.startsWith("[")) return this.attributes.has(selector.slice(1, -1));
     return selector.split(", ").includes(this.localName);
+  }
+  querySelectorAll(selector: string): TestElement[] {
+    return this.children.flatMap((child) => [
+      ...(child.matches(selector) ? [child] : []),
+      ...child.querySelectorAll(selector),
+    ]);
   }
   insertAdjacentHTML(_position: string, html: string) {
     this.html += html;
@@ -203,11 +219,13 @@ function setup() {
     target: TestElement,
     messageId: string,
     onUpdate: () => void,
+    onStreamingChange?: (streaming: boolean) => void,
   ) =>
     advisor.createAdvisorActivity(
       target as unknown as HTMLElement,
       messageId,
       onUpdate,
+      onStreamingChange,
     );
   const container = new TestElement("div");
   return {
@@ -220,6 +238,8 @@ function setup() {
         settled,
       ),
     createActivity,
+    createScroll: (messages: TestElement, button: TestElement) =>
+      advisor.createAdvisorScroll(messages as unknown as HTMLElement, button as unknown as HTMLElement),
     finish: advisor.finish,
     get timerCount() {
       return timers.size;
@@ -481,14 +501,20 @@ for (const arrivalMs of [1000, 3000, 5000]) {
   assert.equal(footer.textContent, "Đang tổng hợp các nguồn thông tin...");
   unit.advanceTo(arrivalMs);
   sources.receive(citations);
+  sources.complete(citations);
   if (arrivalMs < 3000) {
     unit.advanceTo(2999);
     assert.equal(footer.textContent, "Đang tổng hợp các nguồn thông tin...");
     assert.equal(footer.innerHTML, "");
     unit.advanceTo(3000);
   }
-  assert.match(footer.innerHTML, /Quy chế &lt;học vụ&gt; · Trang 4/);
-  assert.doesNotMatch(footer.innerHTML, /Nội dung trả lời/);
+  assert.match(footer.lastElementChild?.innerHTML ?? "", /Quy chế &lt;học vụ&gt; · Trang 4/);
+  assert.doesNotMatch(footer.lastElementChild?.innerHTML ?? "", /Nội dung trả lời/);
+  assert.equal(footer.firstElementChild.textContent, "Đang tổng hợp các nguồn thông tin...");
+  unit.advanceTo(Math.max(3000, arrivalMs) + 259);
+  assert.equal(footer.children.length, 2, "Keep the loading line through the last animation frame");
+  unit.advanceTo(Math.max(3000, arrivalMs) + 260);
+  assert.equal(footer.children.length, 1);
   assert.equal(unit.container.lastElementChild, answer);
   assert.equal(unit.timerCount, 0);
 }
@@ -500,19 +526,27 @@ early.unit.advanceTo(5000);
 assert.equal(early.footer.innerHTML, "");
 assert.equal(early.footer.textContent, "");
 early.sources.beginVerification();
+early.sources.complete(citations);
 early.unit.advanceTo(7999);
 assert.equal(early.footer.innerHTML, "");
 assert.equal(early.settled, 0);
 early.unit.advanceTo(8000);
-const shownSources = early.footer.innerHTML;
+const shownSources = early.footer.lastElementChild?.innerHTML ?? "";
 assert.match(shownSources, /Đoạn trích từ tài liệu/);
 early.sources.complete(citations);
-assert.equal(early.footer.innerHTML, shownSources);
+assert.equal(early.footer.lastElementChild?.innerHTML, shownSources);
+assert.equal(early.settled, 0);
+early.unit.advanceTo(8260);
 assert.equal(early.settled, 1);
 
 const cancelled = sourceTurn();
+let cancelledPreparations = 0;
 cancelled.sources.beginVerification();
 cancelled.sources.receive(citations);
+cancelled.sources.complete(citations, () => {
+  cancelledPreparations++;
+  return new TestElement("div") as unknown as HTMLElement;
+});
 cancelled.unit.advanceTo(1000);
 cancelled.sources.cancel();
 cancelled.unit.advanceTo(4000);
@@ -520,6 +554,7 @@ assert.equal(cancelled.footer.innerHTML, "");
 assert.equal(cancelled.footer.textContent, "");
 assert.equal(cancelled.unit.timerCount, 0);
 assert.equal(cancelled.settled, 1);
+assert.equal(cancelledPreparations, 0, "Navigating away must cancel delayed structured results too");
 
 // Nếu BE đã lưu trước thao tác dừng, vẫn hiển thị nguồn theo mốc loading ban đầu.
 const savedBeforeCancel = sourceTurn();
@@ -537,7 +572,9 @@ savedBeforeCancel.sources.complete(citations);
 savedBeforeCancel.unit.advanceTo(2999);
 assert.equal(savedBeforeCancel.footer.innerHTML, "");
 savedBeforeCancel.unit.advanceTo(3000);
-assert.match(savedBeforeCancel.footer.innerHTML, /Quy chế/);
+assert.match(savedBeforeCancel.footer.lastElementChild?.innerHTML ?? "", /Quy chế/);
+savedBeforeCancel.unit.advanceTo(3260);
+assert.equal(savedBeforeCancel.settled, 1);
 
 const empty = sourceTurn();
 empty.sources.complete([]);
@@ -552,12 +589,109 @@ invalid.sources.receive([
   { sourceTitle: "Dữ liệu sai schema", sourceAvailable: "true" },
 ]);
 invalid.sources.complete(null);
-invalid.unit.advanceTo(3000);
+invalid.unit.advanceTo(3260);
 assert.equal(
   invalid.footer.textContent,
   "Không thể hiển thị nguồn tham chiếu.",
 );
 assert.equal(invalid.unit.timerCount, 0);
+
+// Structured results share the same 3s gate; sections reveal in order while status stays visible.
+const staged = sourceTurn();
+const resultExtras = new TestElement("div");
+const resultCard = new TestElement("section");
+const resultHeading = new TestElement("h3");
+resultHeading.setAttribute("data-advisor-reveal", "");
+resultHeading.textContent = "Phân tích tiên quyết";
+const resultBody = new TestElement("div");
+resultBody.setAttribute("data-advisor-reveal", "");
+resultBody.textContent = "Chuỗi môn học";
+resultCard.append(resultHeading, resultBody);
+resultExtras.append(resultCard);
+let prepareCount = 0;
+staged.sources.beginVerification();
+staged.sources.receive(citations);
+staged.unit.advanceTo(1200);
+staged.sources.complete(citations, () => {
+  prepareCount++;
+  return resultExtras as unknown as HTMLElement;
+});
+staged.unit.advanceTo(2999);
+assert.equal(prepareCount, 0, "Do not insert any structured payload before 3s");
+staged.unit.advanceTo(3000);
+assert.equal(prepareCount, 1);
+assert.equal(resultCard.hidden, false);
+assert.equal(resultHeading.hidden, true);
+assert.equal(resultBody.hidden, true);
+staged.unit.advanceTo(3100);
+assert.equal(resultHeading.hidden, false);
+assert.equal(resultBody.hidden, true);
+staged.unit.advanceTo(3559);
+assert.equal(resultBody.hidden, false);
+assert.equal(staged.settled, 0);
+assert.match(staged.footer.textContent, /Đang tổng hợp/);
+staged.unit.advanceTo(3560);
+assert.equal(staged.footer.textContent, "");
+assert.equal(staged.settled, 1);
+assert.equal(staged.unit.timerCount, 0);
+
+const cancelledReveal = sourceTurn();
+cancelledReveal.sources.complete(citations);
+cancelledReveal.unit.advanceTo(3000);
+cancelledReveal.sources.cancel();
+cancelledReveal.unit.advanceTo(5000);
+assert.equal(cancelledReveal.footer.children.length, 0);
+assert.equal(cancelledReveal.settled, 1);
+assert.equal(cancelledReveal.unit.timerCount, 0);
+
+// Scrolling up a few pixels pauses follow immediately, including between streamed chunks.
+const scrollUnit = setup();
+scrollUnit.activity.complete("");
+const viewport = new TestElement("div");
+const scrollButton = new TestElement("button");
+const scrolling = scrollUnit.createScroll(viewport, scrollButton);
+scrolling.follow();
+assert.equal(viewport.scrollTop, 800);
+assert.equal(scrollButton.hidden, true);
+viewport.listeners.get("wheel")?.({ deltaY: -10, ctrlKey: false });
+viewport.scrollTop = 790;
+viewport.listeners.get("scroll")?.();
+scrolling.setStreaming(true);
+viewport.scrollHeight += 200;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 790);
+assert.equal(scrollButton.hidden, false);
+assert.equal(scrollButton.getAttribute("data-streaming"), "true");
+scrolling.setStreaming(false);
+assert.equal(scrollButton.hidden, false, "The down-arrow remains after generation finishes");
+assert.equal(scrollButton.getAttribute("data-streaming"), "false");
+scrollButton.listeners.get("click")?.();
+assert.equal(viewport.scrollTop, 1000);
+assert.equal(scrollButton.hidden, true);
+viewport.scrollHeight += 100;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 1100, "Click resumes following the next streamed chunks");
+viewport.scrollHeight = 700;
+viewport.scrollTop = 500;
+viewport.listeners.get("scroll")?.();
+viewport.scrollHeight += 100;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 600, "A shrinking tool panel must not accidentally pause follow");
+viewport.listeners.get("touchstart")?.({ touches: [{ clientY: 100 }] });
+viewport.listeners.get("touchmove")?.({ touches: [{ clientY: 140 }] });
+viewport.scrollTop = 800;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 800);
+
+// Finishing or interrupting text clears the token indicator independently of source loading.
+const streamingStates: boolean[] = [];
+const tokenActivity = scrollUnit.createActivity(new TestElement("div"), "token-state", () => {}, (state) => streamingStates.push(state));
+tokenActivity.showPreview("Đang trả lời", false);
+assert.equal(streamingStates.at(-1), true);
+tokenActivity.beginVerification();
+assert.equal(streamingStates.at(-1), false);
+tokenActivity.complete("Đang trả lời");
+assert.equal(scrollUnit.timerCount, 0);
 
 const extras = new TestElement("div");
 ordered.finish(
@@ -576,5 +710,5 @@ assert.doesNotMatch(extras.innerHTML, /Quy chế/);
 assert.match(extras.innerHTML, /data-copy="Mình sẽ kiểm tra 📚!/);
 
 console.log(
-  "PASS: Advisor interleaved streaming, tool lifecycle, Markdown and source timing",
+  "PASS: Advisor streaming, tool lifecycle, Markdown, gated gradual results and scroll follow",
 );

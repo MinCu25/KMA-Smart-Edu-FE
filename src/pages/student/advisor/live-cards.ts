@@ -16,6 +16,7 @@ import { esc, ico, renderStatusBadge, requireElement } from "./dom";
 import { formatAdvisorScore } from "./feedback";
 
 import { createAdvisorStreamingDots, renderAdvisorText } from "./response";
+import { revealAdvisorResults } from "./reveal";
 
 export type AdvisorAnswer = {
   content: string;
@@ -47,27 +48,48 @@ const comparison = {
 
 function table(headers: string[], rows: (string | number | null)[][]) {
   if (!rows.length) return "";
-  return `<div class="live-advisor-table"><table><thead><tr>${headers.map((item) => `<th scope="col">${esc(item)}</th>`).join("")}</tr></thead>
-    <tbody>${rows.map((row) => `<tr>${row.map((item) => `<td>${esc(item)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="live-advisor-table" data-advisor-reveal><table><thead><tr>${headers.map((item) => `<th scope="col">${esc(item)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((row) => `<tr data-advisor-reveal>${row.map((item) => `<td>${esc(item)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 
 function card(title: string, content: string) {
-  return `<section class="live-advisor-card"><h3>${esc(title)}</h3>${content}</section>`;
+  return `<section class="live-advisor-card"><h3 data-advisor-reveal>${esc(title)}</h3>${content}</section>`;
 }
 
 function resultCard(title: string, icon: string, content: string, badge = "") {
   return `<section class="result live-advisor-result">
-    <div class="result-head">${ico(icon)} ${esc(title)}${badge ? '<span class="spacer"></span>' + badge : ""}</div>
+    <div class="result-head" data-advisor-reveal>${ico(icon)} ${esc(title)}${badge ? '<span class="spacer"></span>' + badge : ""}</div>
     ${content}</section>`;
 }
 
 function metrics(items: [string, string | number][]) {
-  return `<div class="result-kpis">${items
+  return `<div class="result-kpis" data-advisor-reveal>${items
     .map(
       ([title, value]) => `
-    <div><small>${esc(title)}</small><strong>${esc(value)}</strong></div>`,
+    <div data-advisor-reveal><small>${esc(title)}</small><strong>${esc(value)}</strong></div>`,
     )
     .join("")}</div>`;
+}
+
+function compactItems(items: string[], moreLabel: string, limit = 3) {
+  return items.slice(0, limit).join("") + (items.length > limit
+    ? `<details class="live-result-details advisor-more-items" data-advisor-reveal>
+      <summary>${esc(moreLabel)} · ${items.length - limit}</summary>${items.slice(limit).join("")}</details>`
+    : "");
+}
+
+function flowPath(
+  nodes: { subjectCode: string | null; subjectName: string | null }[],
+  status: keyof typeof label,
+  caption: string,
+) {
+  return `<div class="advisor-flow" data-advisor-reveal>
+    <span class="advisor-flow-caption">${esc(caption)} · ${esc(label[status])}</span>
+    <ol class="advisor-flow-path" aria-label="${esc(caption)}">${nodes.map((node) => `<li>
+      <span class="advisor-flow-node" data-tone="${status === "BLOCKED" ? "warning" : "neutral"}" title="${esc(subject(node))}">
+        <strong>${esc(node.subjectCode || node.subjectName || "Học phần")}</strong>
+        ${node.subjectCode && node.subjectName ? `<small>${esc(node.subjectName)}</small>` : ""}
+      </span></li>`).join("")}</ol></div>`;
 }
 
 function goalStatus(goal: GpaGoalResponse) {
@@ -96,11 +118,11 @@ export function goalBadge(goal: GpaGoalResponse) {
 function gpaCard(goal: GpaGoalResponse) {
   const { preview, snapshot } = goal;
   const grades = preview?.courses?.length
-    ? `<div class="live-advisor-table"><table>
+    ? `<div class="live-advisor-table" data-advisor-reveal><table>
     <thead><tr><th scope="col">Học phần</th><th scope="col">TC</th><th scope="col">Điểm chữ</th><th scope="col">Hệ 4</th></tr></thead>
     <tbody>${preview.courses
       .map(
-        (row) => `<tr>
+        (row) => `<tr data-advisor-reveal>
       <td>${esc([row.subjectCode, row.subjectName].filter(Boolean).join(" · "))}
         <small class="muted live-grade-origin">${row.hasPublishedGrade ? "Đã công bố" : "Giả định"}</small>
       </td><td>${esc(row.credits)}</td>
@@ -149,12 +171,13 @@ function gpaCard(goal: GpaGoalResponse) {
       "Kịch bản học tập",
       "book",
       `
-    ${snapshot?.semester?.semesterName ? `<p class="live-result-context muted">${esc(snapshot.semester.semesterName)}</p>` : ""}
-    ${!preview && goal.message ? `<p class="live-result-context">${esc(goal.message)}</p>` : ""}
-    ${grades}${kpis}
+    ${snapshot?.semester?.semesterName ? `<p class="live-result-context muted" data-advisor-reveal>${esc(snapshot.semester.semesterName)}</p>` : ""}
+    ${!preview && goal.message ? `<p class="live-result-context" data-advisor-reveal>${esc(goal.message)}</p>` : ""}
+    ${kpis}
+    ${grades ? `<details class="live-result-details" data-advisor-reveal><summary>Phương án điểm · ${preview!.courses.length} học phần</summary>${grades}</details>` : ""}
     ${
       restrictions || upper || notes.length
-        ? `<details class="live-result-details"><summary>Điều kiện và phạm vi tính</summary>
+        ? `<details class="live-result-details" data-advisor-reveal><summary>Điều kiện và phạm vi tính</summary>
       ${restrictions}${upper}${notes.map((note) => `<p>${esc(note)}</p>`).join("")}</details>`
         : ""
     }
@@ -170,34 +193,33 @@ function gpaCard(goal: GpaGoalResponse) {
 }
 
 function prerequisiteCard(result: PrerequisiteImpactResponse) {
-  const effects = (rows: PrerequisiteDependencyImpactResponse[]) =>
-    rows
-      .map((impact) => {
-        const path = impact.path?.map(subject).filter(Boolean).join(" → ");
-        return `${label[impact.status] || "Ảnh hưởng"}: ${path || subject(impact.subject)}`;
-      })
-      .join("; ") || "—";
-  const rows = (result.courses ?? []).map((row) => [
-    subject(row.subject),
-    [
-      label[row.prerequisiteStatus],
-      ...(row.prerequisites ?? []).map(
-        ({ subject: course, passedBeforeSemester }) =>
-          `${subject(course)} (${passedBeforeSemester === true ? "đã đạt" : passedBeforeSemester === false ? "chưa đạt" : "chưa đủ dữ liệu"})`,
-      ),
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    row.failureAssumptionApplicable
-      ? effects(row.directImpacts ?? [])
-      : "Đã có kết quả đạt",
-    row.failureAssumptionApplicable ? effects(row.indirectImpacts ?? []) : "—",
-  ]);
+  const courses = (result.courses ?? []).map((row, index) => {
+    const effects = (impacts: PrerequisiteDependencyImpactResponse[], caption: string) =>
+      impacts.map((impact) => flowPath(
+        impact.path?.length ? impact.path : [row.subject, impact.subject],
+        impact.status,
+        caption,
+      ));
+    const paths = row.failureAssumptionApplicable ? [
+      ...effects(row.directImpacts ?? [], "Trực tiếp"),
+      ...effects(row.indirectImpacts ?? [], "Gián tiếp"),
+    ] : [];
+    const inputs = (row.prerequisites ?? []).map(({ subject: course, passedBeforeSemester }) =>
+      `<li><span>${esc(subject(course))}</span><small>${passedBeforeSemester === true ? "Đã đạt" : passedBeforeSemester === false ? "Chưa đạt" : "Chưa đủ dữ liệu"}</small></li>`).join("");
+    return `<details class="advisor-course-branch" data-advisor-reveal${index === 0 ? " open" : ""}>
+      <summary><span>${esc(subject(row.subject))}</span><small>${esc(label[row.prerequisiteStatus])}</small></summary>
+      <div class="advisor-course-body">
+        ${inputs ? `<p class="muted">Đầu vào trước kỳ</p><ul class="advisor-inputs">${inputs}</ul>` : '<p class="muted">Không có điều kiện đầu vào được ghi nhận.</p>'}
+        ${!row.failureAssumptionApplicable ? "<p>Đã có kết quả đạt; không áp dụng giả định trượt.</p>"
+          : `<p class="muted">Giả định riêng: nếu không đạt học phần này</p>${compactItems(paths, "Xem thêm chuỗi ảnh hưởng", 2) || "<p>Không ghi nhận học phần bị ảnh hưởng.</p>"}`}
+      </div></details>`;
+  });
   return resultCard(
     "Phân tích tiên quyết",
     "network",
-    `<div class="result-body"><p>${esc(result.message)}</p>
-    ${table(["Học phần", "Đầu vào", "Ảnh hưởng trực tiếp", "Ảnh hưởng gián tiếp"], rows)}
+    `<div class="result-body" data-advisor-reveal><p data-advisor-reveal>${esc(result.message)}</p>
+    ${result.scopeNotice ? `<p class="muted" data-advisor-reveal>${esc(result.scopeNotice)}</p>` : ""}
+    <div class="advisor-course-map">${compactItems(courses, "Xem thêm học phần")}</div>
     </div>`,
   );
 }
@@ -216,61 +238,42 @@ function examCard(exam: MinimumExamScoreResponse) {
   return resultCard(
     "Điểm thi tối thiểu",
     "calc",
-    `<div class="result-body"><p>${esc(exam.message)}</p>${result}
-    ${table(
-      [
-        "TP1",
-        "TP2",
-        "Điểm quá trình",
-        "Điểm chữ mục tiêu",
-        "Ngưỡng tổng kết hệ 10",
-      ],
-      [
-        [
-          formatAdvisorScore(exam.componentScore1),
-          formatAdvisorScore(exam.componentScore2),
-          formatAdvisorScore(exam.processScore),
-          exam.targetGradeLetter ?? "—",
-          formatAdvisorScore(exam.targetMinimumScore10),
-        ],
-      ],
-    )}</div>`,
+    `<div class="result-body" data-advisor-reveal><p data-advisor-reveal>${esc(exam.message)}</p>
+      <div class="advisor-score-flow" data-advisor-reveal aria-label="Quá trình, điểm thi cần đạt và mục tiêu">
+        <div><small>Quá trình</small><strong>${formatAdvisorScore(exam.processScore)}</strong></div>
+        <span aria-hidden="true">→</span>
+        <div><small>Thi tối thiểu</small><strong>${formatAdvisorScore(exam.minimumExamScore)}</strong></div>
+        <span aria-hidden="true">→</span>
+        <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
+      </div>
+      <details class="live-result-details" data-advisor-reveal><summary>Chi tiết điểm và cách nhập</summary>
+        <p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>${result}
+      </details></div>`,
   );
 }
 
 function profileCard(profile: AdvisorAcademicProfileResponse) {
   return card(
     "Hồ sơ học vụ",
-    table(
-      ["GPA kỳ", "GPA tích lũy", "Tín chỉ tích lũy", "Mục tiêu kỳ"],
-      [
-        [
-          formatAdvisorScore(profile.currentSemesterGpa),
-          formatAdvisorScore(profile.cumulativeGpa),
-          profile.accumulatedCredits ?? "—",
-          formatAdvisorScore(profile.semesterTargetGpa),
-        ],
-      ],
-    ),
+    metrics([
+      ["GPA kỳ", formatAdvisorScore(profile.currentSemesterGpa)],
+      ["GPA tích lũy", formatAdvisorScore(profile.cumulativeGpa)],
+      ["Tín chỉ tích lũy", profile.accumulatedCredits ?? "—"],
+      ["Mục tiêu kỳ", formatAdvisorScore(profile.semesterTargetGpa)],
+    ]),
   );
 }
 
 function academicProgressCard(progress: AcademicProgressResponse) {
   const change = progress.completedSemesterGpaChange;
-  const semesters = table(
-    ["Học kỳ", "Kết quả", "Số môn đã có điểm", "Tín chỉ có điểm", "GPA học kỳ"],
-    (progress.semesters ?? []).map((row) => [
-      row.semesterName || row.startDate,
-      !row.ended
-        ? "Đang học"
-        : row.resultsComplete
-          ? "Đã đủ điểm"
-          : "Còn thiếu điểm",
-      `${row.gradedCourseCount} / ${row.courseCount}`,
-      `${row.gradedCredits} / ${row.registeredCredits}`,
-      formatAdvisorScore(row.semesterGpa),
-    ]),
-  );
+  const semesters = (progress.semesters ?? []).map((row) =>
+    `<div class="advisor-timeline-item" data-advisor-reveal>
+      <span class="advisor-timeline-dot" aria-hidden="true"></span>
+      <div><strong>${esc(row.semesterName || row.startDate)}</strong>
+        <small>${!row.ended ? "Đang học" : row.resultsComplete ? "Đã đủ điểm" : "Còn thiếu điểm"}
+          · ${esc(row.gradedCourseCount)}/${esc(row.courseCount)} môn có điểm · ${esc(row.gradedCredits)}/${esc(row.registeredCredits)} TC</small></div>
+      <span class="advisor-timeline-gpa">${formatAdvisorScore(row.semesterGpa)}<small>GPA kỳ</small></span>
+    </div>`);
   const failed = table(
     ["Học phần", "Tín chỉ"],
     (progress.latestFailedCourses ?? []).map((row) => [
@@ -293,14 +296,15 @@ function academicProgressCard(progress: AcademicProgressResponse) {
         `${(change ?? 0) > 0 ? "+" : ""}${formatAdvisorScore(change)}`,
       ],
     ])}
-    <div class="result-body">
-      <p>Tín chỉ còn thiếu so với ngưỡng tốt nghiệp: <strong>${esc(progress.creditsToRequirement ?? "—")}</strong>
+    <div class="result-body" data-advisor-reveal>
+      <p data-advisor-reveal>Tín chỉ còn thiếu so với ngưỡng tốt nghiệp: <strong>${esc(progress.creditsToRequirement ?? "—")}</strong>
         · Số môn có nhiều lượt học ghi nhận được: <strong>${esc(progress.observedRetakenSubjectCount ?? "—")}</strong></p>
-      <h4>Kết quả theo học kỳ</h4>
-      ${semesters || "<p>Chưa có kết quả học kỳ trong phạm vi dữ liệu.</p>"}
+      <h4 data-advisor-reveal>Kết quả theo học kỳ · Mới nhất trước</h4>
+      <div class="advisor-semester-timeline">${compactItems(semesters, "Xem các kỳ trước") || "<p>Chưa có kết quả học kỳ trong phạm vi dữ liệu.</p>"}</div>
+      ${progress.scopeNotice ? `<p class="muted" data-advisor-reveal>${esc(progress.scopeNotice)}</p>` : ""}
       ${
         failed
-          ? `<details class="live-result-details">
+          ? `<details class="live-result-details" data-advisor-reveal>
         <summary>Học phần chưa đạt${progress.historyComplete ? "" : " đã ghi nhận"}${progress.latestFailedCredits == null ? "" : ` · ${esc(progress.latestFailedCredits)} tín chỉ`}</summary>
         ${failed}</details>`
           : ""
@@ -356,13 +360,13 @@ function graduationGoalCard(goal: GraduationGoalResponse) {
       ],
       ["GPA tối đa theo kế hoạch", formatAdvisorScore(goal.maximumPossibleGpa)],
     ])}
-    <div class="result-body">
-      ${goal.message ? `<p>${esc(goal.message)}</p>` : ""}
+    <div class="result-body" data-advisor-reveal>
+      ${goal.message ? `<p data-advisor-reveal>${esc(goal.message)}</p>` : ""}
       ${goal.remainingCredits == null ? "" : `<p>Tín chỉ trong kế hoạch còn lại: <strong>${esc(goal.remainingCredits)}</strong></p>`}
       ${selected.length ? `<p>Môn tự chọn đã đối chiếu: ${esc(selected.join(", "))}${goal.electiveSelectionConfirmed ? " · Đã xác nhận" : " · Chờ xác nhận"}</p>` : ""}
       ${pending.length ? `<p>Cần làm rõ lựa chọn: ${esc(pending.join(", "))}</p>` : ""}
-      ${remaining ? `<details class="live-result-details"><summary>Học phần còn lại trong kế hoạch</summary>${remaining}</details>` : ""}
-      ${electives ? `<details class="live-result-details"${goal.status === "NEEDS_CLARIFICATION" ? " open" : ""}><summary>Danh mục học phần tự chọn</summary>${electives}</details>` : ""}
+      ${remaining ? `<details class="live-result-details" data-advisor-reveal><summary>Học phần còn lại trong kế hoạch · ${goal.remainingCourses.length}</summary>${remaining}</details>` : ""}
+      ${electives ? `<details class="live-result-details" data-advisor-reveal${goal.status === "NEEDS_CLARIFICATION" ? " open" : ""}><summary>Danh mục học phần tự chọn</summary>${electives}</details>` : ""}
       ${goal.status === "TARGET_NOT_SET" ? '<div class="actions"><button type="button" class="btn" data-act="openStudentProfile">Đặt GPA mục tiêu tốt nghiệp</button></div>' : ""}
     </div>`,
     status
@@ -449,8 +453,14 @@ export function createAdvisorSources(
   let startedAt: number | undefined;
   let citations: CitationResponse[] | null | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let loading: HTMLElement | undefined;
   let loadingDots: HTMLElement | undefined;
   let isSettled = false;
+  let completed = false;
+  let revealing = false;
+  let renderResults: (() => HTMLElement) | undefined;
+  let results: HTMLElement | undefined;
+  let cancelReveal: (() => void) | undefined;
 
   function stopLoading() {
     clearTimeout(timer);
@@ -460,13 +470,18 @@ export function createAdvisorSources(
   }
 
   function settle() {
+    if (isSettled) return;
     stopLoading();
+    loading?.remove();
+    container.setAttribute("aria-busy", "false");
+    results?.setAttribute("aria-busy", "false");
     isSettled = true;
     onSettled();
   }
 
   function showSourcesIfReady() {
-    if (isSettled || startedAt === undefined || citations === undefined) return;
+    // Both structured results and sources wait for the same gate, including SSE recovery.
+    if (isSettled || revealing || !completed || startedAt === undefined || citations === undefined) return;
     const remainingMs = MINIMUM_SOURCE_LOADING_MS - (performance.now() - startedAt);
     if (remainingMs > 0) {
       timer ??= setTimeout(() => {
@@ -476,33 +491,45 @@ export function createAdvisorSources(
       return;
     }
 
+    revealing = true;
+    results = renderResults?.();
+    results?.setAttribute("aria-busy", "true");
+    const roots = results ? Array.from(results.children) as HTMLElement[] : [];
+    let sources: HTMLElement | undefined;
     if (citations === null) {
       const error = document.createElement("p");
       error.className = "advisor-stream-status";
       error.setAttribute("role", "status");
       error.textContent = "Không thể hiển thị nguồn tham chiếu.";
-      container.replaceChildren(error);
-    } else {
-      container.innerHTML = citations.length ? card(
-        "Nguồn thông tin tham chiếu",
-        `<ul>${citations.map((citation) => `<li>
-          <strong>${esc(citationTitle(citation))}</strong>${citationSnippet(citation)}
-        </li>`).join("")}</ul>`,
-      ) : "";
+      sources = error;
+    } else if (citations.length) {
+      sources = document.createElement("details");
+      sources.className = "advisor-source-list";
+      sources.innerHTML = `<summary>Nguồn tham chiếu <span>${citations.length}</span></summary>
+        <ul>${citations.map((citation) => `<li><details class="advisor-source-entry">
+          <summary>${esc(citationTitle(citation))}</summary>${citationSnippet(citation)}
+        </details></li>`).join("")}</ul>`;
     }
-    settle();
-    onUpdate();
+    if (sources) {
+      (results ?? container).append(sources);
+      roots.push(sources);
+    }
+    cancelReveal = revealAdvisorResults(roots, onUpdate, () => {
+      settle();
+      onUpdate();
+    });
   }
 
   function beginVerification() {
     if (isSettled || startedAt !== undefined) return;
-    const loading = document.createElement("p");
+    loading = document.createElement("p");
     loading.className = "advisor-stream-status";
     loading.setAttribute("role", "status");
     loading.textContent = "Đang tổng hợp các nguồn thông tin";
     loadingDots = createAdvisorStreamingDots();
     loading.append(loadingDots);
     container.append(loading);
+    container.setAttribute("aria-busy", "true");
     startedAt = performance.now();
     onUpdate();
     showSourcesIfReady();
@@ -515,14 +542,25 @@ export function createAdvisorSources(
       citations ??= readCitations(componentCitations);
       showSourcesIfReady();
     },
-    complete(confirmedCitations: unknown) {
-      citations ??= readCitations(confirmedCitations) ?? null;
+    complete(confirmedCitations: unknown, prepareResults?: () => HTMLElement) {
+      citations = readCitations(confirmedCitations) ?? citations ?? null;
+      completed = true;
+      renderResults = prepareResults;
       // Phản hồi đã lưu xác nhận Ollama sinh xong nếu SSE ngắt hoặc không gửi agent.verifying.
       if (startedAt === undefined) beginVerification();
-      else showSourcesIfReady();
+      else {
+        // A stop request can race with an already-saved result; resume its presentation.
+        if (loading && !loadingDots && !isSettled) {
+          loadingDots = createAdvisorStreamingDots();
+          loading.append(loadingDots);
+        }
+        showSourcesIfReady();
+      }
       return citations ?? [];
     },
     cancel() {
+      cancelReveal?.();
+      renderResults = undefined;
       container.replaceChildren();
       settle();
     },
