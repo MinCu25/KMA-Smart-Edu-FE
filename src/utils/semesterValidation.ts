@@ -1,6 +1,38 @@
 import type { SemesterResponse } from "../types/dto";
-import { validDate } from "./timetable";
+import { addDays, validDate } from "./timetable";
 const namePattern = /^HK_([1-9][0-9]*) - ([0-9]{4})-([0-9]{4})$/;
+
+export function semesterCreationDates(
+  terms: Pick<SemesterResponse, "startDate" | "endDate">[],
+) {
+  const latest = terms.reduce<(typeof terms)[number] | undefined>(
+    (current, term) =>
+      term.startDate &&
+      (!current?.startDate || term.startDate > current.startDate)
+        ? term
+        : current,
+    undefined,
+  );
+  if (!validDate(latest?.startDate) || !validDate(latest.endDate)) return;
+  const days =
+    (Date.parse(latest.endDate) - Date.parse(latest.startDate)) / 86_400_000 +
+    1;
+  return {
+    earliestCreationDate: addDays(latest.startDate, Math.ceil((2 * days) / 3)),
+    minimumStartDate: addDays(latest.endDate, 1),
+  };
+}
+
+export const displaySemesterDate = (date: string) =>
+  date.split("-").reverse().join("/");
+
+export function semesterCreationNotice(date: string) {
+  return `Có thể tạo kỳ học mới từ ngày ${displaySemesterDate(date)}.`;
+}
+
+export function semesterStartNotice(date: string) {
+  return `Kỳ mới phải nối sau kỳ gần nhất. Chọn ngày bắt đầu từ ${displaySemesterDate(date)}.`;
+}
 /** Normalize known earlier display names without changing existing term identifiers. */
 export function semesterFormName(name: string) {
   const value = name.trim();

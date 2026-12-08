@@ -757,58 +757,17 @@ export interface EnrollmentRegistrationOptionsResponse {
   enrollments: EnrollmentResponse[]; // Giữ cả lượt đã hủy để hiển thị lịch sử.
 }
 
-// Scheduling — phương án nháp và lịch chính thức; không chứa đăng ký hoặc phân bổ sinh viên.
-export interface CreateTimetablePlanRequest {
-  pinnedModuleClassIds?: ID[]; // Bỏ dùng []; không nhận null; giữ toàn bộ lịch và giảng viên của lớp đã có lịch chính thức.
-}
-export interface ApplyTimetablePlanRequest { expectedRevision: number; }
-export interface TimetableSubjectPhaseResponse { subjectId: ID; subjectCode: string; phase: 1 | 2; }
-export interface TimetableSessionResponse {
-  moduleClassId: ID;
-  moduleClassCode: string;
-  sessionIndex: number;
-  lecturerId: Nullable<ID>;
-  lecturerName: Nullable<string>;
-  roomId: Nullable<ID>;
-  roomCode: Nullable<string>;
-  date: Nullable<LocalDate>;
-  shift: number; // 1..4 ở phương án hợp lệ.
-  lessonOrderStart: number;
-  lessonOrderEnd: number;
-  startTime: Nullable<LocalTime>; // Null khi ca trong phương án chẩn đoán chưa được gán hợp lệ.
-  endTime: Nullable<LocalTime>;
-}
-export interface TimetableAllocationResponse {
-  phaseOneStart: LocalDate;
-  phaseOneEnd: LocalDate;
-  phaseTwoStart: Nullable<LocalDate>;
-  phaseTwoEnd: Nullable<LocalDate>;
-  subjects: TimetableSubjectPhaseResponse[];
-  sessions: TimetableSessionResponse[];
-}
-export interface TimetablePlanResponse {
-  id: ID;
-  semesterId: ID;
-  revision: number;
-  state: TimetablePlanState;
-  hardPenalty: Nullable<number>;
-  softPenalty: Nullable<number>;
-  violations: string[];
-  allocation: Nullable<TimetableAllocationResponse>;
-  createdAt: LocalDateTime;
-  updatedAt: LocalDateTime;
-  canApply: boolean; // Còn phải đối chiếu revision và dữ liệu hiện tại tại bước apply.
-}
-export interface TimetableResponse {
-  semesterId: ID;
-  appliedPlanId: Nullable<ID>;
-  phaseOneStart: Nullable<LocalDate>;
-  phaseOneEnd: Nullable<LocalDate>;
-  phaseTwoStart: Nullable<LocalDate>;
-  phaseTwoEnd: Nullable<LocalDate>;
-  subjects: TimetableSubjectPhaseResponse[];
-  moduleClasses: ModuleClassResponse[];
-}
+export type {
+  ApplyTimetablePlanRequest,
+  CreateTimetablePlanRequest,
+  DraftTimetableModuleClassResponse,
+  TimetableAdditionalSubjectRequest,
+  TimetableAllocationResponse,
+  TimetablePlanResponse,
+  TimetableResponse,
+  TimetableSessionResponse,
+  TimetableSubjectPhaseResponse,
+} from "../../../docs/fe-api-contract";
 
 // Học vụ cá nhân — đọc điểm và hạn khóa đã lưu; GET không tự tính lại tổng kết.
 export interface StudentAcademicProfileResponse {

@@ -5,7 +5,7 @@ export function Card({
   action,
   className = "",
 }: {
-  title?: string;
+  title?: ReactNode;
   children: ReactNode;
   action?: ReactNode;
   className?: string;

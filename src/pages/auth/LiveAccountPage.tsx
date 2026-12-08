@@ -92,7 +92,7 @@ export function LiveAccountPage({
     return <TeachingPage grading={page === "grades"} onNavigate={onNavigate} />;
   if (page === "teaching-schedule") return <WeeklyPage kind="lecturer" />;
   if (page === "academic-timetable") return <WeeklyPage kind="semester" />;
-  if (page === "class-planning") return <ClassPlanningPage onNavigate={onNavigate} />;
+  if (page === "class-planning") return <ClassPlanningPage />;
   if (page === "chat" || page === "chat-history" || page === "chat-graduation")
     return <AdvisorPage onNavigate={onNavigate} />;
   if (page === "knowledge") return <LiveKnowledge />;

@@ -1,4 +1,4 @@
-import type { TimetablePlanResponse } from "../../services/api/backendContract";
+import type { TimetablePlanResponse } from "../../../docs/fe-api-contract";
 
 export const activePlanStates = new Set([
   "QUEUED",
@@ -40,7 +40,7 @@ export function timetablePlanNotice({
     case "FEASIBLE":
       return {
         title: "Đã tìm được phương án xếp lịch",
-        message: `${plan} đang ở dạng nháp, hãy mở để duyệt lịch.`,
+        message: `${plan} đã sẵn sàng để xem trước và áp dụng.`,
         tone: "success",
       } as const;
     case "NO_FEASIBLE_SOLUTION":

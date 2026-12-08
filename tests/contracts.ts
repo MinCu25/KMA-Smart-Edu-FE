@@ -679,12 +679,11 @@ const livePlanning = renderToStaticMarkup(
   React.createElement(
     AppProviders,
     null,
-    React.createElement(ClassPlanningPage, { onNavigate: navigate }),
+    React.createElement(ClassPlanningPage),
   ),
 );
 assert.match(livePlanning, /Xếp lịch học phần/);
-assert.match(livePlanning, /Chọn kỳ học đã tạo/);
-assert.match(livePlanning, /Quản lý kỳ học/);
+assert.match(livePlanning, /Đang tải biểu mẫu/);
 assert.equal(academicAdminNavigation.find((item) => item.id === "terms")?.label, "Kỳ học");
 const badPerson = new FormData();
 badPerson.set("email", "invalid");
@@ -1049,10 +1048,13 @@ console.log(
 );
 
 import {
+  semesterCreationDates,
   semesterFormName,
   nextSemesterIdentity,
   validateSemesterFields,
 } from "../src/utils/semesterValidation";
+import { canPublishSemester, canScheduleSemester, pendingPublication, timetablePreview } from "../src/pages/live/timetableWorkflow";
+import type { ModuleClassResponse as ScheduledModuleClass, SemesterResponse as SchedulingSemester } from "../src/services/api/backendContract";
 const validTermFields = {
   semesterName: "HK_1 - 2026-2027",
   registrationStart: "2026-08-01",
@@ -1090,6 +1092,35 @@ assert.ok(
   ).registrationEnd,
 );
 const savedTerm = { ...semesterResponse, ...validTermFields };
+assert.equal(semesterCreationDates([]), undefined);
+assert.deepEqual(semesterCreationDates([
+  savedTerm,
+  { startDate: "2027-01-30", endDate: "2027-02-08" },
+]), { earliestCreationDate: "2027-02-06", minimumStartDate: "2027-02-09" });
+const schedulingTerm: SchedulingSemester = { ...validTermFields, id: 1, semesterCode: "HK_1_2026_2027", status: "UPCOMING", isLocked: false };
+assert.equal(canScheduleSemester(schedulingTerm, "2026-07-31"), true);
+assert.equal(canScheduleSemester(schedulingTerm, "2026-08-01"), false);
+assert.equal(canScheduleSemester({ ...schedulingTerm, isLocked: true }, "2026-07-31"), false);
+assert.equal(canPublishSemester(schedulingTerm, "2026-08-10"), true);
+assert.equal(canPublishSemester(schedulingTerm, "2026-08-11"), false);
+
+const timetableClass = (id: number, status: ScheduledModuleClass["status"]) => ({
+  id, status, moduleClassCode: `DB-${id}`, subjectName: "Cơ sở dữ liệu",
+}) as ScheduledModuleClass;
+const draftLesson = { moduleClassId: null, draftClassId: 1, moduleClassCode: "DRAFT", sessionIndex: 0 };
+const previewPlan = {
+  state: "FEASIBLE",
+  moduleClassIdsToSchedule: [1],
+  draftModuleClasses: [1, 2].map((draftClassId) => ({ draftClassId, subjectId: 50, subjectCode: "DB", moduleClassCode: `NEW-${draftClassId}`, maxCapacity: 80 })),
+  allocation: { sessions: [draftLesson, { ...draftLesson, moduleClassId: 1, draftClassId: null }, { ...draftLesson, moduleClassId: 7, draftClassId: null }] },
+} as TimetablePlanResponse;
+const preview = timetablePreview(previewPlan, [timetableClass(1, "UNSCHEDULED"), timetableClass(7, "OPEN")]);
+assert.equal(preview.subjects.get(50)?.count, 2);
+assert.deepEqual(preview.sessions.map(({ classCode }) => classCode), ["NEW-1", "DB-1"]);
+assert.deepEqual(pendingPublication(
+  [timetableClass(7, "OPEN"), timetableClass(21, "SCHEDULED"), timetableClass(22, "SCHEDULED")],
+  { ...previewPlan, state: "APPLIED", moduleClassIdsToSchedule: [22, 7] },
+).map(({ id }) => id), [22, 21]);
 assert.deepEqual(
   validateSemesterFields(validTermFields, [savedTerm], savedTerm.id),
   {},

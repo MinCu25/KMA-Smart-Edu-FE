@@ -6,6 +6,7 @@ import "./portal-dialog.css";
 export function PortalDialog({
   title,
   subtitle,
+  headerAction,
   children,
   onClose,
   busy = false,
@@ -15,6 +16,7 @@ export function PortalDialog({
 }: {
   title: string;
   subtitle?: string;
+  headerAction?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   busy?: boolean;
@@ -56,6 +58,7 @@ export function PortalDialog({
           <h2 id={titleId}>{title}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
+        {headerAction}
         <button
           className="btn portal-dialog-close"
           type="button"

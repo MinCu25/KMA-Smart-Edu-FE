@@ -25,7 +25,9 @@ import {
   validateTarget,
 } from "../../utils/profileValidation";
 import { semesterWireName } from "../../services/api/eduApi";
-import { semesterFormName } from "../../utils/semesterValidation";
+import { semesterCreationNotice, semesterFormName, semesterStartNotice } from "../../utils/semesterValidation";
+import { validDate } from "../../utils/timetable";
+import { today } from "../../context/AcademicContext";
 import { names, labels, type Action, type Row } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { DataStatus, useLiveData } from "./LiveData";
@@ -155,6 +157,7 @@ export function ActionForm({
   cancel,
   showTitle = true,
   onBusyChange,
+  semesterCreation,
 }: {
   action: Action;
   row?: Row;
@@ -162,8 +165,15 @@ export function ActionForm({
   cancel: () => void;
   showTitle?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  semesterCreation?: {
+    earliestCreationDate?: string;
+    minimumStartDate?: string;
+    onRejected: (date?: string) => void;
+  };
 }) {
   const request = useLiveRequest();
+  const [serverStartDate, setServerStartDate] = useState<string>();
+  const minimumStartDate = serverStartDate ?? semesterCreation?.minimumStartDate;
   const needsCapacity = action.op === "moduleClassUpdate";
   const [capacityRevision, retryCapacity] = useState(0);
   const loadCapacity = useCallback(
@@ -409,6 +419,8 @@ export function ActionForm({
         if (String(body[a]) >= String(body[b]))
           err[b] = "Ngày này phải sau " + names[a].toLowerCase() + ".";
     }
+    if (minimumStartDate && validDate(String(body.startDate)) && String(body.startDate) < minimumStartDate)
+      err.startDate = semesterStartNotice(minimumStartDate);
     if (
       (lecturerSubjects || action.op === "studentUpdate") &&
       body.dateOfBirth &&
@@ -528,24 +540,43 @@ export function ActionForm({
               !f.get("administrativeClassId")
             )
               errors._form = ["Chọn ngành, khóa và lớp hành chính hợp lệ."];
+            if (semesterCreation?.earliestCreationDate && today() < semesterCreation.earliestCreationDate)
+              errors._form = [semesterCreationNotice(semesterCreation.earliestCreationDate)];
             return errors;
           }}
           operationLabel={operationActions[action.op]}
           save={async (f, operation) => {
             const { body } = parse(f);
-            const result = await request<
-              | Partial<
-                  Pick<
-                    CreateStudentResponse | CreateLecturerResponse,
-                    "warnings" | "notificationStatus"
-                  >
-                >
-              | undefined
-            >(
-              action.op,
-              row.id as number,
-              action.fields.length ? body : undefined,
-            );
+            type ActionResult = Partial<
+              Pick<CreateStudentResponse | CreateLecturerResponse, "warnings" | "notificationStatus">
+            >;
+            let result: ActionResult | undefined;
+            try {
+              result = await request<ActionResult | undefined>(
+                action.op, row.id as number, action.fields.length ? body : undefined,
+              );
+            } catch (error) {
+              if (semesterCreation && error instanceof ApiError && error.status === 409) {
+                if (error.code === 4343) {
+                  const date = error.errors.find(({ field }) => field === "earliestCreationDate")?.message;
+                  semesterCreation.onRejected(validDate(date) ? date : undefined);
+                  if (validDate(date)) {
+                    operation?.finish(semesterCreationNotice(date), "warning", "Chưa thể tạo kỳ học");
+                    cancel();
+                    return;
+                  }
+                }
+                if (error.code === 4344) {
+                  const detail = error.errors.find(({ field }) => field === "startDate");
+                  if (detail && validDate(detail.message)) {
+                    setServerStartDate(detail.message);
+                    detail.message = semesterStartNotice(detail.message);
+                  }
+                  semesterCreation.onRejected();
+                }
+              }
+              throw error;
+            }
             const refreshed = await done();
             const outcome = accountEmailOutcome(
               result?.notificationStatus,

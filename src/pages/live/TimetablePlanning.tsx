@@ -1,473 +1,586 @@
-import { announce, beginOperation, removeNotification } from "../../utils/notifications";
-import { notifyOperationFailure } from "../../utils/operationFeedback";
-import { logFrontendEvent } from "../../utils/logger";
-import { timetablePlanNotice, activePlanStates } from "./timetableFeedback";
-import { ApiError } from "../../services/api/httpClient";
-import { Megaphone, RotateCcw, Info } from "lucide-react";
-import { useUI } from "../../context/UIContext";
-import { CalendarPlus, FolderOpen, Pin, ChevronDown } from "lucide-react";
-import "./planning-actions.css";
-import { DataTable } from "./LiveData";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, StatusBadge } from "../../components/common";
+import { today } from "../../context/AcademicContext";
+import { usePersistentState } from "../../hooks/usePersistentState";
 import type {
+  ApplyTimetablePlanRequest,
+  CreateTimetablePlanRequest,
+  ModuleClassPublicationRequest,
   ModuleClassPublicationResponse,
+  SemesterResponse,
+  TimetableAdditionalSubjectRequest,
   TimetablePlanResponse,
+  TimetableResponse,
 } from "../../services/api/backendContract";
+import { ApiError } from "../../services/api/httpClient";
+import { writeStorage } from "../../services/mock/storage";
+import { beginOperation } from "../../utils/notifications";
+import {
+  failureNotice,
+  notifyOperationFailure,
+  UserActionError,
+} from "../../utils/operationFeedback";
+import { displaySemesterDate } from "../../utils/semesterValidation";
+import { AdditionalClassesDialog } from "./AdditionalClassesDialog";
+import { DataStatus, useLiveData } from "./LiveData";
+import {
+  ExistingTimetableDialog,
+  OfficialTimetableLists,
+  TimetablePreview,
+} from "./TimetableResults";
 import { useLiveRequest } from "./client";
+import { activePlanStates, timetablePlanNotice } from "./timetableFeedback";
+import {
+  canPublishSemester,
+  canScheduleSemester,
+  pendingPublication,
+} from "./timetableWorkflow";
+
+const steps = ["Xếp lịch", "Xem trước và áp dụng", "Mở đăng ký"];
+
+function TimetableProgress({
+  step,
+  complete,
+}: {
+  step: number;
+  complete: boolean;
+}) {
+  const completed = complete ? steps.length : step;
+
+  return (
+    <div className="semester-planning-progress">
+      <div
+        className="semester-planning-energy-track"
+        role="progressbar"
+        aria-label="Tiến trình xếp lịch"
+        aria-valuemin={0}
+        aria-valuemax={steps.length}
+        aria-valuenow={completed}
+        aria-valuetext={`Đã hoàn thành ${completed} / ${steps.length} bước`}
+      >
+        <span
+          className="semester-planning-energy-fill"
+          data-charging={completed > 0 && !complete ? "" : undefined}
+          style={{ width: `${(completed / steps.length) * 100}%` }}
+        />
+      </div>
+      <ol className="semester-planning-steps" aria-label="Các bước xếp lịch">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            className={index < completed ? "is-passed" : undefined}
+            aria-current={index === step && !complete ? "step" : undefined}
+          >
+            <span className="semester-planning-step-number" aria-hidden="true">
+              {index + 1}.
+            </span>{" "}
+            {label}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export function TimetablePlanning({
-  semesterId,
-  semesterName,
-  onChanged,
-  onContinue,
-  onPlanReady,
-  mode = "both",
+  semester,
+  day,
+  userId,
 }: {
-  semesterId: number;
-  semesterName?: string;
-  mode?: "planning" | "publication" | "both";
-  onChanged?: () => void;
-  onContinue?: () => void;
-  onPlanReady?: () => void;
+  semester: SemesterResponse;
+  day: string;
+  userId: number;
 }) {
   const request = useLiveRequest();
-  const { setDialog } = useUI();
-  const [plan, setPlan] = useState<TimetablePlanResponse>();
-  const [openExisting, setOpenExisting] = useState(false);
-  const [planId, setPlanId] = useState("");
-  const [pinned, setPinned] = useState("");
+  const semesterId = semester.id;
+  const canSchedule = canScheduleSemester(semester, day);
+  const canPublish = canPublishSemester(semester, day);
+  const storageKey = `eduhub-timetable:${userId}:${semesterId}`;
+  const planKey = `${storageKey}:plan`;
+  const additionalKey = `${storageKey}:additional`;
+  const [planId, setPlanId] = usePersistentState<number | null>(planKey, null);
+  const [additional, setAdditional] = usePersistentState<
+    TimetableAdditionalSubjectRequest[] | null
+  >(additionalKey, null);
+  const [tracked, setTracked] = useState<TimetablePlanResponse>();
+  const [officialRevision, refreshOfficial] = useState(0);
+  const [pollError, setPollError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pollFailed, setPollFailed] = useState(false);
-  const [errorDetails, setErrorDetails] = useState<string[]>([]);
-  const background = useRef<{ id: number; state: TimetablePlanResponse["state"]; operation: ReturnType<typeof beginOperation> }>(undefined);
-  const pollNotice = useRef<string>(undefined);
-  const mounted = useRef(false);
-  const scope = semesterName ?? `kỳ #${semesterId}`;
+  const working = useRef(false);
+  const [dialog, setDialog] = useState<"existing" | "additional">();
+  const plan = tracked?.id === planId ? tracked : undefined;
   const active = !!plan && activePlanStates.has(plan.state);
+  const restoring = canSchedule && !!planId && !plan;
+  const loadOfficial = useCallback(
+    () => request<TimetableResponse>("semesterTimetable", semesterId),
+    [request, semesterId],
+  );
+  const official = useLiveData(loadOfficial, officialRevision, false, {
+    keepPreviousData: true,
+  });
+
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      background.current?.operation.cancel();
-      if (pollNotice.current) removeNotification(pollNotice.current);
-    };
-  }, []);
-  useEffect(() => {
-    if (!plan || !active || busy || pollFailed) return;
+    if (!planId || (!restoring && !active) || busy || pollError) return;
     let current = true;
-    const timer = setTimeout(() => {
-      request<TimetablePlanResponse>("readTimetablePlan", plan.id)
-        .then((result) => {
-          if (!current) return;
-          setPlan(result);
-          reportPlan(result);
-        })
-        .catch((e) => {
-          if (!current) return;
-          const previous = background.current;
-          background.current = undefined;
-          setPollFailed(true);
-          pollNotice.current = notifyOperationFailure(e, `cập nhật trạng thái phương án #${plan.id} (${scope})`, {
-            operation: previous?.operation, key: `timetable.poll:${plan.id}`,
-          });
-        });
-    }, 2500);
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const result = await request<TimetablePlanResponse>(
+            "readTimetablePlan",
+            planId,
+          );
+          if (!current || working.current) return;
+          if (result.semesterId !== semesterId || result.id !== planId) {
+            setPlanId(null);
+            return;
+          }
+          setTracked(result);
+          if (result.state === "APPLIED") {
+            setAdditional(null);
+            refreshOfficial((n) => n + 1);
+          }
+        } catch (error) {
+          if (!current || working.current) return;
+          if (error instanceof ApiError && error.status === 404) {
+            setPlanId(null);
+            return;
+          }
+          setPollError(failureNotice(error, "tải trạng thái phương án").title);
+        }
+      },
+      restoring ? 0 : 2500,
+    );
     return () => {
       current = false;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     };
-  }, [plan, active, busy, pollFailed, request, scope]);
-  async function run(action: string, work: (operation: ReturnType<typeof beginOperation>) => Promise<void>) {
-    if (busy) return;
-    const operation = beginOperation(`Đang ${action} (${scope})…`);
+  }, [
+    request,
+    semesterId,
+    planId,
+    plan,
+    restoring,
+    active,
+    busy,
+    pollError,
+    setPlanId,
+    setAdditional,
+  ]);
+
+  async function run(
+    action: string,
+    work: (operation: ReturnType<typeof beginOperation>) => Promise<void>,
+  ) {
+    if (working.current) return;
+    working.current = true;
     setBusy(true);
-    setErrorDetails([]);
+    const operation = beginOperation(`Đang ${action}…`);
     try {
       await work(operation);
-    } catch (e) {
-      let details: string[] | undefined;
-      if (e instanceof ApiError && e.errors.length) {
-        const labels = new Map<string, Promise<string>>();
-        details = await Promise.all(
-          e.errors.map(async (detail) => {
-            const subject = /^subjects\[(\d+)\]/.exec(detail.field);
-            const moduleClass = /^moduleClasses\[(\d+)\]/.exec(detail.field);
-            const id = subject?.[1] ?? moduleClass?.[1];
-            if (!id) return detail.message;
-            const key = (subject ? "subject:" : "class:") + id;
-            if (!labels.has(key)) {
-              labels.set(
-                key,
-                (subject
-                  ? request<{ subjectCode: string; subjectName: string }>(
-                      "subjectGet",
-                      Number(id),
-                    ).then(
-                      (item) => `${item.subjectCode} — ${item.subjectName}`,
-                    )
-                  : request<{
-                      moduleClassCode: string;
-                      subjectName: string | null;
-                    }>("moduleClassGet", Number(id)).then((item) =>
-                      [item.moduleClassCode, item.subjectName]
-                        .filter(Boolean)
-                        .join(" — "),
-                    )
-                ).catch(() =>
-                  subject ? `Học phần #${id}` : `Lớp học phần #${id}`,
-                ),
-              );
-            }
-            return `${await labels.get(key)} · ${detail.message}`;
-          }),
-        );
-        if (mounted.current) setErrorDetails(details);
-      }
-      notifyOperationFailure(e, `${action} (${scope})`, { operation, details });
+    } catch (error) {
+      notifyOperationFailure(error, action, { operation });
     } finally {
+      working.current = false;
       setBusy(false);
     }
   }
-  function reportPlan(result: TimetablePlanResponse, fallback?: ReturnType<typeof beginOperation>) {
-    const tracked = background.current?.id === result.id ? background.current : undefined;
-    const operation = tracked?.operation ?? fallback;
-    if (!operation) return;
-    if (tracked && fallback && fallback !== operation) fallback.cancel();
-    const notice = timetablePlanNotice(result);
-    if (activePlanStates.has(result.state)) {
-      if (!mounted.current) {
-        operation.finish(notice.message, "info", notice.title);
-        return;
-      }
-      if (tracked?.state === result.state) return;
-      background.current = { id: result.id, state: result.state, operation };
-      operation.pending(notice.title, notice.message);
-    } else {
-      background.current = undefined;
-      operation.finish(notice.message, notice.tone, notice.title, { details: result.violations });
-      if (result.state === "FAILED") logFrontendEvent("timetableFailure");
+
+  function track(result: TimetablePlanResponse) {
+    if (result.semesterId !== semesterId)
+      throw new UserActionError("Phương án thuộc kỳ học khác.");
+    // Keep the server receipt even if the operator switched semesters during the request.
+    writeStorage(planKey, result.id);
+    setTracked(result);
+    setPlanId(result.id);
+    setPollError("");
+    if (result.state === "APPLIED") {
+      writeStorage(additionalKey, null);
+      setAdditional(null);
+      refreshOfficial((n) => n + 1);
     }
   }
 
-  function update(result: TimetablePlanResponse) {
-    if (result.semesterId !== semesterId) return false;
-    if (!mounted.current) return true;
-    if (background.current && background.current.id !== result.id) {
-      background.current.operation.cancel();
-      background.current = undefined;
-    }
-    if (pollNotice.current) removeNotification(pollNotice.current);
-    setPollFailed(false);
-    setPlan(result);
-    setPlanId(String(result.id));
-    onPlanReady?.();
-    return true;
+  function requireSchedulingWindow() {
+    if (!canScheduleSemester(semester, today()))
+      throw new UserActionError("Kỳ học đã tới hạn đăng ký hoặc đã khóa.");
   }
-  function publication(withdraw: boolean) {
-    setDialog({
-      title: withdraw
-        ? "Thu hồi công bố lớp học phần?"
-        : "Công bố lớp học phần?",
-      body: withdraw
-        ? "Các lớp đang mở trong kỳ đã chọn sẽ được thu hồi công bố."
-        : "Tất cả lớp đủ điều kiện trong kỳ đã chọn sẽ được công bố để sinh viên đăng ký.",
-      confirm: withdraw ? "Thu hồi công bố" : "Công bố lớp",
-      action: () =>
-        run(withdraw ? "thu hồi công bố lớp học phần" : "công bố lớp học phần", async (operation) => {
-          const result = await request<ModuleClassPublicationResponse>(
-            withdraw ? "withdrawClasses" : "publishClasses",
-            semesterId,
-            { selectAll: true },
-          );
-          const count = result.changedClassCount;
-          operation.finish(
-            count > 0
-              ? `Đã ${withdraw ? "thu hồi công bố" : "công bố"} ${count} lớp học phần trong ${scope}.`
-              : `Không có lớp học phần nào thay đổi trạng thái trong ${scope}.`,
-            count > 0 ? "success" : "info",
-          );
-          if (mounted.current) onChanged?.();
-        }),
+
+  function start() {
+    void run("gửi yêu cầu xếp lịch", async (operation) => {
+      requireSchedulingWindow();
+      const body: CreateTimetablePlanRequest =
+        additional === null ? {} : { additionalSubjects: additional };
+      const result = await request<TimetablePlanResponse>(
+        "createTimetablePlan",
+        semesterId,
+        body,
+      );
+      track(result);
+      operation.finish(`Đã tiếp nhận phương án #${result.id}.`, "success");
     });
   }
-  return (
-    <Card
-      title={
-        mode === "planning"
-          ? "Xếp lịch học"
-          : mode === "publication"
-            ? "Công bố đăng ký"
-            : "Xếp lịch và công bố lớp học phần"
+
+  function stop(current: TimetablePlanResponse) {
+    void run("dừng xếp lịch", async (operation) => {
+      const result = await request<TimetablePlanResponse>(
+        "stopTimetablePlan",
+        current.id,
+      );
+      track(result);
+      operation.finish(timetablePlanNotice(result).title, "info");
+    });
+  }
+
+  function apply(current: TimetablePlanResponse) {
+    void run("áp dụng lịch", async (operation) => {
+      requireSchedulingWindow();
+      try {
+        const body: ApplyTimetablePlanRequest = {
+          expectedRevision: current.revision,
+        };
+        const result = await request<TimetablePlanResponse>(
+          "applyTimetablePlan",
+          current.id,
+          body,
+        );
+        track(result);
+        if (result.state !== "APPLIED")
+          throw new UserActionError("Phương án chưa được xác nhận áp dụng.");
+        operation.finish("Đã áp dụng lịch.", "success");
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.status === 409 &&
+          error.code === 4336
+        ) {
+          const latest = await request<TimetablePlanResponse>(
+            "readTimetablePlan",
+            current.id,
+          );
+          if (
+            latest.revision === current.revision &&
+            latest.state !== "APPLIED"
+          ) {
+            setPlanId(null);
+            setTracked(undefined);
+            refreshOfficial((n) => n + 1);
+            throw new UserActionError(
+              "Dữ liệu xếp lịch đã thay đổi. Hãy chạy lại để tạo phương án mới.",
+            );
+          }
+          track(latest);
+          if (latest.state === "APPLIED") {
+            operation.finish("Lịch đã được áp dụng.", "success");
+            return;
+          }
+        }
+        throw error;
       }
-    >
-      <fieldset disabled={busy}>
-        {mode !== "publication" && (
-          <>
-            <div className="planning-actions">
-              <div
-                className="planning-switch"
-                role="group"
-                aria-label="Thao tác phương án"
-              >
-                <button
-                  type="button"
-                  aria-pressed={!openExisting}
-                  onClick={() => setOpenExisting(false)}
-                >
-                  <CalendarPlus size={17} />
-                  Tạo mới
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={openExisting}
-                  onClick={() => setOpenExisting(true)}
-                >
-                  <FolderOpen size={17} />
-                  Mở phương án
-                </button>
-              </div>
-              {!openExisting ? (
-                <div className="planning-controls">
-                  <details>
-                    <summary>
-                      <Pin size={15} />
-                      Giữ lịch lớp đã xếp
-                      <ChevronDown size={14} />
-                    </summary>
-                    <label>
-                      ID lớp giữ nguyên (phân cách bằng dấu phẩy){" "}
-                      <input
-                        value={pinned}
-                        onChange={(e) => setPinned(e.target.value)}
-                      />
-                    </label>
-                  </details>
-                  <button
-                    className="btn primary"
-                    disabled={active}
-                    onClick={() => {
-                      const ids = pinned.trim() ? pinned.split(",").map((id) => Number(id.trim())) : [];
-                      if (ids.some((id) => !Number.isSafeInteger(id) || id < 1)) {
-                        announce("ID lớp phải là số nguyên dương.", "warning", "Hãy kiểm tra lớp cần giữ nguyên");
-                        return;
-                      }
-                      void run("gửi yêu cầu xếp lịch", async (operation) => {
-                        const result = await request<TimetablePlanResponse>(
-                          "createTimetablePlan", semesterId, { pinnedModuleClassIds: [...new Set(ids)] },
-                        );
-                        update(result);
-                        reportPlan(result, operation);
-                      });
-                    }}
-                  >
-                    Tạo phương án
-                  </button>
-                </div>
-              ) : (
-                <div className="planning-controls">
-                  <label>
-                    ID phương án{" "}
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={planId}
-                      onChange={(e) => setPlanId(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    className="btn"
-                    disabled={
-                      !Number.isSafeInteger(Number(planId)) ||
-                      Number(planId) < 1
-                    }
-                    onClick={() =>
-                      void run("tải phương án", async (operation) => {
-                        const result = await request<TimetablePlanResponse>("readTimetablePlan", Number(planId));
-                        if (!mounted.current) {
-                          operation.cancel();
-                          return;
-                        }
-                        if (!update(result)) {
-                          operation.finish("Phương án thuộc kỳ học khác. Hãy chọn đúng kỳ để xem.", "warning");
-                          return;
-                        }
-                        if (activePlanStates.has(result.state)) reportPlan(result, operation);
-                        else operation.cancel();
-                      })
-                    }
-                  >
-                    Tải phương án
-                  </button>
-                </div>
-              )}
-            </div>
-            {plan && (
+    });
+  }
+
+  function publish(ids: number[]) {
+    void run("mở đăng ký", async (operation) => {
+      if (!canPublishSemester(semester, today()))
+        throw new UserActionError(
+          "Kỳ học đã khóa hoặc đã qua ngày kết thúc đăng ký.",
+        );
+      const body: ModuleClassPublicationRequest = { moduleClassIds: ids };
+      const result = await request<ModuleClassPublicationResponse>(
+        "publishClasses",
+        semesterId,
+        body,
+      );
+      refreshOfficial((n) => n + 1);
+      operation.finish(
+        `Đã mở đăng ký cho ${result.changedClassCount} lớp học phần.`,
+        "success",
+      );
+    });
+  }
+
+  const timetable = official?.data;
+  const officialOutOfDate = !!(official?.pending || official?.error);
+  const awaitingAppliedTimetable =
+    officialOutOfDate &&
+    plan?.state === "APPLIED" &&
+    timetable?.appliedPlanId !== plan.id;
+  const stageBusy = busy || officialOutOfDate;
+  const classes = timetable?.moduleClasses ?? [];
+  const scheduled = classes.filter((item) => item.schedules.length > 0);
+  const hasOfficial = !!timetable?.appliedPlanId || scheduled.length > 0;
+  const pending = pendingPublication(classes, plan);
+  const registrationOpen = classes.some((item) => item.status === "OPEN");
+  const additionalCount =
+    additional?.reduce((count, item) => count + item.additionalClassCount, 0) ??
+    0;
+  const preview = !!plan && (plan.state === "FEASIBLE" || plan.canApply);
+  const step =
+    !timetable || active || restoring
+      ? 0
+      : !canSchedule || plan?.state === "APPLIED"
+        ? 2
+        : preview
+          ? 1
+          : !plan && additional === null && hasOfficial
+            ? 2
+            : 0;
+  const stepComplete =
+    step === 2 &&
+    !officialOutOfDate &&
+    (hasOfficial || registrationOpen) &&
+    (!pending.length || !canPublish);
+  const showSupplement =
+    !!timetable &&
+    step === 0 &&
+    additional !== null &&
+    canSchedule &&
+    !active &&
+    !restoring;
+  const registrationLabel =
+    registrationOpen && day <= semester.registrationEnd
+      ? day < semester.registrationStart
+        ? "Chờ đến ngày đăng ký"
+        : "Đang nhận đăng ký"
+      : undefined;
+
+  return (
+    <div>
+      <TimetableProgress step={step} complete={stepComplete} />
+      {(!timetable || official?.error) && (
+        <Card>
+          <DataStatus
+            error={official?.error}
+            variant="table"
+            rows={4}
+            columns={5}
+          />
+          {official?.error && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => refreshOfficial((n) => n + 1)}
+            >
+              Tải lại lịch
+            </button>
+          )}
+        </Card>
+      )}
+      {timetable && step === 0 && (
+        <Card
+          title={
+            active ? (
               <>
-                <div
-                  className={`plan-outcome ${plan.canApply || plan.state === "APPLIED" ? "is-ready" : plan.violations.length ? "is-warning" : ""}`}
+                Đang xếp lịch
+                <span className="timetable-running-dots" aria-hidden="true">
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              </>
+            ) : restoring ? (
+              "Đang khôi phục tiến trình xếp lịch"
+            ) : (
+              "Xếp lịch tự động"
+            )
+          }
+        >
+          {!active && !restoring && (
+            <p>
+              {showSupplement
+                ? additionalCount > 0
+                  ? `${additionalCount} lớp bổ sung sẽ được đưa vào lượt xếp tiếp theo.`
+                  : "Nhập số lớp học phần cần bổ sung trước khi xếp lịch."
+                : "Hệ thống dùng gợi ý mở lớp của kỳ để tìm phương án."}
+            </p>
+          )}
+          {plan && (
+            <>
+              <p role="status" className="timetable-plan-status">
+                <StatusBadge
+                  status={plan.state}
+                  label={
+                    plan.state === "FAILED" ? "Xếp lịch thất bại" : undefined
+                  }
+                />
+                <span>Phương án #{plan.id}</span>
+              </p>
+              {!!plan.violations.length && (
+                <ul className="timetable-violations">
+                  {plan.violations.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          {restoring && !pollError && <DataStatus />}
+          {pollError && <p role="alert">{pollError}</p>}
+          <div className="timetable-stage-actions timetable-scheduling-actions">
+            {pollError && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => setPollError("")}
+              >
+                Tải lại trạng thái
+              </button>
+            )}
+            {active && plan && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || plan.state === "STOP_REQUESTED"}
+                onClick={() => stop(plan)}
+              >
+                Dừng
+              </button>
+            )}
+            {canSchedule && !active && !restoring && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={
+                  stageBusy ||
+                  (showSupplement &&
+                    additionalCount === 0 &&
+                    !classes.some((item) => item.status === "UNSCHEDULED"))
+                }
+                onClick={start}
+              >
+                Xếp lịch tự động
+              </button>
+            )}
+            {showSupplement && (
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={stageBusy}
+                  onClick={() => setDialog("existing")}
                 >
-                  <div className="plan-outcome-heading">
-                    {plan.violations.length ? (
-                      <Info size={23} aria-hidden="true" />
-                    ) : (
-                      <CalendarPlus size={23} aria-hidden="true" />
-                    )}
-                    <div>
-                      <small>
-                        Phương án #{plan.id} · Phiên bản {plan.revision}
-                        {pollFailed && " · Dữ liệu lần đọc trước"}
-                      </small>
-                      <h3 role="status">
-                        <StatusBadge
-                          status={plan.state}
-                          label={plan.state === "FAILED" ? "Xếp lịch thất bại" : undefined}
-                        />
-                      </h3>
-                    </div>
-                  </div>
-                  {!!plan.violations.length && (
-                    <div className="plan-issues">
-                      <strong>
-                        Cần kiểm tra {plan.violations.length} điều kiện
-                      </strong>
-                      <ul>
-                        {plan.violations.map((item, i) => (
-                          <li key={i}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-                <div className="management-toolbar">
-                  <button
-                    className="btn"
-                    disabled={!active || plan.state === "STOP_REQUESTED"}
-                    onClick={() =>
-                      void run("gửi yêu cầu dừng xếp lịch", async (operation) => {
-                        const result = await request<TimetablePlanResponse>("stopTimetablePlan", plan.id);
-                        update(result);
-                        reportPlan(result, operation);
-                      })
-                    }
-                  >
-                    Dừng xếp lịch
-                  </button>
-                  <button
-                    className="btn primary"
-                    disabled={!plan.canApply || pollFailed}
-                    onClick={() => {
-                      setDialog({
-                        title: "Áp dụng thời khóa biểu?",
-                        body: `Lịch học, giảng viên và phòng học trong phương án #${plan.id} sẽ được lưu thành thời khóa biểu chính thức của kỳ đã chọn.`,
-                        confirm: "Áp dụng lịch",
-                        action: () =>
-                          run("áp dụng lịch chính thức", async (operation) => {
-                            const result = await request<TimetablePlanResponse>(
-                              "applyTimetablePlan", plan.id, { expectedRevision: plan.revision },
-                            );
-                            update(result);
-                            if (result.state === "APPLIED") {
-                              reportPlan(result, operation);
-                              if (mounted.current) onChanged?.();
-                            } else {
-                              operation.finish("Chưa có xác nhận lịch chính thức đã được áp dụng.", "warning");
-                            }
-                          }),
-                      });
-                    }}
-                  >
-                    Áp dụng
-                  </button>
-                  {plan.state === "APPLIED" && onContinue && (
-                    <button
-                      className="btn primary"
-                      type="button"
-                      onClick={onContinue}
-                    >
-                      Tiếp tục công bố đăng ký →
-                    </button>
-                  )}
-                </div>
-                {pollFailed && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void run("cập nhật trạng thái xếp lịch", async (operation) => {
-                      const result = await request<TimetablePlanResponse>("readTimetablePlan", plan.id);
-                      if (!mounted.current) operation.cancel();
-                      else {
-                        update(result);
-                        reportPlan(result, operation);
-                      }
-                    })}
-                  >
-                    Cập nhật trạng thái phương án
-                  </button>
-                )}
-                {plan.allocation && (
-                  <details className="plan-allocation">
-                    <summary>
-                      Xem {plan.allocation.sessions.length} buổi trong phương án
-                      để duyệt
-                    </summary>
-                    <DataTable
-                      headers={["Mã lớp", "Ngày", "Ca", "Giảng viên", "Phòng"]}
-                      rows={plan.allocation.sessions.map((row) => ({
-                        id: `${row.moduleClassId}-${row.sessionIndex}`,
-                        cells: [
-                          row.moduleClassCode,
-                          row.date,
-                          row.shift,
-                          row.lecturerName,
-                          row.roomCode,
-                        ],
-                      }))}
-                    />
-                  </details>
-                )}
+                  Các lớp đã xếp
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={stageBusy}
+                  onClick={() => setDialog("additional")}
+                >
+                  Tạo lớp học phần mới
+                </button>
               </>
             )}
-          </>
-        )}
-        {mode !== "planning" && (
-          <div className="publication-actions">
-            <div className="publication-main">
-              <span className="publication-icon">
-                <Megaphone size={22} aria-hidden="true" />
-              </span>
-              <div>
-                <strong>Lớp đã xếp lịch</strong>
-                <p>
-                  Công bố các lớp đủ điều kiện để sinh viên đăng ký trong kỳ đã
-                  chọn.
-                </p>
-              </div>
-              <button
-                className="btn primary"
-                onClick={() => publication(false)}
-              >
-                Công bố lớp
-              </button>
-            </div>
-            <div className="publication-secondary">
-              <span>Lớp đang mở đăng ký</span>
-              <button className="btn" onClick={() => publication(true)}>
-                <RotateCcw size={15} aria-hidden="true" /> Thu hồi công bố
-              </button>
-            </div>
           </div>
-        )}
-      </fieldset>
-      {!!errorDetails.length && (
-        <details className="plan-issues">
-          <summary>Chi tiết lớp và học phần cần kiểm tra</summary>
-          <ul>
-            {Array.from(new Set(errorDetails)).map((detail) => <li key={detail}>{detail}</li>)}
-          </ul>
-        </details>
+        </Card>
       )}
-    </Card>
+      {step === 1 && plan && (
+        <Card
+          title="Xem trước phương án"
+          action={
+            <button
+              type="button"
+              className="btn primary"
+              disabled={stageBusy || !plan.canApply}
+              onClick={() => apply(plan)}
+            >
+              Áp dụng lịch
+            </button>
+          }
+        >
+          <p>
+            Lớp dự kiến và lịch học sẽ được lưu khi áp dụng phương án #{plan.id}
+            .
+          </p>
+          {!!plan.violations.length && (
+            <ul className="timetable-violations">
+              {plan.violations.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+          )}
+          <TimetablePreview
+            key={`${plan.id}:${plan.revision}`}
+            plan={plan}
+            classes={classes}
+          />
+        </Card>
+      )}
+      {step === 2 && (
+        <Card
+          title="Lịch chính thức"
+          action={
+            <div className="timetable-stage-actions">
+              {canPublish && !!pending.length && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={stageBusy}
+                  onClick={() => publish(pending.map((item) => item.id))}
+                >
+                  Mở đăng ký
+                </button>
+              )}
+              {canSchedule && hasOfficial && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={stageBusy}
+                  onClick={() => {
+                    setAdditional([]);
+                    setPlanId(null);
+                    setTracked(undefined);
+                  }}
+                >
+                  Xếp lịch lại
+                </button>
+              )}
+            </div>
+          }
+        >
+          {registrationLabel && (
+            <p className="timetable-plan-status" role="status">
+              <StatusBadge
+                label={registrationLabel}
+                tone={day < semester.registrationStart ? "info" : "success"}
+              />
+              <span>
+                {displaySemesterDate(semester.registrationStart)} –{" "}
+                {displaySemesterDate(semester.registrationEnd)}
+              </span>
+            </p>
+          )}
+          {canSchedule && hasOfficial && (
+            <p className="semester-planning-note">
+              Mở đăng ký rồi vẫn có thể xếp lịch lại để thêm lớp học phần. Bạn
+              chỉ có thể xếp lịch lại trước ngày bắt đầu đăng ký.
+            </p>
+          )}
+          {awaitingAppliedTimetable ? (
+            official?.pending && <DataStatus />
+          ) : (
+            <OfficialTimetableLists classes={scheduled} pending={pending} />
+          )}
+        </Card>
+      )}
+      {dialog === "existing" && showSupplement && (
+        <ExistingTimetableDialog
+          classes={scheduled}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === "additional" && showSupplement && (
+        <AdditionalClassesDialog
+          classes={classes}
+          additional={additional}
+          onClose={() => setDialog(undefined)}
+          onSave={(value) => {
+            setAdditional(value);
+            setDialog(undefined);
+          }}
+        />
+      )}
+    </div>
   );
 }

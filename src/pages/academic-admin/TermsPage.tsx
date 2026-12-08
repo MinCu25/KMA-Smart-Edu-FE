@@ -1,8 +1,12 @@
 import {
+  semesterCreationDates,
+  semesterCreationNotice,
   semesterFormName,
+  semesterStartNotice,
   validateSemesterFields,
 } from "../../utils/semesterValidation";
 import { useAcademic, today } from "../../context/AcademicContext";
+import { useVietnamDay } from "../../hooks/useVietnamDay";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
 import {
@@ -10,13 +14,18 @@ import {
   str,
   type Field,
 } from "../../components/academic-admin/AcademicUI";
+import { SemesterCreateAction } from "../../components/academic-admin/SemesterCreateAction";
 import type { SemesterResponse } from "../../types/dto";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { validDate } from "../../utils/timetable";
 export default function TermsPage() {
   const a = useAcademic(),
     m = useManagement(),
     { setDialog, notify, notifyError } = useUI();
   const close = () => setDialog(null);
+  const day = useVietnamDay();
+  const creation = semesterCreationDates(a.terms);
+  const creationBlocked = creation && day < creation.earliestCreationDate;
   function edit(t?: SemesterResponse) {
     const related = a.data.classes.filter(
       (c) => c.semesterCode === t?.semesterCode,
@@ -102,6 +111,12 @@ export default function TermsPage() {
             );
             for (const [key, messages] of Object.entries(rules))
               e[key] = [...(e[key] ?? []), ...messages];
+            if (!t && creation) {
+              if (today() < creation.earliestCreationDate)
+                e._form = [semesterCreationNotice(creation.earliestCreationDate)];
+              if (validDate(start) && start < creation.minimumStartDate)
+                (e.startDate ??= []).push(semesterStartNotice(creation.minimumStartDate));
+            }
             if (
               t &&
               related.some((c) => c.status !== "CANCELLED") &&
@@ -162,9 +177,12 @@ export default function TermsPage() {
             Thời gian đăng ký của kỳ và công bố từng lớp là hai điều kiện riêng.
           </p>
         </div>
-        <button className="btn primary" onClick={() => edit()}>
-          Thêm kỳ học
-        </button>
+        <SemesterCreateAction
+          availableFrom={
+            creationBlocked ? creation.earliestCreationDate : undefined
+          }
+          onCreate={() => edit()}
+        />
       </div>
       <section className="card">
         <div className="table-scroll">

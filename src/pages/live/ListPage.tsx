@@ -5,12 +5,13 @@ import {
 import { removeNotification } from "../../utils/notifications";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { catalog, names, type Row, type Action } from "./catalog";
 import { readAllPages, useLiveRequest } from "./client";
 import { ActionForm, fieldType, show } from "./ActionForm";
 import { Detail, Pager } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
+import { SemesterCreateAction } from "../../components/academic-admin/SemesterCreateAction";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { FormSkeleton, TableSkeleton } from "../../components/common/Skeleton";
@@ -18,7 +19,11 @@ import type {
   LecturerDetailResponse,
   LecturerSimpleResponse,
   PageResponse,
+  SemesterResponse,
 } from "../../services/api/backendContract";
+import { useVietnamDay } from "../../hooks/useVietnamDay";
+import { semesterCreationDates } from "../../utils/semesterValidation";
+import { useLiveData } from "./LiveData";
 import { closePortalDialog } from "../../utils/closePortalDialog";
 import { getStatus, usageStatusLabel } from "../../utils/statusLabels";
 import "./directory-filters.css";
@@ -157,6 +162,27 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
     [detailError, setDetailError] = useState("");
   const [detailRevision, retryDetail] = useState(0);
   const [formBusy, setFormBusy] = useState(false);
+  const day = useVietnamDay();
+  const [creationRevision, refreshCreation] = useState(0);
+  const [serverCreationDate, setServerCreationDate] = useState<string>();
+  const loadLatestSemester = useCallback(async () => {
+    const result = await request<PageResponse<SemesterResponse>>(
+      "semestersSearch", undefined, undefined, new URLSearchParams({ page: "0", size: "1" }),
+    );
+    return semesterCreationDates(result.content) ?? null;
+  }, [request]);
+  // The API sorts by startDate descending. This lookup is independent of the table filters.
+  const creation = useLiveData(page === "terms" ? loadLatestSemester : undefined, creationRevision);
+  const earliestCreationDate = serverCreationDate ?? creation?.data?.earliestCreationDate;
+  const creationBlocked = !!earliestCreationDate && day < earliestCreationDate;
+  const semesterCreation = {
+    earliestCreationDate,
+    minimumStartDate: creation?.data?.minimumStartDate,
+    onRejected(date?: string) {
+      if (date) setServerCreationDate(date);
+      refreshCreation((n) => n + 1);
+    },
+  };
   const noticeScope = useRef({ index, query });
   noticeScope.current = { index, query };
   const [classScope, setClassScope] = useState({ majorId: "", cohortId: "" });
@@ -271,6 +297,10 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
     closePortalDialog(dialog.current, clearDialog);
   }
   async function refreshAfterAction() {
+    if (page === "terms") {
+      setServerCreationDate(undefined);
+      refreshCreation((n) => n + 1);
+    }
     try {
       let loaded = await fetchList();
       if (index && index >= loaded.totalPages) {
@@ -327,15 +357,21 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
           <h1>{headings[page][0]}</h1>
           {headings[page][1] && <p>{headings[page][1]}</p>}
         </div>
-        {s.create && (
-          <button className="btn primary" onClick={() => setAction(s.create)}>
-            {page === "admin"
-              ? "Thêm mới sinh viên"
-              : page === "terms"
-                ? "Thêm kỳ học"
-                : s.create.title}
-          </button>
-        )}
+        {s.create &&
+          (page === "terms" ? (
+            <SemesterCreateAction
+              availableFrom={creationBlocked ? earliestCreationDate : undefined}
+              disabled={creation?.data === undefined}
+              onCreate={() => setAction(s.create)}
+            />
+          ) : (
+            <button
+              className="btn primary"
+              onClick={() => setAction(s.create)}
+            >
+              {page === "admin" ? "Thêm mới sinh viên" : s.create.title}
+            </button>
+          ))}
         {page === "classes" && (
           <button
             className="btn primary"
@@ -358,6 +394,14 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               : "card"
         }
       >
+        {page === "terms" && creation?.error && (
+          <p role="alert">
+            {creation.error}{" "}
+            <button type="button" className="btn" onClick={() => refreshCreation((n) => n + 1)}>
+              Tải lại kỳ gần nhất
+            </button>
+          </p>
+        )}
         {page === "admin" && scopes.error && (
           <p role="alert">
             {scopes.error}{" "}
@@ -668,6 +712,7 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
               row={row}
               cancel={close}
               done={refreshAfterAction}
+              semesterCreation={action.op === "semesterCreate" ? semesterCreation : undefined}
             />
           ) : (
             <>

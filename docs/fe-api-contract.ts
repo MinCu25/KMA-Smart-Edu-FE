@@ -815,12 +815,15 @@ export interface EnrollmentRegistrationOptionsResponse {
 
 // Scheduling — phương án nháp và lịch chính thức; không chứa đăng ký hoặc phân bổ sinh viên.
 export interface CreateTimetablePlanRequest {
-  pinnedModuleClassIds?: ID[]; // Bỏ dùng []; không nhận null; giữ toàn bộ lịch và giảng viên của lớp đã có lịch chính thức.
+  pinnedModuleClassIds?: ID[]; // Trường tương thích. Gửi {} để BE tự giữ tất cả lớp có lịch chính thức.
+  additionalSubjects?: TimetableAdditionalSubjectRequest[] | null; // Lần đầu bỏ field để BE lấy gợi ý; lượt sau gửi số lớp bổ sung.
 }
+export interface TimetableAdditionalSubjectRequest { subjectId: ID; additionalClassCount: number; }
 export interface ApplyTimetablePlanRequest { expectedRevision: number; }
 export interface TimetableSubjectPhaseResponse { subjectId: ID; subjectCode: string; phase: 1 | 2; }
 export interface TimetableSessionResponse {
-  moduleClassId: ID;
+  moduleClassId: Nullable<ID>; // Null với lớp dự kiến chưa được lưu.
+  draftClassId: Nullable<ID>; // Khóa dương dùng trong phương án; null với lớp đã lưu.
   moduleClassCode: string;
   sessionIndex: number;
   lecturerId: Nullable<ID>;
@@ -853,7 +856,16 @@ export interface TimetablePlanResponse {
   allocation: Nullable<TimetableAllocationResponse>;
   createdAt: LocalDateTime;
   updatedAt: LocalDateTime;
+  moduleClassIdsToSchedule: ID[]; // ID thật của lớp được xếp. Sau áp dụng, dùng để mở đăng ký đúng nhóm lớp.
   canApply: boolean; // Còn phải đối chiếu revision và dữ liệu hiện tại tại bước apply.
+  draftModuleClasses: DraftTimetableModuleClassResponse[]; // Dùng xem trước; rỗng sau khi đã áp dụng.
+}
+export interface DraftTimetableModuleClassResponse {
+  draftClassId: ID;
+  moduleClassCode: string;
+  subjectId: ID;
+  subjectCode: string;
+  maxCapacity: number;
 }
 export interface TimetableResponse {
   semesterId: ID;
