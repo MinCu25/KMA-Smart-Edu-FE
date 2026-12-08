@@ -1396,7 +1396,7 @@ for (const choices of [
   };
   const advisorBody = await advisorStream(
     { ...streamedArgs, ...choices, studentId: 123, context: { exam: true } },
-    withAdvisorToken, advisorSignal,
+    "student-token", advisorSignal,
   );
   const advisorFrames = [];
   for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
@@ -1411,7 +1411,7 @@ for (const choices of [
 globalThis.fetch = async () => { throw new Error("Không được gửi lựa chọn không hợp lệ."); };
 for (const [field, value] of [["model", ""], ["model", 42], ["think", "false"]] as const) {
   await assert.rejects(
-    advisorStream({ ...streamedArgs, [field]: value }, withAdvisorToken, advisorSignal),
+    advisorStream({ ...streamedArgs, [field]: value }, "student-token", advisorSignal),
     (error: unknown) => error instanceof ApiError && error.code === 1001 && error.errors[0]?.field === field,
   );
 }

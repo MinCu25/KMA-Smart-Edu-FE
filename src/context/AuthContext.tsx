@@ -26,7 +26,8 @@ import {
   type ReactNode,
 } from "react";
 import { createEduApi } from "../services/api/eduApi";
-import { ApiError, apiRequest, backendEnabled } from "../services/api/httpClient";
+import { apiRequest, backendEnabled } from "../services/api/httpClient";
+import { ApiError, isBearerFailure } from "../services/api/apiFailure";
 import { API_URLS, type RefreshTokenResponse } from "../services/api/apiContract";
 import type { LoginResponse } from "../types/dto";
 import { createSessionStore } from "./sessionStore";
@@ -35,12 +36,10 @@ import { announce, removeNotification } from "../utils/notifications";
 import { failureNotice } from "../utils/operationFeedback";
 import { logFrontendEvent, logOperationFailure } from "../utils/logger";
 
-function isBearerFailure(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status === 401 && (error.code === 4000 || error.code === 4009);
-}
+const sessionExpiredMessage = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
 
 function staleSession() {
-  return new ApiError("Phiên đăng nhập không còn hiệu lực.", undefined, undefined, [], undefined, "session");
+  return new ApiError(sessionExpiredMessage, undefined, undefined, [], undefined, "session");
 }
 
 function useAuthState() {
@@ -55,16 +54,16 @@ function useAuthState() {
   const { getSession, setSession, subscribe } = store;
   const session = useSyncExternalStore(subscribe, getSession, getSession);
   const sessionUser = session?.user;
-  const seenExpiry = useRef(store.getExpiryRevision());
+  const expiryRevision = store.getExpiryRevision();
+  const seenExpiry = useRef(expiryRevision);
   useEffect(() => {
-    const revision = store.getExpiryRevision();
-    if (revision === seenExpiry.current) return;
-    seenExpiry.current = revision;
-    if (!session) announce("Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.", "warning", undefined, {
+    if (expiryRevision === seenExpiry.current) return;
+    seenExpiry.current = expiryRevision;
+    if (!session) announce(sessionExpiredMessage, "warning", undefined, {
       key: "auth.sessionExpired",
       persistent: true,
     });
-  }, [session, store]);
+  }, [session, expiryRevision]);
 
   const expireSession = useCallback((previous: LoginResponse, cause?: unknown) => {
     if (getSession() !== previous) return;
@@ -80,6 +79,10 @@ function useAuthState() {
     if (store.pendingRefresh?.session === current)
       return store.pendingRefresh.promise;
     if (current !== previous) return current;
+    if (typeof previous.refreshToken !== "string" || !previous.refreshToken.trim()) {
+      expireSession(previous);
+      throw staleSession();
+    }
 
     const promise = (async () => {
       try {
@@ -95,9 +98,13 @@ function useAuthState() {
         setSession(next);
         return next;
       } catch (error) {
-        // A lost response may already have rotated the token.
-        expireSession(previous, error);
-        throw staleSession();
+        if (getSession() !== previous) throw staleSession();
+        if (isBearerFailure(error)) {
+          expireSession(previous, error);
+          throw staleSession();
+        }
+        if (error instanceof ApiError) logOperationFailure(error);
+        throw error;
       } finally {
         if (store.pendingRefresh?.session === previous) store.pendingRefresh = null;
       }
@@ -119,24 +126,11 @@ function useAuthState() {
       return await request(active);
     } catch (error) {
       if (!backendEnabled || !isBearerFailure(error)) throw error;
-      const latest = getSession();
-      if (!latest || latest.user !== active.user) throw staleSession();
-      if (latest === active && error.code !== 4009) {
-        expireSession(active, error);
-        throw staleSession();
-      }
-      const renewed = latest !== active ? latest : await refreshSession(active);
-      try {
-        if (getSession() !== renewed)
-          throw staleSession();
-        return await request(renewed);
-      } catch (retryError) {
-        if (!isBearerFailure(retryError)) throw retryError;
-        expireSession(renewed, retryError);
-        throw staleSession();
-      }
+      const renewed = await refreshSession(active);
+      if (getSession() !== renewed) throw staleSession();
+      return request(renewed);
     }
-  }, [getSession, refreshSession, sessionUser, expireSession, store]);
+  }, [getSession, refreshSession, sessionUser, store]);
 
   const withAccessToken = useCallback(<T,>(request: (token: string) => Promise<T>) =>
     withSession(active => request(active.accessToken)), [withSession]);
@@ -309,7 +303,10 @@ function useAuthState() {
   return {
     api,
     clearSession,
+    expiryRevision,
+    refreshSession,
     withAccessToken,
+    withSession,
     provisionAccounts,
     session,
     role,

@@ -573,6 +573,7 @@ export function createLiveAdvisor({
     active = turn;
     setBusy(true);
     scroll();
+    let authInterrupted = false;
     turn.stream = bridge.start(
       "stream",
       {
@@ -583,7 +584,17 @@ export function createLiveAdvisor({
       },
       (frame) => {
         const envelope = frame.data;
-        if (active !== turn || turn.stopInitiated) return;
+        if (active !== turn) return;
+        if (frame.event === "agent.error" && frame.data.data.code === 4000) {
+          authInterrupted = true;
+          conclude(turn, { suppressed: true });
+          if (!turn.stopInitiated && !prompt.value) {
+            prompt.value = raw;
+            prompt.dispatchEvent(new Event("input"));
+          }
+          return;
+        }
+        if (turn.stopInitiated) return;
         if (
           !turn.requestId &&
           frame.event === "agent.started" &&
@@ -659,6 +670,10 @@ export function createLiveAdvisor({
       }
     } catch (caught) {
       const error = getAdvisorFailure(caught);
+      if (authInterrupted) {
+        advisorFailureToast(toast, error);
+        return;
+      }
       if (active !== turn || turn.stopInitiated) return;
       if (error.suppressed) {
         conclude(turn, error);
@@ -690,11 +705,13 @@ export function createLiveAdvisor({
       }
       conclude(
         turn,
-        requestId || error.code === 4612
+        error.code === 4612
           ? unknownTurn
           : {
               title: error.title || unknownTurn.title,
-              message,
+              message: requestId && error.message
+                ? `${message} ${unknownTurn.message}`
+                : message,
               tone: error.tone || "error",
             },
       );

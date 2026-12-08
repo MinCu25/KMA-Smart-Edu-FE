@@ -225,29 +225,57 @@ function prerequisiteCard(result: PrerequisiteImpactResponse) {
 }
 
 function examCard(exam: MinimumExamScoreResponse) {
+  const { gradeThresholds } = exam;
+  if (Array.isArray(gradeThresholds) && gradeThresholds.length) {
+    const rows = [...gradeThresholds]
+      .sort((first, second) => second.targetMinimumScore10 - first.targetMinimumScore10)
+      .map((threshold) => [
+        threshold.targetGradeLetter,
+        formatAdvisorScore(threshold.targetMinimumScore10),
+        threshold.reachable
+          ? formatAdvisorScore(threshold.minimumExamScore)
+          : "Chưa thể đạt kể cả khi thi 10",
+        threshold.reachable ? formatAdvisorScore(threshold.minimumExamScoreTwoDecimals) : "—",
+      ]);
+    return resultCard(
+      "Điểm thi tối thiểu theo từng mức điểm chữ",
+      "calc",
+      `<div class="result-body" data-advisor-reveal>
+        ${metrics([
+          ["TP1", formatAdvisorScore(exam.componentScore1)],
+          ["TP2", formatAdvisorScore(exam.componentScore2)],
+          ["Điểm quá trình", formatAdvisorScore(exam.processScore)],
+        ])}
+        ${table(["Điểm chữ", "Ngưỡng hệ 10", "Điểm thi tối thiểu", "Nếu nhập 2 chữ số thập phân"], rows)}
+      </div>`,
+    );
+  }
+
   const courseResult = (score: number | null, letter: string | null) =>
     [formatAdvisorScore(score), letter].filter(Boolean).join(" · ");
-  const result =
-    exam.minimumExamScore == null
-      ? exam.maximumCourseScore10 == null
-        ? ""
-        : `<p>Tổng kết cao nhất: ${esc(courseResult(exam.maximumCourseScore10, exam.maximumGradeLetter))}</p>`
-      : `<p><strong>Điểm thi tối thiểu: ${formatAdvisorScore(exam.minimumExamScore)}</strong>
-        ${exam.minimumExamScoreTwoDecimals == null ? "" : `· Nhập hai chữ số: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}`}</p>
-      ${exam.achievedCourseScore10 == null ? "" : `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>`}`;
+  const solved = exam.minimumExamScore != null;
+  const summary = solved || exam.maximumCourseScore10 != null
+    ? `<div class="advisor-score-flow" data-advisor-reveal aria-label="Quá trình, kết quả và mục tiêu">
+        <div><small>Quá trình</small><strong>${formatAdvisorScore(exam.processScore)}</strong></div>
+        <span aria-hidden="true">→</span>
+        ${solved
+          ? `<div><small>Thi tối thiểu</small><strong>${formatAdvisorScore(exam.minimumExamScore)}</strong></div>`
+          : `<div><small>Tổng kết cao nhất khi thi 10</small><strong>${esc(courseResult(exam.maximumCourseScore10, exam.maximumGradeLetter))}</strong></div>`}
+        <span aria-hidden="true">→</span>
+        <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
+      </div>`
+    : "";
   return resultCard(
     "Điểm thi tối thiểu",
     "calc",
-    `<div class="result-body" data-advisor-reveal><p data-advisor-reveal>${esc(exam.message)}</p>
-      <div class="advisor-score-flow" data-advisor-reveal aria-label="Quá trình, điểm thi cần đạt và mục tiêu">
-        <div><small>Quá trình</small><strong>${formatAdvisorScore(exam.processScore)}</strong></div>
-        <span aria-hidden="true">→</span>
-        <div><small>Thi tối thiểu</small><strong>${formatAdvisorScore(exam.minimumExamScore)}</strong></div>
-        <span aria-hidden="true">→</span>
-        <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
-      </div>
+    `<div class="result-body" data-advisor-reveal>
+      ${exam.subjectName ? `<p data-advisor-reveal><strong>${esc(exam.subjectName)}</strong></p>` : ""}
+      <p data-advisor-reveal>${esc(exam.message)}</p>
+      ${summary}
       <details class="live-result-details" data-advisor-reveal><summary>Chi tiết điểm và cách nhập</summary>
-        <p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>${result}
+        <p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>
+        ${solved && exam.minimumExamScoreTwoDecimals != null ? `<p>Nếu nhập 2 chữ số thập phân: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}</p>` : ""}
+        ${solved && exam.achievedCourseScore10 != null ? `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>` : ""}
       </details></div>`,
   );
 }

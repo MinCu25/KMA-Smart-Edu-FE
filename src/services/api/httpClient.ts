@@ -5,6 +5,7 @@ import {
   ApiError,
   classifyHttpFailure,
   formatApiFailure,
+  isBearerFailure,
   requestContext,
 } from "./apiFailure";
 
@@ -86,11 +87,7 @@ async function request<T>(
     error.message = formatApiFailure(error);
     // Lỗi xác thực Bearer do luồng phiên xử lý sau khi thử refresh theo contract.
     if (
-      !(
-        accessToken &&
-        error.status === 401 &&
-        (error.code === 4000 || error.code === 4009)
-      ) &&
+      !(accessToken && isBearerFailure(error)) &&
       context.operation !== "refresh"
     )
       logOperationFailure(error);

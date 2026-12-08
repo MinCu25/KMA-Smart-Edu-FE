@@ -1,7 +1,7 @@
 import { PageErrorBoundary } from "../components/common/PageErrorBoundary";
 import { backendEnabled, ApiError } from "../services/api/httpClient";
 import { LiveAccountPage } from "../pages/auth/LiveAccountPage";
-import { roleHome, passwordPage } from "../config/navigation";
+import { loginHash, roleHome, passwordPage } from "../config/navigation";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useUI } from "../context/UIContext";
@@ -40,7 +40,8 @@ export default function App() {
       : raw;
     return Object.hasOwn(pageRoles, value) ? (value as Page) : "register";
   };
-  const { logged, logout, role, session } = useAuth();
+  const { expiryRevision, logged, logout, role, session } = useAuth();
+  const seenExpiry = useRef(expiryRevision);
   const [page, setPage] = useState<Page>(readPage);
   const [pageLoading, setPageLoading] = useState(true);
   const [showHome, setShowHome] = useState(!logged);
@@ -87,6 +88,11 @@ export default function App() {
         : page;
   const atHome = !logged || (showHome && !session?.requirePasswordChange);
   useEffect(() => dismissLoadingNotifications(), [activePage, atHome]);
+  useLayoutEffect(() => {
+    if (expiryRevision === seenExpiry.current) return;
+    seenExpiry.current = expiryRevision;
+    if (!logged) window.history.replaceState(null, "", loginHash);
+  }, [expiryRevision, logged]);
   useLayoutEffect(() => {
     if (atHome) return;
     const viewport = root.current?.querySelector(".academic-body");

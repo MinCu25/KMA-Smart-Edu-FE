@@ -119,7 +119,9 @@ export function advisorTerminalOutcome(
           }
         : {
             title: "Trợ lý chưa hoàn tất lượt trả lời",
-            message: "Hãy kiểm tra hội thoại trước khi tiếp tục.",
+            message: code === 4605
+              ? "Dịch vụ AI chưa hoàn tất yêu cầu."
+              : "Hãy kiểm tra hội thoại trước khi tiếp tục.",
             tone: "error",
           };
   }

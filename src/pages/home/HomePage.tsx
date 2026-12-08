@@ -8,7 +8,7 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
-import { roleHome, roleNames } from "../../config/navigation";
+import { loginHash, roleHome, roleNames } from "../../config/navigation";
 import { brandLogo } from "../../config/branding";
 import { useAuth } from "../../context/AuthContext";
 import { useUI } from "../../context/UIContext";
@@ -68,6 +68,12 @@ function HomeLogin({ onNavigate }: PageProps) {
   const submitting = useRef(false);
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== loginHash) return;
+    const username = usernameRef.current;
+    username?.scrollIntoView({ behavior: "instant", block: "center" });
+    username?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <>

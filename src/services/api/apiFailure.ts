@@ -82,6 +82,11 @@ export class ApiError extends Error {
   }
 }
 
+export function isBearerFailure(error: unknown) {
+  return error instanceof ApiError && error.status === 401 &&
+    (error.code === 4000 || error.code === 4009);
+}
+
 const businessMessages: Record<number, string> = {
   1001: "Dữ liệu chưa hợp lệ. Hãy kiểm tra các trường được đánh dấu.",
   1002: "Yêu cầu thiếu thông tin bắt buộc.",

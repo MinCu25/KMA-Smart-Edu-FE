@@ -1,5 +1,6 @@
 import { API_URLS, type AdvisorChatRequest, type AdvisorSseEvent, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
-import { ApiError, apiEventStream, apiRequest } from "./httpClient";
+import { apiEventStream, apiRequest } from "./httpClient";
+import { ApiError, isBearerFailure } from "./apiFailure";
 import { failureNotice } from "../../utils/operationFeedback";
 
 type WithAccessToken = <T>(request: (token: string) => Promise<T>) => Promise<T>;
@@ -96,7 +97,7 @@ export async function advisorRequest(
 
 export async function advisorStream(
   args: Record<string, unknown>,
-  withAccessToken: WithAccessToken,
+  accessToken: string,
   signal: AbortSignal,
 ) {
   const { message, model, think } = args;
@@ -121,12 +122,10 @@ export async function advisorStream(
     model,
     think,
   };
-  return withAccessToken((token) =>
-    apiEventStream(
-      API_URLS.ai.streamChat,
-      { method: "POST", body: JSON.stringify(body), signal },
-      token,
-    ),
+  return apiEventStream(
+    API_URLS.ai.streamChat,
+    { method: "POST", body: JSON.stringify(body), signal },
+    accessToken,
   );
 }
 
@@ -163,7 +162,11 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
   let data: string[] = [];
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read().catch((error: unknown) => {
+        if (error instanceof TypeError)
+          throw new ApiError("", undefined, undefined, [], undefined, "network");
+        throw error;
+      });
       buffer += decoder.decode(value, { stream: !done });
       let offset = 0;
       for (const match of buffer.matchAll(/([^\r\n]*)(\r\n|\n|\r(?!\n))/g)) {
@@ -214,6 +217,9 @@ const advisorActions: Record<string, string> = {
 export function advisorBridgeError(error: unknown, operation = "") {
   const notice = failureNotice(error, advisorActions[operation] ?? "hoàn tất yêu cầu trợ lý");
   if (!(error instanceof ApiError)) return notice;
+  if (isBearerFailure(error)) {
+    return { ...notice, message: "Yêu cầu trợ lý chưa được xác thực. Vui lòng thử lại." };
+  }
   const requestId = error.code === 4612
     ? error.errors.find(({ field, message }) => field === "requestId" && uuidPattern.test(message))?.message
     : undefined;

@@ -1097,7 +1097,7 @@ export interface AdvisorChatConfigResponse {
 }
 // Quick Tool chỉ điền vào composer; người dùng thay các dấu ... trước khi gửi qua chat thường.
 export const MINIMUM_EXAM_SCORE_PROMPT =
-  "Môn ... có điểm TP1 là ... và điểm TP2 là ... thì muốn đạt điểm ... tôi cần được ít nhất bao nhiêu điểm thi kết thúc học phần ?";
+  "TP1 là ..., TP2 là ..., tôi cần thi bao nhiêu để đạt từng mức điểm chữ?";
 // Body chỉ nhận các field của AdvisorChatRequest. Danh tính luôn lấy từ JWT.
 // Công cụ được BE cấp cho model; thiếu đầu vào có thể hỏi rõ, thiếu capability/kết quả thì nêu giới hạn.
 // Prompt hướng dẫn chỉ gọi tool cần thiết; FE không giả định số lượng/thứ tự tool hoặc luôn có payload hồ sơ.
@@ -1231,21 +1231,29 @@ export type MinimumExamScoreStatus = "SOLVED" | "UNREACHABLE" | "NEEDS_CLARIFICA
 export interface CourseGradeScaleResponse {
   bands: { minimumScore: number; letter: string; grade4: number }[];
 }
+export interface MinimumExamScoreGradeThreshold {
+  targetGradeLetter: string;
+  targetMinimumScore10: number;
+  reachable: boolean;
+  minimumExamScore: Nullable<number>;
+  minimumExamScoreTwoDecimals: Nullable<number>; // Dùng để hiển thị mốc an toàn với hai chữ số.
+}
 export interface MinimumExamScoreResponse {
   status: MinimumExamScoreStatus;
-  subjectName: Nullable<string>; // Nhãn do người dùng nhập, không yêu cầu đang đăng ký môn hoặc có kỳ hiện tại.
+  subjectName?: Nullable<string>; // Tên môn chỉ có thể xuất hiện trong payload lịch sử cũ.
   componentScore1: Nullable<number>;
   componentScore2: Nullable<number>; // Điểm nhập thử từ message; 0 khác chưa nhập.
   processScore: Nullable<number>;
   targetGradeLetter: Nullable<string>; // Từ mức này trở lên, không phải đúng một khoảng điểm chữ.
   targetMinimumScore10: Nullable<number>;
-  minimumExamScore: Nullable<number>; // Bước 0,001; chỉ có khi SOLVED.
+  minimumExamScore: Nullable<number>; // Điểm thi theo bước 0,001 khi giải một mốc điểm chữ.
   minimumExamScoreTwoDecimals: Nullable<number>; // Làm tròn lên an toàn nếu UI chỉ nhập hai chữ số.
   achievedCourseScore10: Nullable<number>;
   achievedGradeLetter: Nullable<string>;
   maximumCourseScore10: Nullable<number>; // Tổng kết khi thi 10; chứng minh UNREACHABLE nếu vẫn dưới mục tiêu.
   maximumGradeLetter: Nullable<string>;
-  gradeScale: Nullable<CourseGradeScaleResponse>; // Thang thực dùng khi tính; mục tiêu điểm chữ tra ngưỡng minimumScore của từng nhãn.
+  gradeScale: Nullable<CourseGradeScaleResponse>; // Thang Enrollment tại thời điểm tính.
+  gradeThresholds?: Nullable<MinimumExamScoreGradeThreshold[]>; // Có bảng khi người dùng chỉ nhập TP1 và TP2.
   calculatedAt: LocalDateTime;
   message: string;
 }
@@ -1378,7 +1386,7 @@ export interface AdvisorEventPayloads {
   "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }
     | { prerequisiteImpact: PrerequisiteImpactResponse } | { examScore: MinimumExamScoreResponse }
     | { academicProgress: AcademicProgressResponse } | { graduationGoal: GraduationGoalResponse };
-  "text.delta": { delta: string };
+  "text.delta": { delta: string }; // Backend hậu kiểm văn bản và trích dẫn trước khi phát.
   "agent.completed": ChatResponse; // Hiện kết quả bên dưới text đã stream, dùng content khi chưa có text xem trước.
   "agent.cancelled": { reason: string };
   "agent.limit_reached": { reason: string };
@@ -1464,7 +1472,10 @@ export interface KnowledgeSourceResponse {
   chunkCount: number;
 }
 // POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
-// Lỗi sau khi mở SSE đi qua terminal event; agent.error có code 4609 yêu cầu tải lại hội thoại trước khi gửi lại.
+// HTTP 401/4000 hoặc 401/4009 trước SSE và agent.error với data.code = 4000 đều đi qua luồng xác thực chung.
+// Dùng cặp token hiện tại và tối đa một lần refresh đồng thời. Sau khi SSE bắt đầu, để người dùng chủ động gửi lại.
+// Nếu refresh xác nhận phiên đã hết hoặc bị thu hồi, đóng stream, xóa thông tin đăng nhập và chuyển tới route đăng nhập.
+// agent.error có data.code = 4609 yêu cầu tải lại hội thoại trước khi gửi lại.
 
 // URL đã gồm /api/v1; query và HTTP method theo API_SPECIFICATION.md.
 const API_BASE_PATH = "/api/v1";
@@ -1488,7 +1499,7 @@ export const API_URLS = {
     whatIfPreview: API_BASE_PATH + "/ai/what-if/preview", // POST GpaSimulationRequest, không gọi model.
     whatIfAnalyze: API_BASE_PATH + "/ai/what-if/analyze", // POST cùng request, một nhận xét AI tạm; không dùng SSE.
     chatConfig: API_BASE_PATH + "/ai/chat/config", // GET danh sách model local có tool calling.
-    streamChat: API_BASE_PATH + "/ai/chat/stream",
+    streamChat: API_BASE_PATH + "/ai/chat/stream", // SSE có timeout tối đa 900 giây. Xem API_SPECIFICATION.md mục 11.
     chatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId),
     cancelChatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId) + "/cancel",
     // AiChatSessionController đọc/tìm, đổi tên, ghim và xóa hội thoại; gửi tiếp qua streamChat với cùng sessionId.

@@ -20,7 +20,7 @@ import "./advisor-page.css";
 
 export default function AdvisorPage({ onNavigate }: PageProps) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const { session, withAccessToken } = useAuth();
+  const { refreshSession, session, withAccessToken, withSession } = useAuth();
   const { notify } = useUI();
   const request = useLiveRequest();
   useEffect(() => {
@@ -104,11 +104,25 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       }
       try {
         if (data.operation === "stream") {
-          const stream = await advisorStream({ ...data.args }, withAccessToken, signal);
-          for await (const frame of readAdvisorFrames(stream)) {
-            reply({ frame });
-            if (["agent.completed", "agent.cancelled", "agent.error", "agent.limit_reached"].includes(frame.event)) break;
+          // Chỉ bọc bước mở stream để giới hạn việc gửi lại câu hỏi.
+          const { stream, active } = await withSession(async (active) => ({
+            stream: await advisorStream({ ...data.args }, active.accessToken, signal),
+            active,
+          }));
+          let authInterrupted = false;
+          for await (const event of readAdvisorFrames(stream)) {
+            reply({ frame: event });
+            if (event.event === "agent.error") {
+              authInterrupted = event.data.data.code === 4000;
+              break;
+            }
+            if (
+              event.event === "agent.completed" ||
+              event.event === "agent.cancelled" ||
+              event.event === "agent.limit_reached"
+            ) break;
           }
+          if (authInterrupted) await refreshSession(active);
           reply({ done: true });
         } else {
           reply({ done: true, result: await advisorRequest({ operation: data.operation, args: { ...data.args } }, withAccessToken, signal) });
@@ -125,7 +139,7 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       window.removeEventListener("message", relay);
       requests.forEach((request) => request.abort());
     };
-  }, [withAccessToken]);
+  }, [refreshSession, withAccessToken, withSession]);
 
   return (
     <section className="student-advisor-page" aria-label="EduGPT">

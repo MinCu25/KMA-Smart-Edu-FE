@@ -8,6 +8,11 @@ import type {
 } from "../../../services/api/advisorProtocol";
 import { reportAdvisorDiagnostic } from "./feedback";
 
+// BE dành tối đa 900 giây cho lượt AI. FE chừa thêm thời gian nhận phản hồi.
+const AI_RESPONSE_TIMEOUT_MS = 905_000;
+const STREAM_IDLE_TIMEOUT_MS = 95_000;
+const REQUEST_TIMEOUT_MS = 20_000;
+
 export type AdvisorPending<Result> = {
   promise: Promise<Result>;
   abort: () => void;
@@ -75,7 +80,9 @@ export function createAdvisorBridge() {
     }
     const promise = new Promise<AdvisorBridgeOperations[K][1]>(
       (resolve, reject) => {
-        const timeoutMs = operation === "stream" || operation === "analyze" ? 95000 : 20000;
+        const timeoutMs = operation === "stream" || operation === "analyze"
+          ? AI_RESPONSE_TIMEOUT_MS
+          : REQUEST_TIMEOUT_MS;
         const expire = () => {
             const entry = pending.get(id);
             if (!entry) return;
@@ -109,7 +116,7 @@ export function createAdvisorBridge() {
           onActivity: operation === "stream" ? () => {
             // Heartbeat xác nhận SSE vẫn hoạt động trong lúc chờ Ollama hoặc hậu kiểm.
             clearTimeout(timeout);
-            timeout = setTimeout(expire, timeoutMs);
+            timeout = setTimeout(expire, STREAM_IDLE_TIMEOUT_MS);
           } : undefined,
           finish(error, result) {
             clearTimeout(timeout);

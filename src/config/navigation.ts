@@ -1,5 +1,7 @@
 import { backendEnabled } from "../services/api/httpClient";
 import type { NavigationItem } from "../types/navigation";
+export const loginHash = "#access";
+
 export const studentNavigation: NavigationItem[] = [
   { id: "academic", label: "Học vụ cá nhân" },
   { id: "register", label: "Đăng ký học phần" },

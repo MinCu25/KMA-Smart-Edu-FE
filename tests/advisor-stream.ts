@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
+import { MINIMUM_EXAM_SCORE_PROMPT, type MinimumExamScoreResponse } from "../docs/fe-api-contract";
+import type {
+  AdvisorAbortMessage,
+  AdvisorRequestMessage,
+  AdvisorResponseMessage,
+} from "../src/services/api/advisorProtocol";
 
 type AdvisorExports = Pick<
   typeof import("../src/pages/student/advisor/response"),
@@ -9,7 +15,8 @@ type AdvisorExports = Pick<
   Pick<
     typeof import("../src/pages/student/advisor/live-cards"),
     "createAdvisorSources" | "finish"
-  > & Pick<typeof import("../src/pages/student/advisor/scroll"), "createAdvisorScroll">;
+  > & Pick<typeof import("../src/pages/student/advisor/scroll"), "createAdvisorScroll">
+    & Pick<typeof import("../src/pages/student/advisor/bridge"), "createAdvisorBridge">;
 
 const {
   outputFiles: [compiled],
@@ -18,7 +25,8 @@ const {
     contents:
       'export { createAdvisorActivity } from "./src/pages/student/advisor/response.ts";' +
       'export { createAdvisorSources, finish } from "./src/pages/student/advisor/live-cards.ts";' +
-      'export { createAdvisorScroll } from "./src/pages/student/advisor/scroll.ts";',
+      'export { createAdvisorScroll } from "./src/pages/student/advisor/scroll.ts";' +
+      'export { createAdvisorBridge } from "./src/pages/student/advisor/bridge.ts";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -193,6 +201,14 @@ function setup() {
   >();
   let now = 0;
   let nextTimerId = 0;
+  const sentMessages: (AdvisorRequestMessage | AdvisorAbortMessage)[] = [];
+  const origin = "https://eduhub.test";
+  const parent = {
+    postMessage(message: AdvisorRequestMessage | AdvisorAbortMessage) {
+      sentMessages.push(message);
+    },
+  };
+  let receiveMessage: ((event: unknown) => void) | undefined;
   function schedule(callback: () => void, delay: number, recurring = false) {
     const timerId = ++nextTimerId;
     timers.set(timerId, { callback, at: now + delay, recurring, delay });
@@ -200,6 +216,13 @@ function setup() {
   }
   const advisor = runInNewContext(compiled.text + "\nmodule.exports", {
     module: { exports: {} },
+    window: {
+      parent,
+      location: { origin },
+      addEventListener(_type: string, listener: (event: unknown) => void) {
+        receiveMessage = listener;
+      },
+    },
     document: {
       createTextNode: (data: string) => new TestText(data),
       createElement: (tag: string) =>
@@ -240,6 +263,15 @@ function setup() {
     createActivity,
     createScroll: (messages: TestElement, button: TestElement) =>
       advisor.createAdvisorScroll(messages as unknown as HTMLElement, button as unknown as HTMLElement),
+    createBridge: advisor.createAdvisorBridge,
+    sentMessages,
+    respond(message: Omit<AdvisorResponseMessage, "type">) {
+      receiveMessage?.({
+        source: parent,
+        origin,
+        data: { type: "eduhub:advisor-response", ...message },
+      });
+    },
     finish: advisor.finish,
     get timerCount() {
       return timers.size;
@@ -709,6 +741,139 @@ assert.equal(ordered.container.children[1], intro);
 assert.doesNotMatch(extras.innerHTML, /Quy chế/);
 assert.match(extras.innerHTML, /data-copy="Mình sẽ kiểm tra 📚!/);
 
+const exam = {
+  status: "SOLVED",
+  componentScore1: 8,
+  componentScore2: 7,
+  processScore: 7.3,
+  targetGradeLetter: null,
+  targetMinimumScore10: null,
+  minimumExamScore: null,
+  minimumExamScoreTwoDecimals: null,
+  achievedCourseScore10: null,
+  achievedGradeLetter: null,
+  maximumCourseScore10: 9.2,
+  maximumGradeLetter: "A",
+  gradeScale: null,
+  calculatedAt: "2026-12-08T10:30:00",
+  message: "Điểm thi tối thiểu từ TP1 và TP2.",
+} satisfies MinimumExamScoreResponse;
+
+function renderExam(examScore: MinimumExamScoreResponse, live = false) {
+  const result = new TestElement("div");
+  const prose = new TestElement("div");
+  ordered.finish(
+    {
+      querySelector: (selector: string) => selector === ".extras" ? result : prose,
+    } as unknown as HTMLElement,
+    {
+      content: examScore.message,
+      payload: { type: "eduhub.advisor.message", schemaVersion: 3, examScore },
+    },
+    live ? { streamedText: examScore.message } : {},
+  );
+  return result.innerHTML;
+}
+
+const gradeThresholds = [
+  { targetGradeLetter: "F", targetMinimumScore10: 0, reachable: true, minimumExamScore: 0, minimumExamScoreTwoDecimals: 0 },
+  { targetGradeLetter: "A+", targetMinimumScore10: 9.5, reachable: false, minimumExamScore: null, minimumExamScoreTwoDecimals: null },
+  { targetGradeLetter: "A", targetMinimumScore10: 8.5, reachable: true, minimumExamScore: 8.943, minimumExamScoreTwoDecimals: 8.95 },
+];
+const examTable = renderExam({ ...exam, gradeThresholds }, true);
+assert.equal(renderExam({ ...exam, gradeThresholds }), examTable);
+assert.match(examTable, /<small>Điểm quá trình<\/small><strong>7\.30<\/strong>/);
+assert.match(examTable, /<td>A\+<\/td><td>9\.50<\/td><td>Chưa thể đạt kể cả khi thi 10<\/td><td>—<\/td>/);
+assert.match(examTable, /<td>A<\/td><td>8\.50<\/td><td>8\.943<\/td><td>8\.95<\/td>/);
+assert.match(examTable, /<td>F<\/td><td>0\.00<\/td><td>0\.00<\/td><td>0\.00<\/td>/);
+assert.deepEqual(
+  Array.from(examTable.matchAll(/<tr data-advisor-reveal><td>([^<]*)/g), ([, grade]) => grade),
+  ["A+", "A", "F"],
+);
+assert.equal(gradeThresholds[0].targetGradeLetter, "F");
+
+const singleExam = {
+  ...exam,
+  subjectName: "Toán <rời rạc>",
+  targetGradeLetter: "A",
+  targetMinimumScore10: 8.5,
+  minimumExamScore: 8.943,
+  minimumExamScoreTwoDecimals: 8.95,
+};
+const singleExamMarkup = renderExam(singleExam);
+assert.match(singleExamMarkup, /Toán &lt;rời rạc&gt;/);
+assert.match(singleExamMarkup, /<small>Thi tối thiểu<\/small><strong>8\.943<\/strong>/);
+assert.match(singleExamMarkup, /Nếu nhập 2 chữ số thập phân: 8\.95/);
+assert.doesNotMatch(singleExamMarkup, /<table>/);
+assert.match(
+  renderExam({ ...exam, status: "UNREACHABLE", targetGradeLetter: "A+", targetMinimumScore10: 9.5 }),
+  /Tổng kết cao nhất khi thi 10<\/small><strong>9\.20 · A<\/strong>/,
+);
+assert.match(
+  renderExam({ ...exam, status: "NEEDS_CLARIFICATION", maximumCourseScore10: null, message: "Hãy điền đủ điểm TP1 và TP2." }),
+  /Hãy điền đủ điểm TP1 và TP2\./,
+);
+assert.equal(MINIMUM_EXAM_SCORE_PROMPT, "TP1 là ..., TP2 là ..., tôi cần thi bao nhiêu để đạt từng mức điểm chữ?");
+
+const bridgeUnit = setup();
+bridgeUnit.activity.complete("");
+const bridge = bridgeUnit.createBridge();
+const shortRequest = bridge.start("sessions", { page: 0 });
+const stream = bridge.start("stream", {
+  clientRequestId: "11111111-2222-4333-8444-555555555555",
+  message: "Tính điểm thi",
+});
+const analysis = bridge.start("analyze", { snapshotRef: "snapshot", assumptions: [] });
+const shortTimeout = assert.rejects(shortRequest.promise, /hết thời gian chờ/);
+const streamTimeout = assert.rejects(stream.promise, /Máy chủ chưa trả lời/);
+const analysisTimeout = assert.rejects(analysis.promise, /hết thời gian chờ/);
+
+bridgeUnit.advanceTo(20_000);
+await shortTimeout;
+assert.equal(bridgeUnit.timerCount, 2);
+bridgeUnit.advanceTo(600_000);
+assert.equal(bridgeUnit.timerCount, 2);
+bridgeUnit.respond({
+  id: "2",
+  frame: {
+    event: "agent.started",
+    data: {
+      requestId: "11111111-2222-4333-8444-000000000000",
+      sessionId: null,
+      sequence: 1,
+      data: { clientRequestId: "11111111-2222-4333-8444-555555555555" },
+    },
+  },
+});
+bridgeUnit.advanceTo(690_000);
+bridgeUnit.respond({
+  id: "2",
+  frame: {
+    event: "agent.heartbeat",
+    data: {
+      requestId: "11111111-2222-4333-8444-000000000000",
+      sessionId: null,
+      sequence: 2,
+      data: {},
+    },
+  },
+});
+bridgeUnit.advanceTo(784_999);
+assert.equal(bridgeUnit.timerCount, 2);
+bridgeUnit.advanceTo(785_000);
+await streamTimeout;
+bridgeUnit.advanceTo(900_000);
+assert.equal(bridgeUnit.timerCount, 1);
+bridgeUnit.advanceTo(905_000);
+await analysisTimeout;
+assert.equal(bridgeUnit.timerCount, 0);
+assert.deepEqual(
+  bridgeUnit.sentMessages
+    .filter((message) => message.type === "eduhub:advisor-abort" && message.timeout)
+    .map(({ id }) => id),
+  ["1", "2", "3"],
+);
+
 console.log(
-  "PASS: Advisor streaming, tool lifecycle, Markdown, gated gradual results and scroll follow",
+  "PASS: Advisor streaming, exam grade thresholds, timeouts, tool lifecycle and scroll follow",
 );

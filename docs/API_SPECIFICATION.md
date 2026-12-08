@@ -4,7 +4,7 @@
 
 ## 1. Xác thực và quy ước chung
 
-**Trạng thái source hiện tại:** [SecurityConfig](../../src/main/java/com/eduhub/edu_hub/identity/infrastructure/config/SecurityConfig.java) dùng OAuth2 Resource Server với Nimbus HS256. POST /api/v1/auth/login, POST /api/v1/auth/refresh và OPTIONS không yêu cầu Bearer; refresh tự xác thực bằng refresh token trong body. POST change-password/logout yêu cầu JWT đã xác thực; các API /api/v1/** còn lại yêu cầu JWT thông thường (token_use=ACCESS). JWT first-login (token_use=PASSWORD_CHANGE) chỉ dùng hai API đổi mật khẩu/đăng xuất; gọi API nghiệp vụ trả 403/4006, bỏ token trả 401/4000. Phân quyền role áp dụng riêng quản trị SystemConfig (mục 12), các API danh sách lớp phục vụ xuất, chi tiết roster/xuất sinh viên tại mục 7.4 điểm quá trình tại mục 7.5 và điểm thi học phần tại mục 7.8; ma trận quyền chung vẫn hoãn. Ngoài /api/v1/** vẫn permitAll, bao gồm đường xử lý lỗi/hạ tầng.
+**Trạng thái source hiện tại:** [SecurityConfig](../../src/main/java/com/eduhub/identity/infrastructure/config/SecurityConfig.java) dùng OAuth2 Resource Server với Nimbus HS256. POST /api/v1/auth/login, POST /api/v1/auth/refresh và OPTIONS không yêu cầu Bearer; refresh tự xác thực bằng refresh token trong body. POST change-password/logout yêu cầu JWT đã xác thực; các API /api/v1/** còn lại yêu cầu JWT thông thường (token_use=ACCESS). JWT first-login (token_use=PASSWORD_CHANGE) chỉ dùng hai API đổi mật khẩu/đăng xuất; gọi API nghiệp vụ trả 403/4006, bỏ token trả 401/4000. Phân quyền role áp dụng riêng quản trị SystemConfig (mục 12), các API danh sách lớp phục vụ xuất, chi tiết roster/xuất sinh viên tại mục 7.4 điểm quá trình tại mục 7.5 và điểm thi học phần tại mục 7.8; ma trận quyền chung vẫn hoãn. Ngoài /api/v1/** vẫn permitAll, bao gồm đường xử lý lỗi/hạ tầng.
 
 Logout/change-password, admin/users, students/me, POST students/lecturers và PUT students/{id}/lecturers/{id} nhận Jwt từ SecurityContext qua AuthenticationPrincipal, không cắt header hoặc giải mã lại JWT. Các kiểm tra User/phiên DB là quy tắc riêng, không do JwtDecoder thực hiện. Service vẫn chặn principal null; GET/PATCH students/me, POST students/lecturers và PUT students/{id}/lecturers/{id} kiểm tra người thực hiện là User ACTIVE/chưa xóa/không khóa tạm, phiên đúng chủ sở hữu/chưa revoke/còn hạn qua IdentityFacade. PUT xác định hồ sơ đích bằng Student ID hoặc Lecturer ID trên URL, khác User ID của người thực hiện.
 
@@ -38,7 +38,7 @@ PageResponse gồm content, pageNumber, pageSize, totalElements, totalPages, **l
 
 ## 2. Identity
 
-Nguồn: [AuthController](../../src/main/java/com/eduhub/edu_hub/identity/api/controller/AuthController.java), [AdminUserController](../../src/main/java/com/eduhub/edu_hub/identity/api/controller/AdminUserController.java).
+Nguồn: [AuthController](../../src/main/java/com/eduhub/identity/api/controller/AuthController.java), [AdminUserController](../../src/main/java/com/eduhub/identity/api/controller/AdminUserController.java).
 
 Controller truyền trực tiếp request DTO và trả response DTO. Lỗi nghiệp vụ do IdentityAuthenticationException/IdentityAccountException biểu diễn; IdentityExceptionHandler trong api.exception xử lý cho các controller Identity. PasswordValidationException giữ errors theo field và trả 400/1001; controller không chứa ExceptionHandler. Các mã lỗi/JSON bên dưới không thay đổi do chuyển type Java.
 
@@ -108,7 +108,7 @@ FE mở màn quản trị bằng GET danh sách không bộ lọc, đổi bộ l
 
 ## 3. Sinh viên, hồ sơ cá nhân và giảng viên
 
-Nguồn: [AdminStudentController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/AdminStudentController.java), [StudentSelfController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/StudentSelfController.java), [AdminLecturerController](../../src/main/java/com/eduhub/edu_hub/people/api/controller/AdminLecturerController.java).
+Nguồn: [AdminStudentController](../../src/main/java/com/eduhub/people/api/controller/AdminStudentController.java), [StudentSelfController](../../src/main/java/com/eduhub/people/api/controller/StudentSelfController.java), [AdminLecturerController](../../src/main/java/com/eduhub/people/api/controller/AdminLecturerController.java).
 
 StudentSelfController dùng StudentSelfService.getMyProfile/updateMyProfile cho sinh viên xem/sửa hồ sơ của mình theo User ID đã xác thực. AdminStudentController đọc hồ sơ theo Student ID qua StudentApplicationService.findById và sửa qua StudentAdminUpdateService.updateStudentProfile. Request Java tương ứng là UpdateMyProfileRequest cho PATCH /me và UpdateStudentProfileRequest cho PUT theo ID; file TS giữ tên type UpdateMyStudentProfileRequest/UpdateStudentRequest để tương thích consumer hiện có, cùng cấu trúc JSON. Phân quyền role vẫn theo TODO(AUTHORIZATION) bên dưới.
 
@@ -263,7 +263,7 @@ Tạo SV đơn lẻ và tạo GV chỉ trả notificationStatus/notificationErro
 
 ## 4. Nhập học và lớp hành chính
 
-Luồng chính ở [AdmissionController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionController.java); bổ sung/sửa ở [AdmissionPlanAdjustmentController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionPlanAdjustmentController.java); tab mail ở [AdmissionNotificationController](../../src/main/java/com/eduhub/edu_hub/admission/api/controller/AdmissionNotificationController.java). AdmissionExceptionHandler bao phủ cả ba controller. Quy tắc/Excel ở [ADMISSION_WORKFLOW.md](../ADMISSION_WORKFLOW.md).
+Luồng chính ở [AdmissionController](../../src/main/java/com/eduhub/admission/api/controller/AdmissionController.java); bổ sung/sửa ở [AdmissionPlanAdjustmentController](../../src/main/java/com/eduhub/admission/api/controller/AdmissionPlanAdjustmentController.java); tab mail ở [AdmissionNotificationController](../../src/main/java/com/eduhub/admission/api/controller/AdmissionNotificationController.java). AdmissionExceptionHandler bao phủ cả ba controller. Quy tắc/Excel ở [ADMISSION_WORKFLOW.md](../ADMISSION_WORKFLOW.md).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -338,7 +338,7 @@ FAILED thô ở API cũ có thể còn retry; BE phân loại WAITING_RETRY/PERM
 
 ## 5. Học phần và tiên quyết
 
-Nguồn: [SubjectController](../../src/main/java/com/eduhub/edu_hub/curriculum/api/controller/SubjectController.java).
+Nguồn: [SubjectController](../../src/main/java/com/eduhub/curriculum/api/controller/SubjectController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -382,7 +382,7 @@ CurriculumCodePolicy (CTDT-CT-K8-CQ theo mapping) đã có validation/unit test 
 
 ## 6. Kỳ học
 
-Nguồn: [SemesterController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/SemesterController.java).
+Nguồn: [SemesterController](../../src/main/java/com/eduhub/scheduling/api/controller/SemesterController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -403,7 +403,7 @@ Search keyword mã/tên, status, page/size; trim/case-insensitive/escape wildcar
 
 ## 7. Lớp học phần
 
-Nguồn: [ModuleClassController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassController.java).
+Nguồn: [ModuleClassController](../../src/main/java/com/eduhub/scheduling/api/controller/ModuleClassController.java).
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -447,7 +447,7 @@ Bảng giờ học cố định dùng chung cho lịch chính thức và phươn
 
 ClassScheduleResponse và từng phần tử allocation.sessions có thêm startTime/endTime dạng chuỗi HH:mm theo giờ học tại Việt Nam, không gắn ngày hoặc offset và không chuyển sang UTC. ClassScheduleResponse có thêm shift (1–4). Lịch cũ chỉ được ánh xạ khi khoảng tiết khớp nguyên một ca; khoảng khác giữ nguyên tiết, trả shift/startTime/endTime=null. Buổi chẩn đoán chưa có ca hợp lệ cũng trả giờ null. Giờ được suy từ bảng ca khi dựng response, không lưu thêm cột giờ hoặc thay dữ liệu lịch/seed; ràng buộc xếp lịch vẫn tính theo ca/tiết.
 
-Nguồn: [TimetableController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/TimetableController.java). Mọi API dưới đây nhận Jwt qua AuthenticationPrincipal và kiểm tra User/phiên qua IdentityFacade, kể cả khi gọi service trực tiếp. TODO(AUTHORIZATION): chưa áp dụng ma trận quyền role. Không tạo Enrollment hoặc dùng nhu cầu giao nhau sinh viên để chấm điểm.
+Nguồn: [TimetableController](../../src/main/java/com/eduhub/scheduling/api/controller/TimetableController.java). Mọi API dưới đây nhận Jwt qua AuthenticationPrincipal và kiểm tra User/phiên qua IdentityFacade, kể cả khi gọi service trực tiếp. TODO(AUTHORIZATION): chưa áp dụng ma trận quyền role. Không tạo Enrollment hoặc dùng nhu cầu giao nhau sinh viên để chấm điểm.
 
 | Method | URL | Request / Data | HTTP |
 |---|---|---|---|
@@ -518,7 +518,7 @@ Mã lỗi mới: 4340 tập công bố/thu hồi không hợp lệ; 4341 khoản
 
 ### 7.4. Xem và xuất danh sách sinh viên từng lớp học phần
 
-Nguồn: [ModuleClassRosterController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/ModuleClassRosterController.java). Admin học vụ và giảng viên dùng chung API, service và mẫu XLSX. Chỉ xuất từng lớp, không có xuất danh sách các lớp của kỳ, xuất nền hoặc tác vụ chờ tải.
+Nguồn: [ModuleClassRosterController](../../src/main/java/com/eduhub/scheduling/api/controller/ModuleClassRosterController.java). Admin học vụ và giảng viên dùng chung API, service và mẫu XLSX. Chỉ xuất từng lớp, không có xuất danh sách các lớp của kỳ, xuất nền hoặc tác vụ chờ tải.
 
 | Method | URL | Request / Data |
 |---|---|---|
@@ -542,7 +542,7 @@ Application log xuất ghi actor User ID, thời điểm, lớp, kết quả GEN
 
 ### 7.5. Giảng viên nhập điểm quá trình
 
-Nguồn: [ProcessScoreController](../../src/main/java/com/eduhub/edu_hub/enrollment/api/controller/ProcessScoreController.java), ProcessScoreService. Chọn kỳ qua GET /semesters; danh sách lớp theo giảng viên dùng export-options ở mục 7.4, giữ URL cũ. Bảng điểm riêng chỉ lấy các lượt REGISTERED/chưa xóa của lớp CLOSED hoặc COMPLETED. Lớp COMPLETED chỉ hết lịch giảng dạy, không đồng nghĩa sinh viên đã đạt môn.
+Nguồn: [ProcessScoreController](../../src/main/java/com/eduhub/enrollment/api/controller/ProcessScoreController.java), ProcessScoreService. Chọn kỳ qua GET /semesters; danh sách lớp theo giảng viên dùng export-options ở mục 7.4, giữ URL cũ. Bảng điểm riêng chỉ lấy các lượt REGISTERED/chưa xóa của lớp CLOSED hoặc COMPLETED. Lớp COMPLETED chỉ hết lịch giảng dạy, không đồng nghĩa sinh viên đã đạt môn.
 
 | Method | URL | Request / Data |
 |---|---|---|
@@ -652,7 +652,7 @@ Import chỉ nhận XLSX không rỗng, tối đa 5 MB, một sheet, tối đa 1
 
 ## 8. Phòng học
 
-Nguồn: [RoomController](../../src/main/java/com/eduhub/edu_hub/scheduling/api/controller/RoomController.java). Constraint/trigger và seed chỉ mô tả tại DATABASE_DESIGN.md.
+Nguồn: [RoomController](../../src/main/java/com/eduhub/scheduling/api/controller/RoomController.java). Constraint/trigger và seed chỉ mô tả tại DATABASE_DESIGN.md.
 
 | Method | URL | Request | Data | HTTP |
 |---|---|---|---|---|
@@ -686,15 +686,15 @@ PATCH {status:INACTIVE} ngừng dùng, ACTIVE đưa lại; gửi trạng thái �
 
 ## 9. Mã lỗi và xử lý FE
 
-Nguồn đầy đủ: [ErrorCode](../../src/main/java/com/eduhub/edu_hub/shared/exception/ErrorCode.java). Bảng chỉ gồm mã liên quan contract hiện tại; enum có thể chứa mã chưa được REST dùng.
+Nguồn đầy đủ: [ErrorCode](../../src/main/java/com/eduhub/shared/exception/ErrorCode.java). Bảng chỉ gồm mã liên quan contract hiện tại; enum có thể chứa mã chưa được REST dùng.
 
 | HTTP | Code | Ý nghĩa / xử lý |
 |---|---|---|
 | 500 | 1000 | Lỗi hệ thống, không tự lặp thao tác ghi |
 | 400 | 1001 / 1002 | Dữ liệu không hợp lệ / thiếu tham số; errors có thể có hoặc không |
 | 405 / 404 | 1003 / 1004 | Sai method / endpoint không tồn tại |
-| 401 | 4000 | Token không hợp lệ khi endpoint thực sự kiểm tra; login lại |
-| 401 | 4009 | Bearer token hết hạn; xóa token ở FE, thông báo hết phiên và đăng nhập lại |
+| 401 | 4000 | Token, tài khoản hoặc phiên không hợp lệ. Kiểm tra cặp token hiện tại trước khi kết thúc đăng nhập. |
+| 401 | 4009 | Access token hết hạn. Thử làm mới phiên theo mục 2. |
 | 403 | 4001 | Quy tắc quyền, hiện còn chống tự khóa admin cuối cùng |
 | 403 | 4006 | JWT first-login gọi API nghiệp vụ; chuyển sang đổi mật khẩu hoặc đăng xuất |
 | 404 / 401 / 403 | 4002 / 4003 / 4004 | Không User / sai thông tin đăng nhập / tài khoản khóa; không xử lý 4003 như token hết hạn |
@@ -826,7 +826,7 @@ DELETE không nhận body, trả ApiResponse<Void> HTTP 200, không có data. Ch
 
 Đổi tên/ghim/xóa khóa chính phiên theo ID và chủ sở hữu trong transaction ghi ngắn, dùng cùng khóa với bước lưu lượt hỏi đáp. Nếu xóa commit trước bước lưu của Agent đang chạy, bước lưu trả agent.error code 4602 và không ghi thêm cặp tin nhắn/trích dẫn; nếu lượt đã lưu trước xóa thì dữ liệu vẫn được giữ nhưng phiên bị ẩn. DELETE không tự hủy call model đang chờ hoặc xóa registry/status runtime; muốn dừng sớm dùng API cancel hiện có. FE tải lại danh sách sau đổi tên/ghim/xóa để nhận đúng bộ lọc từ khóa và phân trang, bỏ phiên đang chọn nếu vừa xóa và bỏ event muộn của lượt cũ. TODO(AUDIT_LOG): chưa ghi audit database cho đổi tên/ghim/xóa. Unit test kiểm tra điều phối bằng mock, chưa xác nhận khóa/rollback/concurrency PostgreSQL thực tế.
 
-Nguồn bị vô hiệu hóa/xóa/hết hiệu lực: giữ nguyên content đã lưu, trả citation với sourceAvailable=false và snippet=null để FE đánh dấu nguồn không còn khả dụng. Citation legacy không có ID chunk cũng được đánh dấu như vậy. Memory RAG thuần chỉ nhận câu trả lời có đủ nguồn còn khả dụng; payload học vụ/câu hỏi làm rõ vẫn được giữ dù không có citation. Khi message kết hợp có nguồn mất hiệu lực, memory không nạp lại phần văn bản RAG đó; điều kiện GPA, phạm vi/môn tiên quyết, đầu vào điểm thi, diễn biến học tập và lựa chọn tự chọn tốt nghiệp được lấy riêng từ payload. Các context gần nhất được đọc độc lập theo chủ sở hữu ngoài cửa sổ recent messages, rồi gửi bản tóm tắt đầu vào/kết luận để tránh đưa cả đồ thị vào prompt; vẫn chịu trần token toàn prompt. Kết quả kỳ cũ đọc lại nguyên vẹn; phép phân tích tiên quyết/GPA mới luôn tải kỳ và dữ liệu hiện hành. Tính điểm thi giữ đầu vào nhập thử, đọc lại thang Enrollment mỗi lần, không coi số liệu history là điểm thật. Không tạo bảng kịch bản.
+Khi nguồn đã bị vô hiệu hóa, xóa hoặc hết hiệu lực, API lịch sử giữ nội dung và trả citation có `sourceAvailable=false` và `snippet=null`. Citation legacy thiếu ID chunk được đánh dấu tương tự. Adapter gửi tối đa 5 cặp hỏi–đáp mới nhất của đúng hội thoại theo thứ tự cũ đến mới, rồi gửi câu hỏi hiện tại. Cặp RAG thuần có nguồn mất hiệu lực hoặc thiếu nguồn bị loại khỏi prompt. Với câu trả lời kết hợp, phần học vụ có thể dùng tiếp từ payload đã xác minh. Các ngữ cảnh GPA, tiên quyết, điểm thi, tiến độ và tốt nghiệp cũng chỉ được lấy từ các cặp đã chọn. Khi hỏi tiếp ngoài phạm vi đó, trợ lý hỏi lại đầu vào cần thiết. Phép tính mới vẫn đọc quy tắc và dữ liệu hiện hành từ tool sở hữu.
 
 Có tin nhắn khác được ghi vào phiên trong lúc chờ Agent thì kết thúc qua agent.error với code 4609; FE tải lại hội thoại trước khi gửi lại tường minh. Transaction chỉ bao quanh đọc/lưu ngắn, không giữ suốt thời gian gọi model. Lượt bị lỗi/hủy/chạm giới hạn không lưu câu trả lời dở như đã hoàn tất.
 
@@ -850,11 +850,15 @@ Agent có bảy tool: `getAcademicProfile` không nhận arguments, đọc tổn
 
 Prompt hướng dẫn chỉ dùng capability cần cho yêu cầu hiện tại và dừng khi đủ căn cứ; quy tắc chung nằm trong system-prompt, cách xử lý riêng nằm trong mô tả tool/tham số. Phạm vi và giới hạn của chỉ dẫn ở [kiến trúc](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). FE hiển thị trace từ các lần thực thi thật, không giả định một số lượng/thứ tự tool cố định hoặc mọi câu trả lời đều có dữ liệu hồ sơ.
 
-Hai prompt chat và What-If yêu cầu mọi phần lời đáp hiển thị cho người dùng viết bằng tiếng Việt có dấu, kể cả khi câu hỏi/ngữ cảnh dùng hoặc yêu cầu ngôn ngữ khác. Quy tắc áp dụng cho content, câu hỏi làm rõ, thông báo giới hạn, gợi ý, academicComment và nhận xét popup. Khóa JSON, tên tool, identifier, enum/trạng thái, mã trích dẫn, tên môn/tên riêng và nhãn điểm chữ giữ nguyên theo nguồn. Mô tả tool/tham số gửi model dùng tiếng Anh; nhãn tiến trình displayMessage của SSE vẫn bằng tiếng Việt. Đây là yêu cầu trong prompt, chưa có kiểm tra ngôn ngữ đầu ra tại BE.
+Hai prompt chat và What-If yêu cầu mọi phần lời đáp hiển thị cho người dùng viết bằng tiếng Việt có dấu, kể cả khi câu hỏi/ngữ cảnh dùng hoặc yêu cầu ngôn ngữ khác. Quy tắc áp dụng cho câu trả lời, câu hỏi làm rõ, thông báo giới hạn, gợi ý, nhận xét tư vấn và nhận xét popup. Khóa JSON của tool, tên tool, identifier, enum/trạng thái, mã trích dẫn, tên môn/tên riêng và nhãn điểm chữ giữ nguyên theo nguồn. Mô tả tool/tham số gửi model dùng tiếng Anh; nhãn tiến trình displayMessage của SSE vẫn bằng tiếng Việt. Đây là yêu cầu trong prompt, chưa có kiểm tra ngôn ngữ đầu ra tại BE.
 
-Retrieval cosine lấy nguồn ACTIVE, còn hiệu lực, chưa xóa và chưa bị bản mới đến hiệu lực thay thế. Nguồn và chunk phải khớp model embedding được cấu hình, vector phải khớp số chiều. Các model chat dùng chung chỉ mục của model embedding này. Mặc định Top-K=3, ngưỡng=0,70; tối đa 5 chunk trong ngân sách 4.000 token. Query được model dựng từ ngữ cảnh; nếu tham chiếu mơ hồ thì cần hỏi rõ, history không thay nguồn tri thức. Không có đoạn phù hợp thì phần tra cứu không được sinh căn cứ hoặc trích dẫn giả. Câu trả lời tri thức dùng mã [K123]; backend kiểm tra mã trong nội dung khớp citationIds và thuộc tập chunk tool đã trả trong lượt hiện tại. Mã sai/thiếu nguồn chuyển thành lời đáp chưa đủ căn cứ.
+Retrieval cosine lấy nguồn ACTIVE, còn hiệu lực, chưa xóa và chưa bị bản mới đến hiệu lực thay thế. Nguồn và chunk phải khớp model embedding được cấu hình, vector phải khớp số chiều. Các model chat dùng chung chỉ mục của model embedding này. Mặc định Top-K=3, ngưỡng=0,70; tối đa 5 chunk trong ngân sách 4.000 token. Query được model dựng từ ngữ cảnh; nếu tham chiếu mơ hồ thì cần hỏi rõ, history không thay nguồn tri thức. Không có đoạn phù hợp thì phần tra cứu không được sinh căn cứ hoặc trích dẫn giả. Backend đọc mã [K123] trực tiếp từ câu trả lời và đối chiếu với tập chunk tool đã trả trong lượt hiện tại. Mã sai hoặc thiếu nguồn chuyển thành lời đáp chưa đủ căn cứ.
 
 FE dùng fetch POST với Authorization Bearer và đọc text/event-stream; không dùng native EventSource GET. Thành công có Cache-Control:no-store và X-Accel-Buffering:no. Lỗi trước khi nhận request trả ApiResponse JSON với HTTP thích hợp; sau khi mở SSE, lỗi kết thúc đi qua agent.error/agent.limit_reached, không đổi HTTP status. Heartbeat agent.heartbeat khoảng 10 giây, không phải tiến độ hay tool giả.
+
+FE đưa lỗi xác thực từ hai đường về cùng luồng đăng nhập. Trước khi mở stream, đọc `ApiResponse` JSON khi nhận HTTP 401 với mã 4000 hoặc 4009. Sau khi mở stream, đọc `data.code` trong envelope của frame `agent.error`. Mã 4000 ở đây là lỗi xác thực của lượt đang chạy và có thể xuất hiện khi cặp token đã được xoay ở tab khác. Dùng cặp token mới nhất và luồng refresh dùng chung ở mục 2. Khi refresh thành công, giữ người dùng trên trang chat. Có thể thử lại một lần nếu request bị từ chối trước SSE. Nếu lượt đã bắt đầu, dừng trạng thái đang trả lời và để người dùng chủ động gửi lại.
+
+Khi thiếu refresh token hoặc server từ chối refresh do phiên không còn hợp lệ, FE dừng stream đang đọc, xóa thông tin đăng nhập, hiện một lần thông báo “Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.” và chuyển sang route đăng nhập bằng `replace`. Lỗi mạng, lỗi dịch vụ và terminal `agent.limit_reached` dùng thông báo riêng tại chat.
 
 Mỗi frame có event name, id bằng sequence dạng chuỗi, data là AdvisorEventResponse: requestId UUID, sessionId chuỗi hoặc null, sequence tăng từ 1 theo request, data theo bảng. FE đọc frame qua dòng trống, ghép text.delta theo thứ tự; bỏ sequence đã xử lý và event của request cũ. Tên/nhãn tool do BE cung cấp, không lấy từ lời kể của model.
 
@@ -882,6 +886,8 @@ Backend phát `agent.synthesizing` sau khi hoàn tất vòng tool và kiểm tra
 
 Sự kiện `text.preview` mang phần văn bản Ollama vừa sinh, đã che mẫu nhạy cảm và còn chờ hậu kiểm học vụ. Khi chuyển sang tool, FE kết thúc đoạn đang sinh và thêm bước tool phía dưới. Backend kiểm tra văn bản, nguồn và lưu kết quả trước khi phát `ui.component` và `text.delta`. Khi nhận `agent.completed`, FE giữ luồng đã hiện và thêm trích dẫn, thẻ học vụ phía dưới. Kết quả xuất hiện sau khi dòng `agent.verifying` đã hiện ít nhất 3 giây. FE chỉ chờ phần thời gian còn lại nếu backend hoàn tất sớm. `ChatResponse.content` dùng khi lượt chưa có text xem trước và khi mở lịch sử đã lưu. Lỗi, hủy và chạm giới hạn kết thúc ngay và bỏ phần văn bản xem trước. Client chỉ hỗ trợ `text.delta` vẫn nhận các đoạn văn bản đã hậu kiểm như trước.
 
+Model trả nội dung cuối bằng văn bản. Backend ghép bảng và số liệu từ kết quả tool đã xác minh. Nhận xét từ văn bản model được dùng cho diễn biến học tập và mục tiêu tốt nghiệp khi qua bộ lọc định tính.
+
 Component `academic_profile` có payload AdvisorAcademicProfileResponse: currentSemesterId/name; cumulativeGpa/currentSemesterGpa; accumulatedCredits/requiredGraduationCredits/currentRegisteredCredits; graduationTargetGpa/semesterTargetGpa; currentSemesterCourseCount/currentSemesterGradedCourseCount; historyComplete, scopeNotice, observedAt giờ Việt Nam. Các số có thể null khi thiếu dữ liệu; 0 là số liệu hợp lệ. Không có tên, mã sinh viên, Student ID, email hoặc CCCD trong payload. observedAt không phải snapshotRef/revision. Component `knowledge_sources` dùng CitationResponse[]; `gpa_goal`, `prerequisite_impact`, `exam_score` lần lượt dùng GpaGoalResponse, PrerequisiteImpactResponse, MinimumExamScoreResponse giống các field trong payload đã lưu/agent.completed. Hai component academic_progress/graduation_goal dùng AcademicProgressResponse/GraduationGoalResponse như payload lưu lịch sử. SchemaVersion=1 của từng component độc lập phiên bản 3 của envelope message. Chỉ phát component sau khi lưu thành công; không có suggestions.ready. Kết quả mới trong GET status nằm ở response.payload khi COMPLETED, không thêm field kết quả tạm vào status.
 
 GET `/api/v1/ai/chat-requests/{requestId}` và POST cùng đường dẫn thêm `/cancel` trả ApiResponse<AdvisorRequestStatusResponse>, no-store. Status có requestId/clientRequestId/sessionId, state RUNNING/COMPLETED/CANCELLED/FAILED/LIMIT_REACHED, startedAt/finishedAt, lastSequence, modelCalls/toolCalls/reservedTokens, stopReason/errorCode, response ChatResponse khi hoàn tất và academicProfile nếu tool đã lấy được. Profile trong status lỗi/hủy chỉ là dữ liệu đọc tạm, không phải một lượt trả lời hoặc artifact đã lưu. Chỉ chủ sở hữu được xem/hủy; request không có, hết retention hoặc của người khác cùng 404/4611. Hủy trạng thái đã kết thúc trả nguyên trạng thái, không hủy lại.
@@ -890,9 +896,11 @@ Stop nên gọi /cancel ngay khi có requestId rồi abort fetch. Mất kết n�
 
 Trong cùng instance, gửi lại cùng clientRequestId của một user hoặc mở thêm lượt khi user đang có worker trả 409/4612; field error `requestId` chứa UUID của lượt đã nhận. FE dùng UUID đó gọi GET status; không tự chạy lại model. Quy tắc áp dụng cả request đã hoàn tất còn retention. Trạng thái và idempotency chỉ lưu runtime tối đa 1.000 request, retention 10 phút từ terminal và chỉ dọn sau khi worker thoát; restart làm mất chúng, trả 404. Lịch sử text/citations/payload đã hoàn tất vẫn lưu bằng conversation hiện có; reload dựng lại component từ payload, không replay tool trace. Idempotency bền chưa triển khai; không thêm bảng/cột cho payload hội thoại.
 
-Mặc định mỗi instance có một suất chung cho Agent và What-If Analyze, với tối đa một lượt Agent cho mỗi sinh viên. Hết suất hoặc đầy registry trả 503/4613, Retry-After:10 trước SSE. Quota 10 câu/phút/User ID, vượt trả 429/4606 và Retry-After:60. Mỗi lượt Agent tối đa 5 model calls gồm lần cuối không cấp tool, 8 tool calls thực thi kể cả tool lỗi, 2 lần cùng tool + arguments chuẩn hóa, deadline 60s. Recent memory tối đa 10 tin được cho phép và 2.000 token; context học vụ gần nhất được nạp riêng và cộng vào ngân sách context chung, không cắt bỏ âm thầm điều kiện.
+Mặc định mỗi instance có một suất chung cho Agent và What-If Analyze, với tối đa một lượt Agent cho mỗi sinh viên. Hết suất hoặc đầy registry trả 503/4613, Retry-After:10 trước SSE. Quota 10 câu/phút/User ID, vượt trả 429/4606 và Retry-After:60. Mỗi lượt Agent tối đa 5 model calls gồm lần cuối không cấp tool, 8 tool calls thực thi kể cả tool lỗi, và 2 lần cùng tool + arguments chuẩn hóa. Ngân sách mặc định cho văn bản lịch sử là 2.000 token. Backend cắt theo cặp và tính cả ngữ cảnh học vụ vào ngân sách toàn prompt.
 
-Ngân sách dùng ước lượng CL100K_BASE. Input mỗi vòng tối đa 12.000 token gồm context/schema và dự phòng 512, output yêu cầu model tối đa 2.000, tổng reservation tối đa 30.000 cộng dồn mọi vòng. Backend reserve toàn bộ output trước mỗi call, độc lập với số token thực tế Ollama ghi nhận. Chạm budget/deadline phát limit_reached, không lưu lượt trả lời dở. Không giữ transaction DB trong lúc gọi model/tool. [Thiết kế Advisor](../AI_ACADEMIC_ADVISOR.md)
+Deadline mặc định của lượt Agent là 899 giây. Kết nối SSE chừa thêm 1 giây để gửi sự kiện kết thúc, với timeout tối đa 900 giây. Một lần gọi HTTP tới Ollama có timeout tối đa 600 giây. [Cấu hình Ollama](../ARCHITECTURE.md#cấu-hình-ollama)
+
+Ngân sách dùng ước lượng CL100K_BASE. Input mỗi vòng tối đa 12.000 token gồm context/schema và dự phòng 512, output yêu cầu model tối đa 2.000, tổng reservation tối đa 30.000 cộng dồn mọi vòng. Backend reserve toàn bộ output trước mỗi call, độc lập với số token thực tế Ollama ghi nhận. Chạm budget/deadline phát limit_reached, không lưu lượt trả lời dở. Không giữ transaction DB trong lúc gọi model/tool.
 
 ### Tool đánh giá học tập và phân tích mục tiêu GPA tốt nghiệp
 
@@ -909,7 +917,7 @@ Hai tool dùng cùng POST `/ai/chat/stream`, auth/ownership, ngân sách, trace 
 **analyzeGraduationGoal.** Arguments chỉ có electiveCourseReferences (mảng tối đa 100 mã/tên, mỗi chuỗi không blank và tối đa 255 ký tự), electiveSelectionConfirmed và resetPlan (hai boolean JSON bắt buộc). Không nhận Student ID, mục tiêu, số tín chỉ tùy ý hoặc kỳ do model chọn. Mục tiêu đọc lại từ Student.targetGpa, null khác 0; không lấy semesterTargetGpa thay thế.
 
 - Lần đầu chưa có lựa chọn gửi []/false/false. Nếu CTĐT có ELECTIVE, tool yêu cầu sinh viên nêu và xác nhận toàn bộ lựa chọn; không mặc định mọi môn tự chọn đều bắt buộc. Gửi tập mã đầy đủ khi thay đổi. [] và resetPlan=false giữ lựa chọn/câu hỏi làm rõ cũ; khi thay tập khác, không tự kế thừa xác nhận cũ. Muốn bỏ hết lựa chọn dùng resetPlan=true; có thể xác nhận rõ tập rỗng.
-- Mã/tên khớp chính xác trước, sau đó tên chứa duy nhất; không khớp hoặc mơ hồ trả NEEDS_CLARIFICATION và pendingElectiveCourseReferences. Context giữ lựa chọn đã xác nhận/đang chờ ngoài sliding window. Mỗi phép tính gọi lại facade; CTĐT đổi ID yêu cầu xác nhận lại, không chuyển ngầm lựa chọn cũ. Mục tiêu/điểm/thang trong history không thay dữ liệu hiện hành.
+- Mã/tên khớp chính xác trước, sau đó tên chứa duy nhất; không khớp hoặc mơ hồ trả NEEDS_CLARIFICATION và pendingElectiveCourseReferences. Context giữ lựa chọn đã xác nhận hoặc đang chờ từ các cặp hội thoại được chọn. Mỗi phép tính gọi lại facade; CTĐT đổi ID yêu cầu xác nhận lại, không chuyển ngầm lựa chọn cũ. Mục tiêu/điểm/thang trong history không thay dữ liệu hiện hành.
 - Academic tự dựng remainingCourses từ REQUIRED chưa đạt, ELECTIVE đã chọn và các lượt đang đăng ký. Lượt đăng ký cho kỳ sắp tới vẫn dùng tín chỉ snapshot; điểm của kỳ tương lai bị loại khỏi GPA nền. Môn sẽ đăng ký dùng tín chỉ danh mục hiện hành. Lượt đã có kết quả giữ cố định; học lại môn chưa đạt thay cả điểm và tín chỉ lượt cũ, không cộng hai lượt. Không đề xuất cải thiện môn đã đạt; kết quả đạt đã ẩn được đối chiếu mốc kỳ và yêu cầu đối soát nếu thiếu lượt tính GPA tương ứng.
 - Tối đa 2.000 môn CTĐT. Thiếu lịch sử đầy đủ/CTĐT/mốc kỳ, môn trùng hoặc lượt đang học không nhất quán trả DATA_INCOMPLETE. Không có mục tiêu trả TARGET_NOT_SET và hướng dẫn Profile. Nếu kế hoạch chưa bao phủ tín chỉ yêu cầu ngay cả khi mọi môn còn lại đạt, hỏi bổ sung tự chọn hoặc báo dữ liệu chưa đủ; không tự thêm tín chỉ giả.
 - GraduationGoalResponse giữ status, curriculumId, historyComplete, targetGpa/cumulativeGpa/currentGradedCredits/requiredGraduationCredits, các lựa chọn tự chọn, danh sách tự chọn khả dụng, remainingCourses, remainingCredits/projectedGradedCredits, requiredAverageGrade4/maximumGrade4/maximumPossibleGpa/meetsTargetAtMaximum, calculatedAt/scopeNotice/message. Mỗi môn còn lại có tín chỉ thực dùng, registeredEnrollmentId, replacedEnrollmentId/replacedCredits/replacedGrade4 để phân biệt lượt mới và thay thế.
@@ -947,15 +955,18 @@ Giới hạn: 2.000 môn trong đồ thị, đọc theo lô 500, tối đa 200 m
 
 ### Tool tính điểm thi tối thiểu
 
-Quick Tool trên FE điền mẫu vào composer, chưa gửi tự động: `Môn ... có điểm TP1 là ... và điểm TP2 là ... thì muốn đạt điểm ... tôi cần được ít nhất bao nhiêu điểm thi kết thúc học phần ?`. Người dùng tự thay các dấu ... trước khi gửi. Hằng MINIMUM_EXAM_SCORE_PROMPT trong file TS dùng đúng mẫu này. Gửi qua cùng AdvisorChatRequest của lượt chat.
+Quick Tool điền mẫu vào composer và để người dùng gửi qua `AdvisorChatRequest`. Hằng `MINIMUM_EXAM_SCORE_PROMPT` trong file TS chỉ có hai chỗ cần điền là TP1 và TP2.
 
-Tool `solveExamScore` nhận subjectName, componentScore1, componentScore2, targetGradeLetter nullable và resetInputs boolean bắt buộc. Scores phải là JSON number, không nhận chuỗi số hoặc boolean; TP1/TP2 trong [0,10], tối đa ba chữ số thập phân có nghĩa, 0 khác chưa nhập. Thiếu dữ liệu/còn dấu .../điểm không hợp lệ/mức điểm ngoài thang trả NEEDS_CLARIFICATION và giữ đầu vào để bổ sung. Tên môn là nhãn phép tính thử, không yêu cầu đã đăng ký, có kỳ hiện tại hoặc đã lưu mục tiêu GPA. Không lấy điểm thật trong DB thay điểm người dùng nhập.
+Model gọi `solveExamScore` với `componentScore1`, `componentScore2`, `targetGradeLetter` tùy chọn và `resetInputs` boolean. TP1/TP2 là JSON number trong [0,10], tối đa ba chữ số thập phân có nghĩa. 0 là điểm hợp lệ. Thiếu điểm, điểm sai giới hạn hoặc điểm chữ không có trong thang hiện hành trả `NEEDS_CLARIFICATION`. Tính thử dùng điểm nhập trong chat. Tool đọc thang quy đổi hiện hành của Enrollment.
 
-Enrollment dùng ProcessScorePolicy (0,3 TP1 + 0,7 TP2, HALF_UP một chữ số), sau đó CourseGradePolicy (0,3 quá trình + 0,7 thi, HALF_UP một chữ số rồi quy đổi theo thang hiện hành). Mục tiêu là ít nhất ngưỡng hệ 10 của điểm chữ yêu cầu, không suy ngưỡng từ hệ 4. Chỉ thay điểm hệ 4 của một nhãn mà giữ ngưỡng hệ 10 thì không đổi điểm thi tối thiểu để đạt nhãn đó. Tìm điểm thi nhỏ nhất theo bước 0,001 trong [0,10], tính lại tại ứng viên và bước ngay trước; minimumExamScoreTwoDecimals là làm tròn lên an toàn nếu chỉ nhập hai chữ số. Ví dụ TP1=8, TP2=7, mục tiêu A theo thang hiện hành cho quá trình 7,3, tối thiểu 8,943 (hoặc 8,95 với hai chữ số), tổng kết 8,5. Không lấy công thức chia ngược chưa xét làm tròn làm kết quả.
+Enrollment tính quá trình bằng 0,3 TP1 + 0,7 TP2 và tổng kết bằng 0,3 quá trình + 0,7 thi. Cả hai bước làm tròn HALF_UP đến một chữ số. Với mỗi mốc đã chọn, backend tìm điểm thi nhỏ nhất theo bước 0,001 trong [0,10] bằng cùng chính sách tính điểm. `minimumExamScoreTwoDecimals` là mốc làm tròn lên an toàn khi chỉ nhập hai chữ số. Ví dụ TP1 = 8, TP2 = 7 cho quá trình 7,3. Mốc A trong thang hiện tại cần 8,943 điểm thi, hoặc 8,95 nếu nhập hai chữ số.
 
-MinimumExamScoreResponse gồm status, subjectName, componentScore1/2, processScore, targetGradeLetter/targetMinimumScore10, minimumExamScore/minimumExamScoreTwoDecimals, achievedCourseScore10/achievedGradeLetter, maximumCourseScore10/maximumGradeLetter, gradeScale, calculatedAt và message. SOLVED có ngưỡng đã xác minh; UNREACHABLE chỉ khi thi 10 vẫn dưới ngưỡng mục tiêu; NEEDS_CLARIFICATION chưa tính được vì đầu vào. Các trạng thái này có thể lưu trong lượt chat COMPLETED, khác terminal agent.limit_reached. Không ghi điểm hoặc mục tiêu chính.
+Kết quả vẫn đi qua component `exam_score` và `MinimumExamScoreResponse` trong lịch sử. FE render theo payload:
 
-Hỏi tiếp cùng môn có thể chỉ đổi TP2 hoặc mức điểm chữ, giữ các đầu vào còn lại của phép tính gần nhất, kể cả sau mở lại hội thoại. resetInputs=true bắt đầu lại; đổi tên môn không kế thừa TP1/TP2/mục tiêu của môn trước. Agent lấy mục tiêu chữ từ điều kiện GPA đã rõ khi phù hợp và hỏi TP1/TP2 còn thiếu, không tự dựng điểm. Mỗi phép tính lại đọc thang Enrollment hiện hành; kết quả cũ giữ nguyên thang và thời điểm đã tính trong payload.
+- Nếu `gradeThresholds` có dữ liệu, hiển thị điểm quá trình và các mốc theo thứ tự giảm dần. Mỗi dòng có `targetGradeLetter`, `targetMinimumScore10`, `reachable`, `minimumExamScore` và `minimumExamScoreTwoDecimals`. Dòng `reachable=false` có hai giá trị điểm thi bằng null. Hiện “Chưa thể đạt kể cả khi thi 10” cho dòng đó.
+- Nếu người dùng chỉ hỏi một mức điểm chữ, BE dùng các field kết quả một mốc hiện có. `SOLVED` có điểm thi tối thiểu, `UNREACHABLE` trả điểm tổng kết tối đa khi thi 10, và `NEEDS_CLARIFICATION` trả hướng dẫn bổ sung dữ liệu. FE vẫn dùng cách này cho payload cũ và có thể hiển thị `subjectName` nếu bản ghi lịch sử có giá trị.
+
+Lần gửi đủ hai điểm bắt đầu phép tính mới. Nếu người dùng hỏi tiếp, ví dụ “đổi TP2 thành 8” hoặc “vậy nếu muốn A?”, tool có thể lấy đầu vào còn thiếu từ phép tính gần nhất trong các cặp đã chọn của đúng hội thoại. `resetInputs=true` bắt đầu lại. Các kết quả trong lịch sử giữ thang điểm và thời điểm đã tính.
 
 ### Popup What-If — snapshot, preview và nhận xét tạm
 
@@ -979,7 +990,7 @@ Kỳ không có tín chỉ tính GPA trả semesterGpa=null, meetsSemesterTarget
 
 **Nhận xét AI.** POST `/analyze` tải và tính lại preview rồi gọi model Ollama mặc định đúng một lần với thinking tắt. Popup không cấp tool, đọc history hoặc lưu message. GpaSimulationCommentResponse chỉ có preview và comment; không có sessionId/messageId/requestId Agent. Các số GPA/mục tiêu trong comment được template BE ghép từ preview; model chỉ viết đoạn nhận xét định tính ngắn, tối đa `eduhub.ai.advisor.maximum-simulation-comment-characters` (mặc định 1.200 ký tự), không chứa chữ số/HTML/code fence. Model mặc định thiếu, trả nội dung không hợp lệ hoặc lỗi thì 503/4605; preview riêng vẫn dùng được. FE render comment như văn bản, không chạy HTML.
 
-`simulation-comment-prompt` trong YAML base là chỉ dẫn riêng bắt buộc khi phân tích popup. Phân tích dùng chung quota theo User ID với chat (mặc định 10/phút); snapshot/preview không tiêu thụ quota model. Pool và suất thực thi dùng chung với chat (mặc định một worker toàn instance, không hàng chờ), hết suất trả 503/4613 + Retry-After:10; vượt quota 429/4606 + Retry-After:60. Kiểm tra ngân sách token ước lượng trước model (cùng trần context/output/total và dự phòng 512 token); deadline theo AI_ADVISOR_EXECUTION_TIMEOUT, mặc định 60s tính từ khi bắt đầu xử lý. Hết thời gian trả 503/4605, hủy future và bỏ kết quả muộn; worker chỉ trả suất khi thực sự thoát nếu SDK còn chờ I/O. Không có registry/status/cancel hoặc replay riêng cho popup.
+`simulation-comment-prompt` trong YAML base là chỉ dẫn riêng bắt buộc khi phân tích popup. Phân tích dùng chung quota theo User ID với chat (mặc định 10/phút); snapshot/preview không tiêu thụ quota model. Pool và suất thực thi dùng chung với chat (mặc định một worker toàn instance, không hàng chờ), hết suất trả 503/4613 + Retry-After:10; vượt quota 429/4606 + Retry-After:60. Backend kiểm tra ngân sách token ước lượng trước khi gọi model (cùng trần context/output/total và dự phòng 512 token). Deadline dùng chung cấu hình `AI_ADVISOR_EXECUTION_TIMEOUT` với chat và tính từ khi bắt đầu xử lý. Hết thời gian trả 503/4605, hủy future và bỏ kết quả muộn; worker chỉ trả suất khi thực sự thoát nếu SDK còn chờ I/O. Không có registry/status/cancel hoặc replay riêng cho popup.
 
 **Tích hợp FE.** Robot nói chuyện ngẫu nhiên và animation do FE xử lý, không gọi BE. Khi kéo thanh, cập nhật nhãn ngay rồi debounce `/preview`, loại phản hồi cũ theo phiên popup/revision; không gọi AI tự động. Bấm Phân tích gửi đầy đủ assumptions, hiện loading và hiển thị nhận xét ngay bên popup. Nếu đổi điểm trong lúc chờ/đang xem nhận xét, đánh dấu nhận xét thuộc bộ điểm cũ; đóng popup thì bỏ phản hồi đến muộn. Draft/nhận xét chỉ giữ tạm theo nhu cầu FE, không đồng bộ vào chat hoặc sidebar hội thoại. Quick Tool tìm phương án GPA là preset câu hỏi trong chat; tool solveGpaGoal không tự nhận các giá trị slider làm ràng buộc.
 
