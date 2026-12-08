@@ -1321,7 +1321,14 @@ assert.equal(roomFitsClass(oldRoom, 10, "LAB"), false);
 assert.equal(roomFitsClass({...oldRoom, deleted:true}, 10), false);
 assert.equal(roomFitsClass({...oldRoom, status:"INACTIVE"}, 10), false);
 
-import { advisorBridgeError, advisorRequest, advisorStream, readAdvisorFrames } from "../src/services/api/advisorClient";
+import {
+  advisorBridgeError,
+  advisorRequest,
+  advisorStream,
+  readAdvisorFrames,
+  readSimulationFrames,
+  simulationStream,
+} from "../src/services/api/advisorClient";
 
 const streamedRequestId = "a10a0741-04c5-467b-9bbc-d6c54f59b963";
 const streamedSessionId = "9223372036854775807";
@@ -1454,6 +1461,66 @@ await assert.rejects(
     return "code" in failure && failure.code === 4613 && /10 giây/.test(failure.message);
   },
 );
+
+let simulationSource!: ReadableStreamDefaultController<Uint8Array>;
+const simulationAbort = new AbortController();
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "http://test.invalid/api/v1/ai/what-if/analyze/stream");
+  assert.equal(init?.method, "POST");
+  assert.equal(init?.signal, simulationAbort.signal);
+  const headers = new Headers(init?.headers);
+  assert.equal(headers.get("Authorization"), "Bearer student-token");
+  assert.equal(headers.get("Content-Type"), "application/json");
+  assert.equal(headers.get("Accept"), "text/event-stream, application/json");
+  assert.deepEqual(JSON.parse(String(init?.body)), whatIfArgs);
+  return new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      simulationSource = controller;
+    },
+  }), { headers: { "Content-Type": "text/event-stream; charset=UTF-8" } });
+};
+const simulationBody = await simulationStream(whatIfArgs, "student-token", simulationAbort.signal);
+const simulationFrames = readSimulationFrames(simulationBody, simulationAbort.signal);
+const gpa = { snapshotRef: whatIfArgs.snapshotRef, semesterGpa: 0 };
+const summary = "GPA kỳ dự kiến là 0.00.";
+const firstComment = " Gợi ý  học tập:\n";
+const nextComment = "  Xem lại <b>môn học</b>.";
+const sendSimulation = (text: string) => {
+  for (const byte of new TextEncoder().encode(text))
+    simulationSource.enqueue(Uint8Array.of(byte));
+};
+sendSimulation(
+  `event: simulation.preview\r\ndata: ${JSON.stringify({ preview: gpa, summary })}\r\n\r\n` +
+  ": keep-alive\r\n\r\n" +
+  `event: simulation.delta\ndata: ${JSON.stringify({ text: firstComment })}\n\n`,
+);
+assert.deepEqual((await simulationFrames.next()).value, {
+  event: "simulation.preview", data: { preview: gpa, summary },
+});
+assert.deepEqual((await simulationFrames.next()).value, {
+  event: "simulation.delta", data: { text: firstComment },
+});
+sendSimulation(
+  `event:simulation.delta\rdata:${JSON.stringify({ text: nextComment })}\r\r` +
+  "event: simulation.completed\ndata: {}\n\n",
+);
+assert.deepEqual((await simulationFrames.next()).value, {
+  event: "simulation.delta", data: { text: nextComment },
+});
+assert.deepEqual((await simulationFrames.next()).value, {
+  event: "simulation.completed", data: {},
+});
+const remainingFrames = simulationFrames.next();
+simulationAbort.abort();
+assert.equal((await remainingFrames).done, true);
+assert.equal(simulationBody.locked, false);
+
+globalThis.fetch = async () => Response.json({ success: false, code: 4009 }, { status: 401 });
+await assert.rejects(
+  simulationStream(whatIfArgs, "student-token", advisorSignal),
+  (error: unknown) => error instanceof ApiError && error.status === 401 && error.code === 4009,
+);
+
 await assert.rejects(advisorRequest(
   { operation: "session", args: { sessionId: "../admin" } }, withAdvisorToken, advisorSignal,
 ));

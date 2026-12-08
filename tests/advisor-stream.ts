@@ -823,7 +823,10 @@ const stream = bridge.start("stream", {
   clientRequestId: "11111111-2222-4333-8444-555555555555",
   message: "Tính điểm thi",
 });
-const analysis = bridge.start("analyze", { snapshotRef: "snapshot", assumptions: [] });
+const receivedComment: string[] = [];
+const analysis = bridge.start("analyzeStream", { snapshotRef: "snapshot", assumptions: [] }, (frame) => {
+  if (frame.event === "simulation.delta") receivedComment.push(frame.data.text);
+});
 const shortTimeout = assert.rejects(shortRequest.promise, /hết thời gian chờ/);
 const streamTimeout = assert.rejects(stream.promise, /Máy chủ chưa trả lời/);
 const analysisTimeout = assert.rejects(analysis.promise, /hết thời gian chờ/);
@@ -864,6 +867,8 @@ bridgeUnit.advanceTo(785_000);
 await streamTimeout;
 bridgeUnit.advanceTo(900_000);
 assert.equal(bridgeUnit.timerCount, 1);
+bridgeUnit.respond({ id: "3", frame: { event: "simulation.delta", data: { text: " Nhận xét " } } });
+assert.deepEqual(receivedComment, [" Nhận xét "]);
 bridgeUnit.advanceTo(905_000);
 await analysisTimeout;
 assert.equal(bridgeUnit.timerCount, 0);

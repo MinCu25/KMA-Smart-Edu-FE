@@ -40,6 +40,7 @@ import {
 } from "./history";
 import { renderAdvisorProgress } from "./response";
 import { createAdvisorScroll } from "./scroll";
+import { createSidebarResize } from "./sidebar-resize";
 import { createLiveAdvisor } from "./live";
 import {
   createDemoSimulator,
@@ -524,8 +525,6 @@ function renderAcademicSummary() {
   const notice = profileNotice();
   $("#summaryNotice").textContent = notice;
   $("#summaryNotice").hidden = !notice;
-  $("#sideNote").textContent =
-    "Giả định What-If không thay đổi điểm đã công bố.";
 }
 
 function profileContent() {
@@ -627,9 +626,11 @@ window.addEventListener(
   },
 );
 const mobilePanels = matchMedia("(max-width: 850px)");
+const updateSidebarWidths = createSidebarResize(mobilePanels);
 function resetResponsivePanels() {
   $("#history").classList.toggle("closed", mobilePanels.matches);
   $("#side").classList.toggle("closed", mobilePanels.matches);
+  updateSidebarWidths();
   updateTips();
 }
 function closeMobilePanels() {
@@ -638,6 +639,7 @@ function closeMobilePanels() {
 function setPanel(id: "#history" | "#side", open: boolean) {
   if (open && mobilePanels.matches) closeMobilePanels();
   $(id).classList.toggle("closed", !open);
+  updateSidebarWidths();
   updateTips();
 }
 function updateTips() {

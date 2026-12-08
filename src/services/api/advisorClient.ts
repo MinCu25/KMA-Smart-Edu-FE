@@ -1,3 +1,4 @@
+import type { GpaSimulationCommentStreamEvent, GpaSimulationRequest } from "../../../docs/fe-api-contract";
 import { API_URLS, type AdvisorChatRequest, type AdvisorSseEvent, type RenameChatSessionRequest, type UpdateChatSessionPinRequest } from "./apiContract";
 import { apiEventStream, apiRequest } from "./httpClient";
 import { ApiError, isBearerFailure } from "./apiFailure";
@@ -129,6 +130,18 @@ export async function advisorStream(
   );
 }
 
+export function simulationStream(
+  { snapshotRef, assumptions }: GpaSimulationRequest,
+  accessToken: string,
+  signal: AbortSignal,
+) {
+  return apiEventStream(
+    API_URLS.ai.whatIfAnalyzeStream,
+    { method: "POST", body: JSON.stringify({ snapshotRef, assumptions }), signal },
+    accessToken,
+  );
+}
+
 const advisorEvents = {
   "agent.started": true,
   "agent.heartbeat": true,
@@ -154,14 +167,16 @@ type AdvisorEnvelope = {
   data: Record<string, unknown>;
 };
 
-export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): AsyncGenerator<AdvisorSseEvent> {
+async function* readSseFrames(stream: ReadableStream<Uint8Array>, signal?: AbortSignal) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener("abort", cancel, { once: true });
   let buffer = "";
   let event = "";
   let data: string[] = [];
   try {
-    while (true) {
+    while (!signal?.aborted) {
       const { value, done } = await reader.read().catch((error: unknown) => {
         if (error instanceof TypeError)
           throw new ApiError("", undefined, undefined, [], undefined, "network");
@@ -175,13 +190,7 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
         if (end === "\r" && next === buffer.length && !done) break;
         offset = next;
         if (line === "") {
-          if (event && data.length) {
-            const envelope = JSON.parse(data.join("\n")) as AdvisorEnvelope;
-            if (typeof envelope?.requestId !== "string" || !Number.isSafeInteger(envelope.sequence)
-              || envelope.sequence < 1 || !envelope.data || typeof envelope.data !== "object")
-              throw new Error("Backend trả sự kiện SSE không hợp lệ.");
-            if (Object.hasOwn(advisorEvents, event)) yield { event, data: envelope } as AdvisorSseEvent;
-          }
+          if (event && data.length) yield { event, data: data.join("\n") };
           event = "";
           data = [];
         } else if (line.startsWith("event:")) {
@@ -194,8 +203,43 @@ export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): As
       if (done) return;
     }
   } finally {
-    void reader.cancel().catch(() => {});
+    signal?.removeEventListener("abort", cancel);
+    cancel();
     reader.releaseLock();
+  }
+}
+
+export async function* readAdvisorFrames(stream: ReadableStream<Uint8Array>): AsyncGenerator<AdvisorSseEvent> {
+  for await (const { event, data } of readSseFrames(stream)) {
+    const envelope = JSON.parse(data) as AdvisorEnvelope;
+    if (typeof envelope?.requestId !== "string" || !Number.isSafeInteger(envelope.sequence)
+      || envelope.sequence < 1 || !envelope.data || typeof envelope.data !== "object")
+      throw new Error("Backend trả sự kiện SSE không hợp lệ.");
+    if (Object.hasOwn(advisorEvents, event)) yield { event, data: envelope } as AdvisorSseEvent;
+  }
+}
+
+const simulationEvents = {
+  "simulation.preview": true,
+  "simulation.delta": true,
+  "simulation.completed": true,
+  "simulation.error": true,
+} satisfies Record<GpaSimulationCommentStreamEvent["event"], true>;
+
+export async function* readSimulationFrames(
+  stream: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+): AsyncGenerator<GpaSimulationCommentStreamEvent> {
+  for await (const { event, data } of readSseFrames(stream, signal)) {
+    if (!Object.hasOwn(simulationEvents, event)) continue;
+    const payload = JSON.parse(data);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)
+      || (event === "simulation.preview" && (!payload.preview || typeof payload.preview.snapshotRef !== "string" || typeof payload.summary !== "string"))
+      || (event === "simulation.delta" && typeof payload.text !== "string")
+      || (event === "simulation.error" && (!Number.isSafeInteger(payload.code) || typeof payload.message !== "string"))) {
+      throw new ApiError("", undefined, undefined, [], undefined, "response");
+    }
+    yield { event, data: payload } as GpaSimulationCommentStreamEvent;
   }
 }
 
@@ -211,6 +255,7 @@ const advisorActions: Record<string, string> = {
   snapshot: "tải dữ liệu mô phỏng GPA",
   preview: "tạo bản xem trước GPA",
   analyze: "tạo nhận xét AI về mô phỏng",
+  analyzeStream: "tạo nhận xét AI về mô phỏng",
   stream: "gửi câu hỏi cho trợ lý",
 };
 

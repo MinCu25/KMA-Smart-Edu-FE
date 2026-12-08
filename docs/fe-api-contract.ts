@@ -1099,6 +1099,7 @@ export interface AdvisorChatConfigResponse {
 export const MINIMUM_EXAM_SCORE_PROMPT =
   "TP1 là ..., TP2 là ..., tôi cần thi bao nhiêu để đạt từng mức điểm chữ?";
 // Body chỉ nhận các field của AdvisorChatRequest. Danh tính luôn lấy từ JWT.
+// BE tự đọc các cặp hỏi–đáp gần nhất của sessionId theo giới hạn cấu hình máy chủ.
 // Công cụ được BE cấp cho model; thiếu đầu vào có thể hỏi rõ, thiếu capability/kết quả thì nêu giới hạn.
 // Prompt hướng dẫn chỉ gọi tool cần thiết; FE không giả định số lượng/thứ tự tool hoặc luôn có payload hồ sơ.
 // Phạm vi và giới hạn của chỉ dẫn chọn tool xem API_SPECIFICATION.md mục 11.
@@ -1165,6 +1166,13 @@ export interface GpaSimulationCommentResponse {
   preview: GpaSimulationPreviewResponse;
   comment: string; // Lời thoại tạm, render văn bản; không có sessionId/messageId và không lưu vào history.
 }
+// Dữ liệu JSON trong data: của từng SSE event. Nối text theo thứ tự và hiển thị dưới dạng văn bản thuần.
+export type GpaSimulationCommentStreamEvent =
+  | { event: "simulation.preview"; data: { preview: GpaSimulationPreviewResponse; summary: string } }
+  | { event: "simulation.delta"; data: { text: string } }
+  | { event: "simulation.completed"; data: Record<string, never> }
+  | { event: "simulation.error"; data: { code: number; message: string } };
+
 export type CourseGradeComparison = "EXACT" | "AT_MOST" | "AT_LEAST" | "REMOVE" | "UNSPECIFIED";
 export interface CourseGradeCondition {
   courseReference: Nullable<string>;
@@ -1497,7 +1505,8 @@ export const API_URLS = {
   ai: {
     whatIfSnapshot: API_BASE_PATH + "/ai/what-if/snapshot", // GET kỳ hiện tại, không có query chọn kỳ.
     whatIfPreview: API_BASE_PATH + "/ai/what-if/preview", // POST GpaSimulationRequest, không gọi model.
-    whatIfAnalyze: API_BASE_PATH + "/ai/what-if/analyze", // POST cùng request, một nhận xét AI tạm; không dùng SSE.
+    whatIfAnalyze: API_BASE_PATH + "/ai/what-if/analyze", // POST trả JSON với nhận xét hoàn chỉnh.
+    whatIfAnalyzeStream: API_BASE_PATH + "/ai/what-if/analyze/stream", // POST để nhận preview và nhận xét qua SSE.
     chatConfig: API_BASE_PATH + "/ai/chat/config", // GET danh sách model local có tool calling.
     streamChat: API_BASE_PATH + "/ai/chat/stream", // SSE có timeout tối đa 900 giây. Xem API_SPECIFICATION.md mục 11.
     chatRequest: (requestId: string) => API_BASE_PATH + "/ai/chat-requests/" + encodeURIComponent(requestId),

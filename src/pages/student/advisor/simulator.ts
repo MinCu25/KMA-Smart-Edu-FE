@@ -1,3 +1,4 @@
+import type { GpaSimulationPreviewResponse } from "../../../../docs/fe-api-contract";
 import { $, esc, ico, modal, toast } from "./dom";
 import {
   advisorFailureToast,
@@ -6,7 +7,6 @@ import {
   getAdvisorFailure,
 } from "./feedback";
 import {
-  delay,
   type SimulatorApi,
   type SimulatorCourse,
   type SimulatorDraft,
@@ -21,15 +21,13 @@ type SimulatorSession = {
   snapshot: SimulatorSnapshot | null;
   draft: SimulatorDraft;
   previewVersion: number;
-  analysisVersion: number;
+  analysisController?: AbortController;
+  analysisPreview?: GpaSimulationPreviewResponse;
   robotState: RobotState;
   lastTip: string | null;
   draftRevision: number;
   analyzedRevision?: number;
   previewErrorKey?: string;
-  hasSpoken?: boolean;
-  speechTimer?: Timer;
-  speechAnimation?: Animation | null;
   tipTimer?: Timer;
   holdTimer?: Timer;
 };
@@ -49,8 +47,10 @@ export function createSimulator(
     c.defaultGrade ??
     c.allowedGrades[Math.floor(c.allowedGrades.length / 2)].code;
   function simActive(v: SimulatorSession) {
+    const dialog = $("#modal");
     return (
-      sim === v && $("#modal").open && $("#modal").classList.contains("whatif")
+      sim === v && dialog.open && dialog.classList.contains("whatif") &&
+      !dialog.hasAttribute("data-closing")
     );
   }
   function saveSimDraft(v: SimulatorSession) {
@@ -61,9 +61,7 @@ export function createSimulator(
     });
   }
   const AUTO_TIP_MS = 8000,
-    ANALYSIS_HOLD_MS = 120000,
-    ROBOT_CHAR_MS = 16,
-    MIN_THINKING_MS = 2200;
+    ANALYSIS_HOLD_MS = 120000;
   const autoTips = [
     "Bạn cứ từ từ thử các mức điểm nhé!",
     "Đây là không gian thử nghiệm, bạn không cần lo thay đổi điểm thật.",
@@ -78,109 +76,56 @@ export function createSimulator(
   ];
   function robotMode(v: SimulatorSession) {
     if (!simActive(v)) return;
-    const mode = $("#robotMode"),
-      changed = v.analyzedRevision !== v.draftRevision;
-    mode.hidden = v.robotState === "idle";
-    mode.textContent =
-      v.robotState === "done"
-        ? changed
-          ? "Nhận xét AI · Bộ điểm cũ (đã thay đổi)"
-          : "Nhận xét AI · Hiển thị 2 phút"
-        : v.robotState === "loading"
-          ? "Đang suy nghĩ"
-          : v.robotState === "error"
-            ? "Phân tích chưa thành công"
-            : "";
-  }
-  // Typewriter rendering only: the mock API still returns a complete response.
-  function cancelRobotSpeech(v: SimulatorSession) {
-    clearTimeout(v.speechTimer);
-    v.speechTimer = undefined;
-    v.speechAnimation?.cancel();
-    v.speechAnimation = null;
-    const speech = document.getElementById("robotSpeech");
-    if (speech) {
-      speech.classList.remove("typing");
-      speech.setAttribute("aria-busy", "false");
+    const changed = v.analyzedRevision !== v.draftRevision;
+    const mode = $("#robotMode");
+    const label = {
+      idle: "",
+      loading: "Đang phân tích",
+      done: "Nhận xét AI · Hoàn tất",
+      error: $("#robotSpeech").textContent
+        ? "Nhận xét AI · Chưa hoàn tất"
+        : "Phân tích chưa thành công",
+    }[v.robotState];
+    mode.hidden = !label;
+    mode.textContent = label && changed ? label + " · Bộ điểm trước" : label;
+    const previousGpa = $("#robotAnalysisGpa");
+    const preview = v.analysisPreview;
+    previousGpa.hidden = !changed || !preview || !label;
+    if (preview && !previousGpa.hidden) {
+      previousGpa.textContent =
+        `GPA kỳ ${formatAdvisorScore(preview.semesterGpa)} · GPA tích lũy ${formatAdvisorScore(preview.cumulativeGpa)}`;
     }
+  }
+  function setRobotState(v: SimulatorSession, state: RobotState) {
+    v.robotState = state;
+    $("#robotPanel").dataset.state = state;
+    robotMode(v);
   }
   function robotSay(
     v: SimulatorSession,
     text: string,
     state: RobotState = "idle",
-    onComplete: () => void = () => {},
   ) {
     if (!simActive(v)) return;
-    const bubble = $("#robotPanel .robot-bubble"),
-      speech = $("#robotSpeech"),
-      measure = $("#robotMeasure");
-    const first = !v.hasSpoken,
-      oldHeight = bubble.getBoundingClientRect().height;
-    cancelRobotSpeech(v);
-    v.hasSpoken = true;
-    v.robotState = state;
-    $("#robotPanel").dataset.state = state;
-    robotMode(v);
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Invisible layout copy reserves the final height; typing never pushes the frame down line by line.
-    measure.textContent = text;
-    speech.textContent = "";
-    speech.scrollTop = 0;
-    const newHeight = bubble.getBoundingClientRect().height;
-    if (!reduced && typeof bubble.animate === "function") {
-      const origin = first
-        ? "translateY(9px) scale(.965)"
-        : "translateY(3px) scale(.992)";
-      v.speechAnimation = bubble.animate(
-        [
-          {
-            height: `${first ? newHeight : oldHeight}px`,
-            opacity: first ? 0 : 0.72,
-            transform: origin,
-          },
-          { height: `${newHeight}px`, opacity: 1, transform: "none" },
-        ],
-        { duration: first ? 380 : 300, easing: "cubic-bezier(.2,.75,.25,1)" },
-      );
+    v.analysisPreview = undefined;
+    for (const element of [$("#robotSummary"), $("#robotError")]) {
+      element.textContent = "";
+      element.hidden = true;
     }
-    if (reduced || state === "loading") {
-      speech.textContent = text;
-      onComplete();
-      return;
-    }
-    const chars =
-      typeof Intl.Segmenter === "function"
-        ? [
-            ...new Intl.Segmenter("vi", { granularity: "grapheme" }).segment(
-              text,
-            ),
-          ].map((x) => x.segment)
-        : Array.from(text);
-    let i = 0;
-    speech.classList.add("typing");
-    speech.setAttribute("aria-busy", "true");
-    function step() {
-      if (!simActive(v)) return;
-      const count = state === "done" ? 2 : 1;
-      speech.textContent += chars.slice(i, i + count).join("");
-      i += count;
-      speech.scrollTop = speech.scrollHeight;
-      if (i < chars.length) {
-        v.speechTimer = setTimeout(step, ROBOT_CHAR_MS);
-        return;
-      }
-      v.speechTimer = undefined;
-      speech.classList.remove("typing");
-      speech.setAttribute("aria-busy", "false");
-      onComplete();
-    }
-    step();
+    $("#robotSpeech").textContent = text;
+    $("#robotResponse").scrollTop = 0;
+    setRobotState(v, state);
   }
-  function stopRobot(v: SimulatorSession | null) {
-    if (!v) return;
+  function stopRobot(v: SimulatorSession) {
     clearInterval(v.tipTimer);
     clearTimeout(v.holdTimer);
-    cancelRobotSpeech(v);
+  }
+  function disposeSimulation() {
+    clearTimeout(previewTimer);
+    if (!sim) return;
+    sim.analysisController?.abort();
+    stopRobot(sim);
+    sim = null;
   }
   // Ambient dialogue is independent of GPA preview and slider events.
   function nextTip(v: SimulatorSession) {
@@ -196,24 +141,13 @@ export function createSimulator(
     nextTip(v);
     v.tipTimer = setInterval(() => nextTip(v), AUTO_TIP_MS);
   }
-  function resumeRobot(v: SimulatorSession) {
-    if (!simActive(v)) return;
-    startRobot(v);
-  }
-  function holdRobot(
-    v: SimulatorSession,
-    text: string,
-    state: RobotState = "done",
-  ) {
-    clearInterval(v.tipTimer);
-    clearTimeout(v.holdTimer);
-    robotSay(v, text, state, () => {
-      if (simActive(v))
-        v.holdTimer = setTimeout(
-          () => resumeRobot(v),
-          state === "done" ? ANALYSIS_HOLD_MS : 8000,
-        );
-    });
+  function updateAnalysisButton(v: SimulatorSession) {
+    const pending = !!v.analysisController && v.analyzedRevision === v.draftRevision;
+    const button = $("#simAnalyze");
+    button.disabled = !v.snapshot?.courses.length || pending;
+    button.innerHTML = pending
+      ? '<i class="spinner" aria-hidden="true"></i> Đang phân tích…'
+      : ico("spark") + " Phân tích bằng AI";
   }
 
   function previewStatus(
@@ -338,13 +272,14 @@ export function createSimulator(
   ) {
     const error = getAdvisorFailure(caught);
     const key = [analysis, error.code, error.title, error.message].join("|");
-    if (analysis || key !== v.previewErrorKey)
-      advisorFailureToast(
-        toast,
-        error,
-        analysis ? "Chưa thể tạo nhận xét AI" : undefined,
-      );
-    if (!analysis) v.previewErrorKey = key;
+    if (analysis) {
+      const notice = $("#robotError");
+      notice.textContent = error.suppressed ? "" : error.message || "Chưa thể tạo nhận xét AI.";
+      notice.hidden = !notice.textContent;
+    } else {
+      if (key !== v.previewErrorKey) advisorFailureToast(toast, error);
+      v.previewErrorKey = key;
+    }
     if (!analysis || error.code === 4801)
       previewStatus("Chưa cập nhật được bản xem trước GPA.", false, true);
     if (error.code !== 4801) return;
@@ -365,7 +300,8 @@ export function createSimulator(
   }
   function invalidateComment(v: SimulatorSession) {
     v.draftRevision++;
-    if (v.robotState === "done") robotMode(v);
+    robotMode(v);
+    updateAnalysisButton(v);
   }
   function onSimRange(el: HTMLInputElement) {
     const v = sim;
@@ -395,12 +331,12 @@ export function createSimulator(
       toast("Hãy dừng phản hồi trước khi sửa giả định.");
       return;
     }
+    disposeSimulation();
     const v: SimulatorSession = {
       sessionId: api.live ? "live-what-if" : sessionId(),
       snapshot: null,
       draft: {},
       previewVersion: 0,
-      analysisVersion: 0,
       robotState: "idle",
       lastTip: null,
       draftRevision: 0,
@@ -413,7 +349,18 @@ export function createSimulator(
     );
     $("#modal").classList.add("whatif");
     $("#robotDock").innerHTML =
-      `<aside class="robot-panel" id="robotPanel" data-state="idle"><div class="robot-art">${robotSvg}</div><div class="robot-caption"><b>EduGPT</b><small>Trợ lý mô phỏng học tập</small></div><div class="robot-bubble"><div class="robot-mode" id="robotMode" hidden></div><div class="robot-speech-stack"><div id="robotMeasure" aria-hidden="true"></div><div id="robotSpeech" role="status" aria-live="polite" aria-atomic="true"></div></div></div></aside>`;
+      `<aside class="robot-panel" id="robotPanel" data-state="idle">
+        <div class="robot-art">${robotSvg}</div><div class="robot-caption"><b>EduGPT</b><small>Trợ lý mô phỏng học tập</small></div>
+        <div class="robot-bubble">
+          <div class="robot-mode" id="robotMode" role="status" hidden></div>
+          <div id="robotResponse" role="region" aria-label="Phản hồi của EduGPT" tabindex="0">
+            <div id="robotAnalysisGpa" hidden></div>
+            <div id="robotSummary" hidden></div>
+            <div id="robotSpeech" aria-live="polite"></div>
+            <div id="robotError" role="alert" hidden></div>
+          </div>
+        </div>
+      </aside>`;
     $("#robotDock").hidden = false;
     startRobot(v);
     try {
@@ -438,7 +385,7 @@ export function createSimulator(
         `${snap.semesterName ? snap.semesterName + " · " : ""}${snap.courses.length} học phần · ${snap.courses.reduce((a, c) => a + c.credits, 0)} TC · ${snap.courses.filter((c) => c.status === "PUBLISHED").length} đã có điểm thật`;
       renderSimRows(v);
       $("#simReset").disabled = false;
-      $("#simAnalyze").disabled = !snap.courses.length;
+      updateAnalysisButton(v);
       if (reconcile)
         toast(
           "Hãy đối chiếu các giả định với dữ liệu vừa tải.",
@@ -467,43 +414,56 @@ export function createSimulator(
   async function analyzeSimulator() {
     const v = sim;
     if (!v || !simActive(v) || !v.snapshot || $("#simAnalyze").disabled) return;
-    const version = ++v.analysisVersion;
-    clearInterval(v.tipTimer);
-    clearTimeout(v.holdTimer);
+    v.analysisController?.abort();
+    const controller = new AbortController();
+    v.analysisController = controller;
+    stopRobot(v);
     v.analyzedRevision = v.draftRevision;
-    $("#simAnalyze").disabled = true;
-    $("#simAnalyze").innerHTML = '<i class="spinner"></i> Đang phân tích…';
-    robotSay(
-      v,
-      "Đợi tôi suy nghĩ một chút nhé! Tôi đang xem xét bộ điểm bạn chọn. Có thể sẽ mất một lúc.",
-      "loading",
-    );
+    updateAnalysisButton(v);
+    robotSay(v, "", "loading");
+    const isCurrent = () =>
+      simActive(v) && v.analysisController === controller && !controller.signal.aborted;
     try {
-      const [response] = await Promise.all([
-        api.analyze(v.snapshot, { ...v.draft }),
-        delay(MIN_THINKING_MS),
-      ]);
-      if (!simActive(v) || version !== v.analysisVersion) return;
-      if (api.live && v.analyzedRevision === v.draftRevision)
-        renderSimPreview(v, response.preview);
-      holdRobot(v, response.comment, "done");
+      await api.analyze(v.snapshot, { ...v.draft }, controller.signal, (frame) => {
+        if (!isCurrent()) return;
+        if (frame.event === "simulation.preview") {
+          v.analysisPreview = frame.data.preview;
+          if (v.snapshot && v.analyzedRevision === v.draftRevision) {
+            clearTimeout(previewTimer);
+            v.previewVersion++;
+            renderSimPreview(v, frame.data.preview);
+          }
+          const summary = $("#robotSummary");
+          summary.textContent = frame.data.summary;
+          summary.hidden = !summary.textContent;
+          robotMode(v);
+          return;
+        }
+        const response = $("#robotResponse");
+        const follow = response.scrollHeight - response.scrollTop - response.clientHeight <= 4;
+        $("#robotSpeech").textContent += frame.data.text;
+        if (follow) response.scrollTop = response.scrollHeight;
+      });
+      if (!isCurrent()) return;
+      setRobotState(v, "done");
+      v.holdTimer = setTimeout(() => {
+        if (simActive(v)) startRobot(v);
+      }, ANALYSIS_HOLD_MS);
     } catch (e) {
-      if (simActive(v) && version === v.analysisVersion) {
+      if (isCurrent()) {
         handleSimulationError(v, e, true);
-        holdRobot(v, "Chưa có nhận xét cho giả định này.", "idle");
+        setRobotState(v, "error");
       }
     } finally {
-      if (simActive(v) && version === v.analysisVersion) {
-        $("#simAnalyze").disabled = !v.snapshot || !v.snapshot.courses.length;
-        $("#simAnalyze").innerHTML = ico("spark") + " Phân tích bằng AI";
+      if (isCurrent()) {
+        v.analysisController = undefined;
+        updateAnalysisButton(v);
       }
     }
   }
   $("#modal").addEventListener("close", () => {
     if ($("#modal").open) return;
-    clearTimeout(previewTimer);
-    stopRobot(sim);
-    sim = null;
+    disposeSimulation();
     $("#robotDock").hidden = true;
     $("#robotDock").innerHTML = "";
     $("#modal").classList.remove("whatif");

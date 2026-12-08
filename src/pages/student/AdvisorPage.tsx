@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useAuth } from "../../context/AuthContext";
-import { advisorBridgeError, advisorRequest, advisorStream, readAdvisorFrames } from "../../services/api/advisorClient";
+import {
+  advisorBridgeError,
+  advisorRequest,
+  advisorStream,
+  readAdvisorFrames,
+  readSimulationFrames,
+  simulationStream,
+} from "../../services/api/advisorClient";
 import type { StudentAcademicOverviewResponse } from "../../services/api/backendContract";
 import type {
   AdvisorAbortMessage,
@@ -124,6 +131,22 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
           }
           if (authInterrupted) await refreshSession(active);
           reply({ done: true });
+        } else if (data.operation === "analyzeStream") {
+          const args = data.args;
+          if (!args) throw new Error("Thiếu dữ liệu mô phỏng GPA.");
+          const stream = await withAccessToken((token) => simulationStream(args, token, signal));
+          for await (const event of readSimulationFrames(stream, signal)) {
+            if (event.event === "simulation.completed") {
+              reply({ done: true });
+              return;
+            }
+            if (event.event === "simulation.error") {
+              reply({ error: { ...event.data, tone: "error" } });
+              return;
+            }
+            reply({ frame: event });
+          }
+          reply({ error: { message: "Kết nối phân tích bị gián đoạn trước khi nhận xét hoàn tất.", tone: "error" } });
         } else {
           reply({ done: true, result: await advisorRequest({ operation: data.operation, args: { ...data.args } }, withAccessToken, signal) });
         }

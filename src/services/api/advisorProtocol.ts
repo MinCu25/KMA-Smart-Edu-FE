@@ -1,6 +1,6 @@
 import type {
   AdvisorRequestStatusResponse,
-  GpaSimulationCommentResponse,
+  GpaSimulationCommentStreamEvent,
   GpaSimulationPreviewResponse,
   GpaSimulationRequest,
   GpaSimulationSnapshotResponse,
@@ -37,11 +37,18 @@ export type AdvisorBridgeOperations = {
   cancel: [{ requestId: string }, AdvisorRequestStatusResponse];
   snapshot: [undefined, GpaSimulationSnapshotResponse];
   preview: [GpaSimulationRequest, GpaSimulationPreviewResponse];
-  analyze: [GpaSimulationRequest, GpaSimulationCommentResponse];
+  analyzeStream: [GpaSimulationRequest, void];
   stream: [AdvisorChatRequest, void];
 };
 
 export type AdvisorOperation = keyof AdvisorBridgeOperations;
+type AdvisorStreamFrames = {
+  stream: AdvisorSseEvent;
+  analyzeStream: Extract<GpaSimulationCommentStreamEvent, { event: "simulation.preview" | "simulation.delta" }>;
+};
+export type AdvisorFrame<K extends AdvisorOperation = keyof AdvisorStreamFrames> =
+  K extends keyof AdvisorStreamFrames ? AdvisorStreamFrames[K] : never;
+
 export type AdvisorRequestMessage<
   K extends AdvisorOperation = AdvisorOperation,
 > = {
@@ -72,7 +79,7 @@ export type AdvisorFailure = {
 export type AdvisorResponseMessage = {
   type: "eduhub:advisor-response";
   id: string;
-  frame?: AdvisorSseEvent;
+  frame?: AdvisorFrame;
   done?: boolean;
   result?: unknown;
   error?: AdvisorFailure;

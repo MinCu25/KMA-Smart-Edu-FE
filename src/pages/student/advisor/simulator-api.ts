@@ -2,6 +2,7 @@ import type {
   GpaSimulationPreviewResponse,
   GpaSimulationRequest,
 } from "../../../../docs/fe-api-contract";
+import type { AdvisorFrame } from "../../../services/api/advisorProtocol";
 
 import type { AdvisorBridge } from "./bridge";
 
@@ -51,7 +52,9 @@ export type SimulatorApi = {
   analyze: (
     snapshot: SimulatorSnapshot,
     draft: SimulatorDraft,
-  ) => Promise<{ preview: SimulatorPreview; comment: string }>;
+    signal: AbortSignal,
+    onFrame: (frame: AdvisorFrame<"analyzeStream">) => void,
+  ) => Promise<void>;
 };
 export const delay = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -111,8 +114,16 @@ export function createLiveSimulator(bridge: AdvisorBridge): SimulatorApi {
     },
     preview: (snapshot, draft) =>
       bridge.request("preview", input(snapshot, draft)),
-    analyze: (snapshot, draft) =>
-      bridge.request("analyze", input(snapshot, draft)),
+    async analyze(snapshot, draft, signal, onFrame) {
+      signal.throwIfAborted();
+      const analysis = bridge.start("analyzeStream", input(snapshot, draft), onFrame);
+      signal.addEventListener("abort", analysis.abort, { once: true });
+      try {
+        await analysis.promise;
+      } finally {
+        signal.removeEventListener("abort", analysis.abort);
+      }
+    },
   };
 }
 
@@ -210,8 +221,8 @@ export function createDemoSimulator(): SimulatorApi {
       await delay(230);
       return validateAndCalculate(snapshot, draft);
     },
-    // POST /what-if/analyze — revalidate/recalculate, then invoke Agent in production; no chat persistence
-    async analyze(snapshot, draft) {
+    // Mô phỏng nhận xét với cùng giao diện nhận đoạn văn bản như chế độ API.
+    async analyze(snapshot, draft, signal, onFrame) {
       await delay(350);
       const verified = validateAndCalculate(snapshot, draft);
       await delay(650);
@@ -219,19 +230,26 @@ export function createDemoSimulator(): SimulatorApi {
         .filter((c) => c.status === "PENDING")
         .sort((a, b) => a.points - b.points)[0];
       const spring = verified.resolved[0];
-      let text = `Với bộ điểm bạn vừa chọn, GPA kỳ dự kiến là ${verified.termGpa} và GPA tích lũy là ${verified.cumulativeGpa}. `;
-      text += verified.meetsTermGoal
-        ? `Bạn đã đạt mục tiêu kỳ ${verified.termGoal} trong giả định. `
-        : `Bạn còn thiếu ${verified.termGap} GPA so với mục tiêu ${verified.termGoal}. `;
+      const sentences = [
+        `Với bộ điểm bạn vừa chọn, GPA kỳ dự kiến là ${verified.termGpa} và GPA tích lũy là ${verified.cumulativeGpa}. `,
+        verified.meetsTermGoal
+          ? `Bạn đã đạt mục tiêu kỳ ${verified.termGoal} trong giả định. `
+          : `Bạn còn thiếu ${verified.termGap} GPA so với mục tiêu ${verified.termGoal}. `,
+      ];
       if (!verified.meetsTermGoal && weak && weak.points < 4)
-        text += `Hãy cân nhắc cải thiện ${weak.name} (${weak.gradeCode}). `;
+        sentences.push(`Hãy cân nhắc cải thiện ${weak.name} (${weak.gradeCode}). `);
       if (spring.gradeCode === "F")
-        text +=
-          "Spring Boot có điểm F; cần kiểm tra ảnh hưởng tới Microservices. ";
-      text += verified.remainingFeasible
-        ? `Để hướng tới GPA tốt nghiệp ${verified.graduationGoal}, ${verified.remainingCredits} TC tiếp theo cần trung bình ít nhất ${verified.requiredRemainingGpa}.`
-        : `Mục tiêu tốt nghiệp ${verified.graduationGoal} vượt khả năng của kế hoạch mẫu nếu không có thay đổi khác.`;
-      return { preview: verified, comment: text };
+        sentences.push("Spring Boot có điểm F; cần kiểm tra ảnh hưởng tới Microservices. ");
+      sentences.push(
+        verified.remainingFeasible
+          ? `Để hướng tới GPA tốt nghiệp ${verified.graduationGoal}, ${verified.remainingCredits} TC tiếp theo cần trung bình ít nhất ${verified.requiredRemainingGpa}.`
+          : `Mục tiêu tốt nghiệp ${verified.graduationGoal} vượt khả năng của kế hoạch mẫu nếu không có thay đổi khác.`,
+      );
+      for (const text of sentences) {
+        await delay(140);
+        signal.throwIfAborted();
+        onFrame({ event: "simulation.delta", data: { text } });
+      }
     },
   };
 }

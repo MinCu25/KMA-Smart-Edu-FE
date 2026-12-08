@@ -38,6 +38,7 @@ async function request<T>(
       "exportStudents",
       "simulationPreview",
       "simulationAnalyze",
+      "whatIfAnalyzeStream",
     ].includes(context.operation);
   let sent = false;
   let response: Response | undefined;

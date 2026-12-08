@@ -1,8 +1,8 @@
-import type { AdvisorSseEvent } from "../../../services/api/apiContract";
 import type {
   AdvisorAbortMessage,
   AdvisorBridgeOperations,
   AdvisorFailure,
+  AdvisorFrame,
   AdvisorOperation,
   AdvisorResponseMessage,
 } from "../../../services/api/advisorProtocol";
@@ -23,7 +23,7 @@ export function createAdvisorBridge() {
   const pending = new Map<
     string,
     {
-      onFrame?: (frame: AdvisorSseEvent) => void;
+      onFrame?: (frame: AdvisorFrame) => void;
       onActivity?: () => void;
       finish: (error?: AdvisorFailure, result?: unknown) => void;
     }
@@ -66,7 +66,7 @@ export function createAdvisorBridge() {
   function start<K extends AdvisorOperation>(
     operation: K,
     args: AdvisorBridgeOperations[K][0],
-    onFrame?: (frame: AdvisorSseEvent) => void,
+    onFrame?: (frame: AdvisorFrame<K>) => void,
   ): AdvisorPending<AdvisorBridgeOperations[K][1]> {
     const id = String(++nextId);
     function abort() {
@@ -80,7 +80,7 @@ export function createAdvisorBridge() {
     }
     const promise = new Promise<AdvisorBridgeOperations[K][1]>(
       (resolve, reject) => {
-        const timeoutMs = operation === "stream" || operation === "analyze"
+        const timeoutMs = operation === "stream" || operation === "analyzeStream"
           ? AI_RESPONSE_TIMEOUT_MS
           : REQUEST_TIMEOUT_MS;
         const expire = () => {
@@ -112,7 +112,8 @@ export function createAdvisorBridge() {
         };
         let timeout = setTimeout(expire, timeoutMs);
         pending.set(id, {
-          onFrame,
+          // ID của lượt liên kết frame phản hồi với operation đã gửi.
+          onFrame: onFrame as ((frame: AdvisorFrame) => void) | undefined,
           onActivity: operation === "stream" ? () => {
             // Heartbeat xác nhận SSE vẫn hoạt động trong lúc chờ Ollama hoặc hậu kiểm.
             clearTimeout(timeout);

@@ -105,7 +105,7 @@ svg {
   height: 34px;
 }
 .history {
-  width: 246px;
+  position: relative;
   flex: none;
   background: #fbf9fa;
   border-right: 1px solid var(--border);
@@ -121,7 +121,6 @@ svg {
   border: 0;
 }
 .history-inner {
-  width: 245px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -924,16 +923,14 @@ svg {
   margin-top: 6px;
 }
 .side {
-  width: 330px;
+  position: relative;
   flex: none;
-  overflow: auto;
+  overflow: hidden;
   min-height: 0;
   transition: width 0.2s;
-  scrollbar-width: thin;
 }
 .side.closed {
   width: 0;
-  overflow: hidden;
 }
 .side-panel-head {
   display: flex;
@@ -961,7 +958,6 @@ svg {
   background: #fff;
 }
 .side-inner {
-  width: 330px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1232,19 +1228,6 @@ dialog::backdrop {
   height: 15px;
 }
 @media (max-width: 1100px) {
-  .history {
-    width: 205px;
-  }
-  .history-inner {
-    width: 204px;
-  }
-  .side,
-  .side-inner {
-    width: 280px;
-  }
-  .side.closed {
-    width: 0;
-  }
   .messages {
     padding: 16px;
   }
@@ -1385,11 +1368,12 @@ dialog::backdrop {
   opacity: 1;
 }
 .history {
-  width: 225px;
+  --panel-default-width: 225px;
+  width: var(--panel-width, var(--panel-default-width));
   background: #f6f0f2;
 }
 .history-inner {
-  width: 224px;
+  width: calc(var(--panel-width, var(--panel-default-width)) - 1px);
   padding-top: 23px;
 }
 .brand {
@@ -1411,13 +1395,6 @@ dialog::backdrop {
 }
 .messages {
   padding: 20px 22px 12px;
-}
-.side,
-.side-inner {
-  width: 330px;
-}
-.side.closed {
-  width: 0;
 }
 .sidecard {
   border-color: var(--border);
@@ -1697,17 +1674,7 @@ html[data-theme="dark"] .search input {
 }
 @media (max-width: 1100px) {
   .history {
-    width: 205px;
-  }
-  .history-inner {
-    width: 204px;
-  }
-  .side,
-  .side-inner {
-    width: 270px;
-  }
-  .side.closed {
-    width: 0;
+    --panel-default-width: 205px;
   }
 }
 @media (max-width: 850px) {
@@ -1827,45 +1794,57 @@ html[data-theme="dark"] .search input {
   line-height: 1.4;
 }
 
-@media (max-width: 550px) {
-  .side,
-  .side-inner {
-    width: min(310px, calc(100vw - 68px));
-  }
-  .side.closed {
-    width: 0;
-  }
-}
-
-/* Keep the academic panel at the same width across live and demo data. */
-:root {
-  --side-width: 289px;
-}
 .side {
-  width: var(--side-width);
-  scrollbar-gutter: stable;
-  overflow-x: hidden;
+  --panel-default-width: 289px;
+  width: var(--panel-width, var(--panel-default-width));
 }
 .side-inner {
   width: 100%;
-  min-width: 0;
+  max-height: 100%;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
-.side.closed {
-  width: 0;
-  scrollbar-gutter: auto;
-}
-.side-note {
-  padding-inline: 12px;
-  overflow-wrap: anywhere;
+.side-inner > * {
   flex: none;
 }
-@media (max-width: 550px) {
-  .side {
-    width: min(var(--side-width), calc(100vw - 68px));
-  }
-  .side.closed {
-    width: 0;
-  }
+.sidebar-resize {
+  position: absolute;
+  inset-block: 0;
+  width: 9px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+.history > .sidebar-resize {
+  right: 0;
+}
+.side > .sidebar-resize {
+  left: 0;
+}
+.sidebar-resize::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 2px;
+  height: 32px;
+  margin: auto;
+  border-radius: 2px;
+  background: var(--border);
+}
+.sidebar-resize:is(:hover, :focus-visible, :active)::before {
+  background: var(--accent);
+}
+.sidebar-resize:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.app.is-resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
+}
+.app.is-resizing-sidebar :is(.history, .side) {
+  transition: none;
 }
 
 html[data-theme="dark"] {
@@ -2599,10 +2578,14 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
   margin-bottom: 5px;
   line-height: 1.4;
 }
-#robotDock #robotSpeech {
+#robotDock #robotResponse {
+  min-width: 0;
   max-height: min(37dvh, 290px);
   overflow: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+#robotDock #robotResponse::-webkit-scrollbar {
+  display: none;
 }
 #robotDock [data-state="done"] .robot-bubble {
   border-color: var(--red);
@@ -2667,7 +2650,7 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
     left: -7px;
     transform: rotate(-45deg);
   }
-  #robotDock #robotSpeech {
+  #robotDock #robotResponse {
     max-height: 22dvh;
   }
   #modal.whatif .modal-head {
@@ -2806,7 +2789,7 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
   white-space: normal;
   box-shadow: 0 9px 32px #180c194d;
 }
-#robotDock #robotSpeech {
+#robotDock #robotResponse > div {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -2912,7 +2895,7 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
     margin-block: 6px 4px;
   }
 }
-/* V7.6: anchored speech transitions and stable layout during typewriter rendering. */
+/* Bố trí nhận xét trong vùng cuộn của robot khi nhận các đoạn SSE. */
 #robotDock .robot-bubble {
   transform-origin: 44px 100%;
   will-change: transform, opacity;
@@ -2920,31 +2903,18 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
 #robotDock .robot-panel[data-state="done"] .robot-bubble {
   animation: none;
 }
-#robotDock .robot-speech-stack {
-  display: grid;
-  min-width: 0;
+#robotDock #robotSummary {
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
-#robotDock #robotMeasure,
-#robotDock #robotSpeech {
-  grid-area: 1/1;
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: min(37dvh, 290px);
-  scrollbar-width: thin;
+#robotDock #robotAnalysisGpa {
+  margin-bottom: 5px;
+  color: var(--muted);
 }
-#robotDock #robotMeasure {
-  visibility: hidden;
-  pointer-events: none;
-  overflow: hidden;
-}
-#robotDock #robotSpeech {
-  overflow: auto;
-  scrollbar-gutter: stable;
-}
-#robotDock #robotMeasure {
-  scrollbar-gutter: stable;
-  overflow: auto;
+#robotDock #robotError {
+  margin-top: 6px;
+  color: var(--red);
 }
 #robotDock .robot-panel[data-state="loading"] .robot-art {
   animation-duration: 2s;
@@ -2956,29 +2926,11 @@ html[data-theme="dark"] .preview-status.notice[data-tone="error"] {
   #robotDock .robot-bubble {
     transform-origin: 0 24px;
   }
-  #robotDock #robotMeasure,
-  #robotDock #robotSpeech {
-    max-height: 22dvh;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   #robotDock .robot-bubble {
     will-change: auto;
   }
-  #robotSpeech.typing::after {
-    animation: none !important;
-  }
-}
-/* A blinking cursor follows the text as it is revealed. */
-#robotSpeech.typing::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: var(--red);
-  animation: blink 0.7s steps(2) infinite;
 }
 .hrow :is(.pin, .history-manage) {
   flex: none;

@@ -5,7 +5,7 @@
  * Kiểu dữ liệu không phải runtime validator và không tự gửi request/lưu token.
  */
 
-import type { ChatHistoryMessageResponse } from "../../../docs/fe-api-contract";
+import { API_URLS as FE_API_URLS, type ChatHistoryMessageResponse } from "../../../docs/fe-api-contract";
 
 export type ID = number; // JSON number của Java Long; không dùng username thay ID.
 export type LocalDate = string; // yyyy-MM-dd, giữ nguyên ngày, không đổi timezone.
@@ -1109,6 +1109,7 @@ export const API_URLS = {
     chat: API_BASE_PATH + "/ai/chat",
     chatConfig: API_BASE_PATH + "/ai/chat/config",
     streamChat: API_BASE_PATH + "/ai/chat/stream",
+    whatIfAnalyzeStream: FE_API_URLS.ai.whatIfAnalyzeStream,
     sessions: API_BASE_PATH + "/ai/sessions",
     session: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId),
     renameSession: (sessionId: string) => API_BASE_PATH + "/ai/sessions/" + encodeURIComponent(sessionId) + "/title",
