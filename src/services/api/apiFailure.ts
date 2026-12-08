@@ -67,6 +67,7 @@ export class ApiError extends Error {
   context?: ReturnType<typeof requestContext> & { clientOperationId: string };
   logged = false;
   action?: string;
+  businessDetail?: string;
 
   constructor(
     message: string,
@@ -202,6 +203,7 @@ const businessMessages: Record<number, string> = {
   4412: "Lớp học phần hiện không mở đăng ký.",
   4413: "Chưa đủ dữ liệu học vụ để xử lý yêu cầu.",
   4414: "Cấu hình đăng ký học phần chưa hợp lệ.",
+  4415: "Học phần này không thuộc phạm vi được đăng ký trong kỳ.",
   4501: "Lượt học đã khóa điểm nên không thể điều chỉnh.",
   4502: "Dữ liệu điểm chưa hợp lệ.",
   4503: "Trạng thái hiện tại của lớp không cho phép nhập điểm.",

@@ -813,6 +813,74 @@ export interface EnrollmentRegistrationOptionsResponse {
   enrollments: EnrollmentResponse[]; // Giữ cả lượt đã hủy để hiển thị lịch sử.
 }
 
+export type RegistrationPeriodStatus = "PREVIEW" | "OPEN" | "CLOSED" | "NO_PERIOD";
+export interface RegistrationSemesterResponse {
+  semesterId: ID;
+  semesterName: string;
+  registrationStart: LocalDate;
+  registrationEnd: LocalDate;
+}
+export interface RegistrationPageClassResponse {
+  moduleClassId: ID;
+  moduleClassCode: string;
+  lecturerName: Nullable<string>;
+  remainingSeats: number;
+  enrollmentId: Nullable<ID>;
+}
+export interface RegistrationSubjectResponse {
+  subjectId: ID;
+  subjectCode: string;
+  subjectName: string;
+  credits: number;
+  subjectType: "REQUIRED" | "ELECTIVE";
+  prerequisitesMet: boolean;
+  missingPrerequisites: SubjectSimpleResponse[];
+  classes: RegistrationPageClassResponse[];
+}
+export interface RegisteredClassResponse {
+  enrollmentId: ID;
+  subjectId: ID;
+  subjectCode: string;
+  subjectName: string;
+  moduleClassId: ID;
+  moduleClassCode: string;
+  credits: number;
+  lecturerName: Nullable<string>;
+}
+export interface StudentRegistrationPageResponse {
+  status: RegistrationPeriodStatus;
+  semester: Nullable<RegistrationSemesterResponse>;
+  registeredCredits: Nullable<number>;
+  minimumCredits: Nullable<number>;
+  maximumCredits: Nullable<number>;
+  warnings: string[];
+  scope: EnrollmentScopeResponse;
+  neededSubjects: RegistrationSubjectResponse[];
+  advanceSubjects: RegistrationSubjectResponse[];
+  enrollments: RegisteredClassResponse[];
+}
+
+export interface ScheduleOptionClassResponse {
+  moduleClassId: ID;
+  moduleClassCode: string;
+  remainingSeats: number;
+  schedules: ClassScheduleResponse[];
+}
+export interface ScheduleOptionSubjectResponse {
+  subjectId: ID;
+  subjectCode: string;
+  subjectName: string;
+  credits: number;
+  classes: ScheduleOptionClassResponse[];
+}
+export interface StudentRegistrationScheduleOptionsResponse {
+  semesterId: Nullable<ID>;
+  minimumCredits: Nullable<number>;
+  maximumCredits: Nullable<number>;
+  neededSubjects: ScheduleOptionSubjectResponse[];
+  advanceSubjects: ScheduleOptionSubjectResponse[];
+}
+
 // Scheduling — phương án nháp và lịch chính thức; không chứa đăng ký hoặc phân bổ sinh viên.
 export interface CreateTimetablePlanRequest {
   pinnedModuleClassIds?: ID[]; // Trường tương thích. Gửi {} để BE tự giữ tất cả lớp có lịch chính thức.
@@ -1617,6 +1685,9 @@ export const API_URLS = {
     exportStudents: (moduleClassId: ID) => API_BASE_PATH + "/module-classes/" + encodePathId(moduleClassId) + "/students/export",
   },
   enrollments: {
+    registrationPage: API_BASE_PATH + "/students/me/registration",
+    scheduleOptions: API_BASE_PATH + "/students/me/registration/schedule-options",
+    // Tương thích màn cũ trong thời gian chuyển sang registrationPage.
     options: (semesterId: ID) => API_BASE_PATH + "/students/me/semesters/" + encodePathId(semesterId) + "/registration",
     register: API_BASE_PATH + "/students/me/enrollments",
     drop: (enrollmentId: ID) => API_BASE_PATH + "/students/me/enrollments/" + encodePathId(enrollmentId) + "/drop",

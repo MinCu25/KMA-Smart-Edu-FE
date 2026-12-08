@@ -11,7 +11,7 @@ Nguồn chuẩn: [API_SPECIFICATION.md](./API_SPECIFICATION.md) và [fe-api-cont
 | Sinh viên/GV/học phần/kỳ/lớp | [ListPage.tsx](../src/pages/live/ListPage.tsx), [catalog.ts](../src/pages/live/catalog.ts), [ActionForm.tsx](../src/pages/live/ActionForm.tsx); [Opening.tsx](../src/pages/live/Opening.tsx) mở lớp |
 | Danh mục và nhập học | [Admission.tsx](../src/pages/live/Admission.tsx), [AdministrativeClassSelect.tsx](../src/pages/live/AdministrativeClassSelect.tsx), [AdmissionDelivery.tsx](../src/pages/live/AdmissionDelivery.tsx): lookup, tạo khóa, by-scope, import, chỉnh/bỏ applicant, phân bổ, confirm và mail |
 | Phòng | [RoomsPage.tsx](../src/pages/academic-admin/RoomsPage.tsx): form và payload tạo/sửa theo mã phòng BE tự sinh; chưa nghiệm thu end-to-end |
-| Học vụ/đăng ký | [StudentAcademics.tsx](../src/pages/live/StudentAcademics.tsx), [SemesterSummaries.tsx](../src/pages/live/SemesterSummaries.tsx): overview/transcript/curriculum, đăng ký/hủy và bảng đăng ký riêng theo kỳ |
+| Học vụ/đăng ký | [StudentAcademics.tsx](../src/pages/live/StudentAcademics.tsx): tổng quan, kết quả theo kỳ và chương trình đào tạo; [StudentRegistration.tsx](../src/pages/live/StudentRegistration.tsx): đợt đăng ký do BE chọn, đăng ký/hủy và thử xếp lịch nháp |
 | Lịch và xếp lịch | [WeeklyPage.tsx](../src/pages/live/WeeklyPage.tsx), [TimetablePlanning.tsx](../src/pages/live/TimetablePlanning.tsx): lịch tuần/chính thức, tạo/xem/dừng/áp dụng phương án, công bố/thu hồi |
 | Roster/điểm | [TeachingPage.tsx](../src/pages/live/TeachingPage.tsx), [CourseGrades.tsx](../src/pages/live/CourseGrades.tsx): roster, xuất Excel, điểm quá trình/thi và import/template |
 | Trợ lý | [AdvisorPage.tsx](../src/pages/student/AdvisorPage.tsx), [advisorClient.ts](../src/services/api/advisorClient.ts), [live.ts](../src/pages/student/advisor/live.ts) và [simulator.ts](../src/pages/student/advisor/simulator.ts): SSE, status/cancel, lịch sử/tìm/đổi tên/ghim/xóa và What-If |
@@ -87,9 +87,10 @@ Bảng kiểm tra khai báo của [backendContract.ts](../src/services/api/backe
 | GET | `/api/v1/students/me/academic` |
 | GET | `/api/v1/students/me/academic/transcript` |
 | GET | `/api/v1/students/me/curriculum` |
+| GET | `/api/v1/students/me/registration` |
+| GET | `/api/v1/students/me/registration/schedule-options` |
 | POST | `/api/v1/students/me/enrollments` |
 | POST | `/api/v1/students/me/enrollments/{id}/drop` |
-| GET | `/api/v1/students/me/semesters/{id}/registration` |
 | GET | `/api/v1/students/me/semesters/{id}/timetable` |
 | GET | `/api/v1/students/{id}` |
 | PUT | `/api/v1/students/{id}` |

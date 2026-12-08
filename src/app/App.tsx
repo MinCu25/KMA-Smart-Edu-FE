@@ -43,7 +43,7 @@ export default function App() {
   const { expiryRevision, logged, logout, role, session } = useAuth();
   const seenExpiry = useRef(expiryRevision);
   const [page, setPage] = useState<Page>(readPage);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [readyPage, setReadyPage] = useState<Page>();
   const [showHome, setShowHome] = useState(!logged);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -100,11 +100,10 @@ export default function App() {
   }, [activePage, atHome]);
   useEffect(() => {
     if (atHome) {
-      setPageLoading(false);
+      setReadyPage(undefined);
       return;
     }
-    setPageLoading(true);
-    const timer = window.setTimeout(() => setPageLoading(false), 240);
+    const timer = window.setTimeout(() => setReadyPage(activePage), 240);
     return () => window.clearTimeout(timer);
   }, [activePage, atHome]);
   useEffect(() => {
@@ -128,7 +127,7 @@ export default function App() {
     );
   const portalContent = (
     <div key={activePage} className="portal-page-enter">
-      {pageLoading ? (
+      {readyPage !== activePage ? (
         <PageSkeleton role={pageRoles[activePage] === "student" ? "student" : pageRoles[activePage] === "lecturer" ? "lecturer" : "admin"} />
       ) : (
         <PageErrorBoundary>{content}</PageErrorBoundary>

@@ -1,5 +1,6 @@
 import {accountRole} from "../src/config/navigation";
 import assert from "node:assert/strict";
+import "./registration";
 import {
   createStudent,
   updateStudent,

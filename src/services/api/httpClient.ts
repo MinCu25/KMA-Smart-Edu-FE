@@ -276,12 +276,13 @@ async function responseData<T>(response: Response): Promise<T | undefined> {
     throw unexpectedResponse(response);
   if (!response.ok || !body.success) {
     const code = Number.isSafeInteger(body.code) ? body.code! : undefined;
+    const kind = classifyHttpFailure(response.status, code);
     const errors: FieldErrorDetail[] =
       response.status < 500 ||
       [4317, 4325, 4413, 4702, 4703].includes(code ?? 0)
         ? Array.isArray(body.errors) &&
           (code === undefined ||
-            classifyHttpFailure(response.status, code) === "business-rule" ||
+            kind === "business-rule" ||
             [4317, 4325, 4413, 4702, 4703].includes(code))
           ? body.errors
               .filter(
@@ -293,14 +294,24 @@ async function responseData<T>(response: Response): Promise<T | undefined> {
               .map(({ field, message }) => ({ field, message }))
           : []
         : [];
-    throw new ApiError(
+    const error = new ApiError(
       "",
       response.status,
       code,
       errors,
       response.headers.get("Retry-After") ?? undefined,
-      classifyHttpFailure(response.status, code),
+      kind,
     );
+    // Enrollment errors can include the conflicting class and lesson in the envelope message.
+    if (
+      kind === "business-rule" &&
+      response.status >= 400 && response.status < 500 &&
+      code !== undefined && code >= 4401 && code <= 4415 &&
+      typeof body.message === "string"
+    ) {
+      error.businessDetail = body.message.trim() || undefined;
+    }
+    throw error;
   }
   return body.data;
 }

@@ -97,7 +97,12 @@ export function notifyOperationFailure(
       ? `${reason} Chưa lưu thay đổi nào từ tệp này.`
       : reason;
   const key = `${options.key ?? action}:${error instanceof ApiError ? failureKey(error) : "runtime"}`;
-  const metadata = { key, details: details?.map(redactNoticeDetail) };
+  const businessDetail = error instanceof ApiError ? error.businessDetail : undefined;
+  const noticeDetails =
+    businessDetail && businessDetail !== reason && !details?.includes(businessDetail)
+      ? [businessDetail, ...(details ?? [])]
+      : details;
+  const metadata = { key, details: noticeDetails?.map(redactNoticeDetail) };
   if (options.operation)
     return options.operation.finish(message, tone, title, metadata);
   else return announce(message, tone, title, metadata);

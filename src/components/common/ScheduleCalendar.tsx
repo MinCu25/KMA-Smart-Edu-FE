@@ -36,16 +36,16 @@ function shiftMonth(day: string, delta: number) {
   return date.toISOString().slice(0, 10);
 }
 
-export function useScheduleCalendar(term: {
-  startDate: string;
-  endDate: string;
-}) {
+export function useScheduleCalendar(
+  term: { startDate: string; endDate: string },
+  { limitToTerm = true }: { limitToTerm?: boolean } = {},
+) {
   const today = todayFormatter.format(new Date());
   const hasToday = today >= term.startDate && today <= term.endDate;
   const initialDate = hasToday ? today : term.startDate;
   const [view, setView] = useState<keyof typeof views>("month");
   const [selectedDate, setDate] = useState(initialDate);
-  const date = clampToTerm(selectedDate);
+  const date = limitToTerm ? clampToTerm(selectedDate) : selectedDate;
   const start =
     view === "month"
       ? shiftMonth(date, 0)
@@ -74,8 +74,11 @@ export function useScheduleCalendar(term: {
   }
 
   function move(delta: number) {
-    if (view === "month") setDate(clampToTerm(shiftMonth(date, delta)));
-    else setDate(clampToTerm(addDays(date, delta * (view === "week" ? 7 : 1))));
+    const next =
+      view === "month"
+        ? shiftMonth(date, delta)
+        : addDays(date, delta * (view === "week" ? 7 : 1));
+    setDate(limitToTerm ? clampToTerm(next) : next);
   }
 
   return {
@@ -92,6 +95,7 @@ export function useScheduleCalendar(term: {
     move,
     first: term.startDate,
     last: term.endDate,
+    limitToTerm,
   };
 }
 
@@ -122,6 +126,8 @@ export function ScheduleCalendar({
   events = [],
   status,
   loading = false,
+  showClassCode = false,
+  monthOnly = false,
   action,
   onSelect,
 }: {
@@ -129,10 +135,12 @@ export function ScheduleCalendar({
   events?: ScheduleEvent[];
   status?: ReactNode;
   loading?: boolean;
+  showClassCode?: boolean;
+  monthOnly?: boolean;
   action?: ReactNode;
   onSelect?: (event: ScheduleEvent) => void;
 }) {
-  const { view, start, end, today, first, last } = calendar;
+  const { view, start, end, today, first, last, limitToTerm } = calendar;
   const byDay = new Map<string, ScheduleEvent[]>();
   for (const event of events) {
     if (event.date < start || event.date > end) continue;
@@ -169,6 +177,9 @@ export function ScheduleCalendar({
           <span className="schedule-event-time">
             {view === "month" ? event.startTime || periods : time || periods}
           </span>
+          {view === "month" && showClassCode && (
+            <small className="schedule-event-class-code">{event.classCode}</small>
+          )}
           <strong>{event.subject}</strong>
           <span>{event.room ? `Phòng ${event.room}` : "Chưa có phòng"}</span>
           {view !== "month" && (
@@ -220,7 +231,7 @@ export function ScheduleCalendar({
           <button
             type="button"
             aria-label={`${views[view]} trước`}
-            disabled={start <= first}
+            disabled={limitToTerm && start <= first}
             onClick={() => calendar.move(-1)}
           >
             <ChevronLeft size={18} />
@@ -228,37 +239,41 @@ export function ScheduleCalendar({
           <button
             type="button"
             aria-label={`${views[view]} sau`}
-            disabled={end >= last}
+            disabled={limitToTerm && end >= last}
             onClick={() => calendar.move(1)}
           >
             <ChevronRight size={18} />
           </button>
-          <button
-            type="button"
-            onClick={() => calendar.setDate(calendar.initialDate)}
-          >
-            {calendar.hasToday ? "Hôm nay" : "Đầu kỳ"}
-          </button>
+          {!monthOnly && (
+            <button
+              type="button"
+              onClick={() => calendar.setDate(calendar.initialDate)}
+            >
+              {calendar.hasToday ? "Hôm nay" : "Đầu kỳ"}
+            </button>
+          )}
         </div>
         <h3 className="schedule-title" aria-live="polite">
           {calendar.title}
         </h3>
-        <div
-          className="schedule-views"
-          role="group"
-          aria-label="Chế độ xem lịch"
-        >
-          {Object.entries(views).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={view === value}
-              onClick={() => calendar.setView(value as keyof typeof views)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {!monthOnly && (
+          <div
+            className="schedule-views"
+            role="group"
+            aria-label="Chế độ xem lịch"
+          >
+            {Object.entries(views).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                onClick={() => calendar.setView(value as keyof typeof views)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {action && <div className="schedule-actions">{action}</div>}
       {view === "day" ? (
@@ -296,7 +311,9 @@ export function ScheduleCalendar({
                   <tr key={row[0]}>
                     {row.map((day) => {
                       const outside =
-                        day < start || day > end || day < first || day > last;
+                        day < start ||
+                        day > end ||
+                        (limitToTerm && (day < first || day > last));
                       const number = Number(day.slice(-2));
                       const label =
                         view === "week"
@@ -309,7 +326,7 @@ export function ScheduleCalendar({
                           aria-current={day === today ? "date" : undefined}
                         >
                           <div className="schedule-date">
-                            {outside ? (
+                            {outside || monthOnly ? (
                               <span>{label}</span>
                             ) : (
                               <button
@@ -340,7 +357,7 @@ export function ScheduleCalendar({
             </table>
           </div>
           {!loading && (status ??
-            (!byDay.size && (
+            (!monthOnly && !byDay.size && (
               <p className="schedule-status">
                 {views[view]} này chưa có buổi học.
               </p>

@@ -118,6 +118,12 @@ export default function StudentLayout({
                 ? "Đổi mật khẩu"
                 : menu.find((item) => item.id === page)?.label || "Trợ lý AI"}
             </span>
+            {page === "register" && (
+              <div
+                id="student-registration-breadcrumb-action"
+                className="registration-breadcrumb-action"
+              />
+            )}
           </div>
           {children}
         </main>

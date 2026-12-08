@@ -1,9 +1,7 @@
 import { DataStatus, useLiveData } from "../live/LiveData";
 import { CourseGrades } from "../live/CourseGrades";
-import {
-  StudentAcademics,
-  StudentRegistration,
-} from "../live/StudentAcademics";
+import { StudentAcademics } from "../live/StudentAcademics";
+import { StudentRegistration } from "../live/StudentRegistration";
 import { TeachingPage } from "../live/TeachingPage";
 import { WeeklyPage } from "../live/WeeklyPage";
 import AdvisorPage from "../student/AdvisorPage";
