@@ -1,6 +1,5 @@
 import type {
   FacultyResponse,
-  TrainingTypeResponse,
   CreateStudentResponse,
   CreateLecturerResponse,
   SubjectSimpleResponse,
@@ -97,6 +96,17 @@ const createSubmit: Partial<Record<Action["op"], string>> = {
   semesterCreate: "Tạo kỳ học",
   subjectCreate: "Thêm học phần",
 };
+const regularTrainingType = "CHINH_QUY";
+const studentTrainingOptions = [
+  regularTrainingType,
+  "LIEN_THONG",
+  "VAN_BANG_2",
+].map((value) => ({
+  value,
+  label: labels[value],
+  disabled: value !== regularTrainingType,
+}));
+
 export function errorMap(e: unknown) {
   const fields: Record<string, string> = {};
   if (e instanceof ApiError)
@@ -248,15 +258,6 @@ export function ActionForm({
     action.op === "lecturerCreate" ? loadFaculties : undefined,
     facultyRevision,
   );
-  const loadTrainingTypes = useCallback(
-    () => request<TrainingTypeResponse[]>("trainingTypeOptions"),
-    [request],
-  );
-  const trainingTypes = useLiveData(
-    action.fields.some((field) => field.replace("!", "") === "trainingType")
-      ? loadTrainingTypes
-      : undefined,
-  );
   const fields: Field[] = action.fields
     .filter(
       (f) =>
@@ -266,6 +267,7 @@ export function ActionForm({
     )
     .map((f) => {
       const key = f.replace("!", "");
+      const fixedTrainingType = studentClassForm && key === "trainingType";
       return {
         key,
         section: createSections[action.op]?.[key],
@@ -287,7 +289,8 @@ export function ActionForm({
           key === "citizenId" && action.op === "studentCreate"
             ? "Nhập đủ 12 chữ số CCCD, giữ nguyên số 0 ở đầu."
             : undefined,
-        value: initial(key, row),
+        value: fixedTrainingType ? regularTrainingType : initial(key, row),
+        hidePlaceholder: fixedTrainingType,
         step: key === "entranceScore" ? "0.01" : "1",
         options:
           key === "facultyId"
@@ -301,15 +304,8 @@ export function ActionForm({
               ? scopes.majorOptions
               : key === "cohortId" && studentClassForm
                 ? scopes.cohortOptions
-                : key === "trainingType"
-                  ? (trainingTypes?.data?.map((item) => ({
-                      value: item.trainingType,
-                      label: item.label,
-                    })) ??
-                    ["CHINH_QUY", "LIEN_THONG", "VAN_BANG_2"].map((v) => ({
-                      value: v,
-                      label: labels[v],
-                    })))
+                : fixedTrainingType
+                  ? studentTrainingOptions
                   : undefined,
       };
     });

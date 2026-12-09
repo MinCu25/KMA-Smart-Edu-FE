@@ -15,7 +15,8 @@ export type Field = {
   min?: number;
   max?: number;
   step?: string;
-  options?: { value: string | number; label: string }[];
+  options?: { value: string | number; label: string; disabled?: boolean }[];
+  hidePlaceholder?: boolean;
   value?: string | number;
   readOnly?: boolean;
   hint?: string;
@@ -73,7 +74,10 @@ export function baseValidation(fields: Field[], f: FormData): FieldErrors {
         v >= new Date().toISOString().slice(0, 10))
     )
       e[x.key].push("Ngày sinh phải là ngày hợp lệ trong quá khứ.");
-    if (x.options && !x.options.some((o) => String(o.value) === v))
+    if (
+      x.options &&
+      !x.options.some((o) => !o.disabled && String(o.value) === v)
+    )
       e[x.key].push("Lựa chọn không còn hợp lệ.");
   }
   return e;
@@ -187,9 +191,11 @@ export function EditForm({
                     defaultValue={x.value ?? ""}
                     {...form.props(x.key)}
                   >
-                    <option value="">Chọn {x.label.toLowerCase()}</option>
+                    {!x.hidePlaceholder && (
+                      <option value="">Chọn {x.label.toLowerCase()}</option>
+                    )}
                     {x.options.map((o) => (
-                      <option key={o.value} value={o.value}>
+                      <option key={o.value} value={o.value} disabled={o.disabled}>
                         {o.label}
                       </option>
                     ))}
