@@ -72,14 +72,22 @@
   background: #fff;
 }
 
-.system-config-group h2 {
+.system-config-group-header {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0;
-  padding: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 1rem;
   background: #faf1f4;
   border-radius: 9px 9px 0 0;
+}
+
+.system-config-group-header h2 {
+  margin: 0;
   color: #591b2e;
   font-size: 1.1rem;
 }
@@ -94,18 +102,36 @@
   border-top: 1px solid #e6eaf0;
 }
 
-.system-config-row label {
+.system-config-label {
   grid-area: label;
+  min-width: 0;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.system-config-label small {
+  display: block;
+  margin-top: 0.2rem;
+  color: #59667a;
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .system-config-row:is(
   [data-config-key="scheduling.module-class.maximum-capacity"],
   [data-config-key="admission.maximum-same-name-per-class"]
-) label {
+) .system-config-label {
   font-size: min(0.9rem, 3.5cqi);
   white-space: nowrap;
+}
+
+.system-config-value {
+  grid-area: control;
+  min-width: 0;
+  color: #263449;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .system-config-row :is(input, select, textarea) {
@@ -154,14 +180,19 @@
 
 .system-config-actions {
   justify-content: flex-end;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--config-line);
-  border-radius: 10px;
-  background: #fff;
+  margin-inline-start: auto;
 }
 
-.system-config-actions > [role="status"] {
-  margin-inline-end: auto;
+.system-config-actions .system-config-edit {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+}
+
+.system-config-recovery {
+  padding: 0.75rem 1rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
