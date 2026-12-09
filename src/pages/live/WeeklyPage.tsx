@@ -42,12 +42,7 @@ export function WeeklyPage({ kind }: { kind: TimetableKind }) {
   const term = terms?.data?.find((s) => String(s.id) === semester);
 
   return (
-    <Card
-      title={
-        kind !== "semester" &&
-        (kind === "lecturer" ? "Lịch giảng dạy" : "Thời khóa biểu")
-      }
-    >
+    <Card>
       {term && terms?.data ? (
         <LiveCalendar
           key={`${term.id}-${kind}`}
@@ -145,40 +140,33 @@ function LiveCalendar({
   }
 
   const classLookup = kind === "semester";
-  const termDates = (
-    <span className="schedule-term-dates">
-      <span>
-        {formatScheduleDate(term.startDate)} – {formatScheduleDate(term.endDate)}
+  const termLabel = (
+    <span className="schedule-term-label">
+      <span>Kỳ học</span>
+      <span className="schedule-term-dates">
+        <span>
+          {formatScheduleDate(term.startDate)} – {formatScheduleDate(term.endDate)}
+        </span>
+        {(kind === "lecturer" || term.status === "ONGOING") && (
+          <StatusBadge status={term.status} />
+        )}
       </span>
-      {(kind === "lecturer" || term.status === "ONGOING") && (
-        <StatusBadge status={term.status} />
-      )}
     </span>
   );
 
   return (
     <>
       <div
-        className={
-          classLookup
-            ? "schedule-term schedule-term--class-lookup"
-            : "schedule-term"
-        }
+        className={`schedule-term schedule-term--inline-label${
+          classLookup ? " schedule-term--class-lookup" : ""
+        }`}
       >
         <SemesterPicker
           semesters={semesters}
           value={String(term.id)}
           onChange={onSemesterChange}
-          labelContent={
-            classLookup ? (
-              <span className="schedule-term-label">
-                <span>Kỳ học</span>
-                {termDates}
-              </span>
-            ) : undefined
-          }
+          labelContent={termLabel}
         />
-        {!classLookup && termDates}
         {classLookup && (
           <label>
             Mã lớp học phần
