@@ -508,7 +508,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppProviders } from "../src/app/AppProviders";
 import { AppRoutes, pageRoles } from "../src/routes/AppRoutes";
 import { catalog } from "../src/pages/live/catalog";
-import { ActionForm } from "../src/pages/live/ActionForm";
+import { ActionForm, show } from "../src/pages/live/ActionForm";
+import { formatDate, formatDateTime } from "../src/utils/formatDate";
 import {
   academicAdminNavigation,
   lecturerNavigation,
@@ -526,6 +527,21 @@ import {
   baseValidation,
   personFields,
 } from "../src/components/academic-admin/AcademicUI";
+
+assert.equal(formatDate("2024-02-29"), "29/02/2024");
+assert.equal(formatDate("2026-02-29"), "—");
+assert.equal(formatDateTime(null), "—");
+assert.equal(formatDateTime("2026-12-10T01:05:09.123456"), "10/12/2026, 01:05");
+assert.equal(formatDateTime("2026-12-31T18:05:59", "UTC"), "01/01/2027, 01:05");
+assert.equal(formatDateTime("2026-12-31T18:05:59Z"), "01/01/2027, 01:05");
+assert.equal(formatDateTime("2026-12-10T08:05:00+09:00"), "10/12/2026, 06:05");
+assert.equal(show("createdAt", "2026-12-31T18:05:59"), "01/01/2027, 01:05");
+assert.equal(
+  show("schedules", [{ startDate: "2026-12-10", endDate: "2026-12-17" }]),
+  "10/12/2026 · 17/12/2026",
+);
+assert.equal(show("moduleClassCode", "2026-12-10"), "2026-12-10");
+
 assert.ok(!academicAdminNavigation.some((x) => x.id === "academic-dashboard"));
 assert.equal(roleHome.student, "schedule");
 assert.equal(roleHome.lecturer, "teaching-schedule");
@@ -673,7 +689,12 @@ for (const item of academicAdminNavigation.filter(
       }),
     ),
   );
-  assert.match(html, /<h[12]>/, `Live page ${item.id} renders heading`);
+  if (item.id === "academic-timetable") {
+    assert.doesNotMatch(html, /<h[12]\b/);
+    assert.match(html, /Đang tải biểu mẫu/);
+  } else {
+    assert.match(html, /<h[12]>/, `Live page ${item.id} renders heading`);
+  }
   assert.doesNotMatch(html, /đang chờ API từ backend/);
 }
 const livePlanning = renderToStaticMarkup(

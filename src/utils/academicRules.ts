@@ -1,4 +1,5 @@
 import { recurringOverlap as overlap } from "./timetable";
+import { formatDate } from "./formatDate";
 import type {
   SubjectResponse,
   ClassScheduleResponse,
@@ -53,7 +54,7 @@ export function conflicts(
         )
         .map(
           (s) =>
-            `${c.moduleClassCode}: thứ ${s.dayOfWeek}, tiết ${s.lessonOrderStart}–${s.lessonOrderEnd}, phòng ${s.roomCode} (${s.startDate} – ${s.endDate})`,
+            `${c.moduleClassCode}: thứ ${s.dayOfWeek}, tiết ${s.lessonOrderStart}–${s.lessonOrderEnd}, phòng ${s.roomCode} (${formatDate(s.startDate)} – ${formatDate(s.endDate)})`,
         ),
     );
 }

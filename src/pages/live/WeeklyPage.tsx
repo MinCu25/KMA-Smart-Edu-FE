@@ -42,7 +42,12 @@ export function WeeklyPage({ kind }: { kind: TimetableKind }) {
   const term = terms?.data?.find((s) => String(s.id) === semester);
 
   return (
-    <Card title={kind === "lecturer" ? "Lịch giảng dạy" : "Thời khóa biểu"}>
+    <Card
+      title={
+        kind !== "semester" &&
+        (kind === "lecturer" ? "Lịch giảng dạy" : "Thời khóa biểu")
+      }
+    >
       {term && terms?.data ? (
         <LiveCalendar
           key={`${term.id}-${kind}`}
@@ -139,29 +144,47 @@ function LiveCalendar({
     exportScheduleIcs(`lich-${fileView}-${filePeriod}.ics`, events, "api");
   }
 
+  const classLookup = kind === "semester";
+  const termDates = (
+    <span className="schedule-term-dates">
+      <span>
+        {formatScheduleDate(term.startDate)} – {formatScheduleDate(term.endDate)}
+      </span>
+      {(kind === "lecturer" || term.status === "ONGOING") && (
+        <StatusBadge status={term.status} />
+      )}
+    </span>
+  );
+
   return (
     <>
-      <div className="schedule-term">
+      <div
+        className={
+          classLookup
+            ? "schedule-term schedule-term--class-lookup"
+            : "schedule-term"
+        }
+      >
         <SemesterPicker
           semesters={semesters}
           value={String(term.id)}
           onChange={onSemesterChange}
+          labelContent={
+            classLookup ? (
+              <span className="schedule-term-label">
+                <span>Kỳ học</span>
+                {termDates}
+              </span>
+            ) : undefined
+          }
         />
-        <div className="schedule-term-dates">
-          <span>
-            {formatScheduleDate(term.startDate)} –{" "}
-            {formatScheduleDate(term.endDate)}
-          </span>
-          {(kind === "lecturer" || term.status === "ONGOING") && (
-            <StatusBadge status={term.status} />
-          )}
-        </div>
-        {kind === "semester" && (
+        {!classLookup && termDates}
+        {classLookup && (
           <label>
             Mã lớp học phần
             <input
               value={moduleClassCode}
-              placeholder="Ví dụ: MC_2_CS3_001"
+              placeholder="Nhập mã để xem thời khóa biểu..."
               onChange={(event) => onModuleClassCodeChange(event.target.value)}
             />
           </label>

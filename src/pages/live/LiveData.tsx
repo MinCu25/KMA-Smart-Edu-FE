@@ -88,17 +88,19 @@ export function SemesterPicker({
   value,
   onChange,
   showLabel = true,
+  labelContent = "Kỳ học",
 }: {
   semesters: SemesterResponse[];
   value: string;
   onChange: (value: string) => void;
   showLabel?: boolean;
+  labelContent?: ReactNode;
 }) {
   return (
     <label>
-      {showLabel && "Kỳ học"}
+      {showLabel && labelContent}
       <select
-        aria-label={showLabel ? undefined : "Kỳ học"}
+        aria-label="Kỳ học"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >

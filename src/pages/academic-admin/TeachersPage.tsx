@@ -17,6 +17,7 @@ import {
   str,
 } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
+import { formatDate } from "../../utils/formatDate";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import type { CreateLecturerRequest } from "../../types/dto";
 export default function TeachersPage() {
@@ -265,7 +266,9 @@ export default function TeachersPage() {
                                   { title: "Thông tin cá nhân và liên hệ", items: [
                                   [
                                     "Ngày sinh",
-                                    a.people[t.lecturerCode]?.dateOfBirth,
+                                    formatDate(
+                                      a.people[t.lecturerCode]?.dateOfBirth,
+                                    ),
                                   ],
                                   ["CCCD", a.people[t.lecturerCode]?.citizenId],
                                   ["Email", t.email],

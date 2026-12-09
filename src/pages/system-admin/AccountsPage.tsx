@@ -14,6 +14,7 @@ import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { Detail } from "../../components/academic-admin/AcademicUI";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { getStatus } from "../../utils/statusLabels";
+import { formatDateTime } from "../../utils/formatDate";
 import type { ResetPasswordRequest, UserInfoResponse } from "../../types/dto";
 import type {
   UserAccountDetailResponse,
@@ -222,10 +223,18 @@ function AccountScreen({
   }
   return (
     <>
-      <div className="page-title">
+      <div className="page-title account-heading">
         <div>
           <h1>Tài khoản người dùng</h1>
           <p>Tra cứu, khóa, mở khóa và đặt lại mật khẩu.</p>
+        </div>
+        <div className="account-count" role="status">
+          {live && !remote && !error
+            ? <Skeleton width={50} height={28} />
+            : <strong>{count}</strong>}
+          <span>
+            tài khoản phù hợp{!live && <> / {users.length} tài khoản</>}
+          </span>
         </div>
       </div>
       <section className="card system-accounts">
@@ -294,14 +303,6 @@ function AccountScreen({
           <button className="btn" onClick={clear}>
             Xóa bộ lọc
           </button>
-        </div>
-        <div className="account-count" role="status">
-          {live && !remote && !error
-            ? <Skeleton width={50} height={28} />
-            : <strong>{count}</strong>}
-          <span>
-            tài khoản phù hợp{!live && <> / {users.length} tài khoản</>}
-          </span>
         </div>
         {live && !remote ? (error ? null : <TableSkeleton rows={size} columns={4} />) : <div className="table-scroll">
           <table>
@@ -480,7 +481,7 @@ function AccountScreen({
                     ][])
                   : []),
                 ...("createdAt" in detail
-                  ? ([["Ngày tạo", detail.createdAt || "—"]] as [
+                  ? ([["Ngày tạo", formatDateTime(detail.createdAt, "UTC")]] as [
                       string,
                       unknown,
                     ][])

@@ -3,6 +3,7 @@ import { useManagement } from "../../context/ManagementContext";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { exportScheduleIcs } from "../../utils/exportSchedule";
+import { formatDate } from "../../utils/formatDate";
 import { termWeeks, validDate, weeklyClasses } from "../../utils/timetable";
 import "./schedule.css";
 
@@ -131,7 +132,7 @@ export default function SchedulePage() {
                     <small>Phòng {c.room}</small>
                     <small>
                       {"from" in c && c.from && c.to
-                        ? `${c.from} – ${c.to}`
+                        ? `${formatDate(c.from)} – ${formatDate(c.to)}`
                         : "Chưa có khoảng ngày áp dụng"}
                     </small>
                   </article>

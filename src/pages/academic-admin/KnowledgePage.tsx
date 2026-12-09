@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { knowledgeStatusLabel } from "../../utils/statusLabels";
+import { formatDate } from "../../utils/formatDate";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useUI } from "../../context/UIContext";
 import { useErrorToast } from "../../hooks/useErrorToast";
@@ -149,7 +150,8 @@ export default function KnowledgePage() {
                   </td>
                   <td>{s.kind}</td>
                   <td>
-                    {s.from} → {s.to || "Không giới hạn"}
+                    {formatDate(s.from)} →{" "}
+                    {s.to ? formatDate(s.to) : "Không giới hạn"}
                   </td>
                   <td>
                     <StatusBadge

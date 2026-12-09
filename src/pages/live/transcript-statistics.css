@@ -43,6 +43,14 @@
   line-height: 1.4;
 }
 
+@media (min-width: 1024px) {
+  .grade-statistics-dialog {
+    --statistics-zoom: 1.25;
+    zoom: var(--statistics-zoom);
+    max-height: calc((100dvh - 24px) / var(--statistics-zoom));
+  }
+}
+
 .grade-statistics-dialog::backdrop {
   background: rgb(26 18 23 / 58%);
 }

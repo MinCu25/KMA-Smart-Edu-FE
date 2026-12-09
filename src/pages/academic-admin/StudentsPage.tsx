@@ -11,6 +11,7 @@ import {
 } from "../../components/academic-admin/AcademicUI";
 import { DirectoryProfile } from "../../components/academic-admin/DirectoryProfile";
 import { formatScore } from "../../utils/formatScore";
+import { formatDate, formatDateTime } from "../../utils/formatDate";
 import { studentView } from "../../services/adapters";
 import { Card, StatusBadge } from "../../components/common";
 import { useStudentManagement } from "../../hooks/useStudentManagement";
@@ -177,7 +178,10 @@ export default function StudentsPage() {
                                   status={s.dto.activityStatus}
                                   sections={[
                                     { title: "Thông tin cá nhân và liên hệ", items: [
-                                    ["Ngày sinh", s.dto.dateOfBirth],
+                                    [
+                                      "Ngày sinh",
+                                      formatDate(s.dto.dateOfBirth),
+                                    ],
                                     [
                                       "CCCD",
                                       s.dto.citizenId ??
@@ -200,7 +204,10 @@ export default function StudentsPage() {
                                     ] },
                                     { title: "Hồ sơ và tài khoản", items: [
                                     ["Lý do", s.dto.statusReason],
-                                    ["Ngày tạo hồ sơ", s.dto.createdAt],
+                                    [
+                                      "Ngày tạo hồ sơ",
+                                      formatDateTime(s.dto.createdAt, "UTC"),
+                                    ],
                                     [
                                       "Tài khoản",
                                       <StatusBadge

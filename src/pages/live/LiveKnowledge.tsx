@@ -2,6 +2,7 @@ import { announce, beginOperation, removeNotification } from "../../utils/notifi
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { logFrontendEvent } from "../../utils/logger";
 import { knowledgeStatusLabel } from "../../utils/statusLabels";
+import { formatDate } from "../../utils/formatDate";
 import { useUI } from "../../context/UIContext";
 import { operationActions } from "./operationActions";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,10 +29,6 @@ type UploadDraft = { form: FormData; file: File };
 type UploadWarning =
   | (KnowledgeSourceSimilarUploadResponse & { draft: UploadDraft; replacementId?: number })
   | { status: "DUPLICATE"; duplicateSource?: KnowledgeSourceUploadMatchResponse };
-
-function formatDate(value: string | null) {
-  return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
-}
 
 export function LiveKnowledge() {
   const request = useLiveRequest();
@@ -523,7 +520,7 @@ export function LiveKnowledge() {
                   title: "Thông tin tài liệu",
                   fields: [
                     ["Loại tài liệu", detail.documentType],
-                    ["Ngày tải lên", formatDate(detail.uploadedAt)],
+                    ["Ngày tải lên", formatDate(detail.uploadedAt?.slice(0, 10))],
                     ["Hiệu lực", formatDate(detail.effectiveDate)],
                     ["Hết hạn", formatDate(detail.expiryDate)],
                     ["ID người tải", detail.uploadedBy],

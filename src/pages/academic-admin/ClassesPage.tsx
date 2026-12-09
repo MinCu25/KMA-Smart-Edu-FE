@@ -1,4 +1,5 @@
 import { addDays, monday, termWeeks } from "../../utils/timetable";
+import { formatDate } from "../../utils/formatDate";
 import {
   buildOpeningRequest,
   MAX_CLASS_CAPACITY,
@@ -565,8 +566,8 @@ function ScheduleEditor({
         {current.lecturerName || "Chưa phân công giảng viên"} ·{" "}
         {current.maxCapacity} chỗ
         <br />
-        Tuần 1 bắt đầu {weeks[0]}; kỳ học từ {term.startDate} đến {term.endDate}
-        .
+        Tuần 1 bắt đầu {formatDate(weeks[0])}; kỳ học từ{" "}
+        {formatDate(term.startDate)} đến {formatDate(term.endDate)}.
       </p>
       <div className="schedule-list">
         {current.schedules.map((s) => (
@@ -575,7 +576,7 @@ function ScheduleEditor({
               {s.dayOfWeek === 8 ? "Chủ nhật" : `Thứ ${s.dayOfWeek}`} · Tiết{" "}
               {s.lessonOrderStart}–{s.lessonOrderEnd} · {s.roomCode}
               <small>
-                {s.startDate} → {s.endDate}
+                {formatDate(s.startDate)} → {formatDate(s.endDate)}
               </small>
             </span>
             <button
@@ -1106,7 +1107,7 @@ export default function ClassesPage({
     }
     setDialog({
       title: "Kết quả kiểm tra công bố",
-      body: `${valid.length} lớp đủ điều kiện. ${errors.length ? `Lớp bị từ chối: ${errors.join("; ")}` : "Không có lớp bị từ chối."}\nThời gian đăng ký: ${term?.registrationStart} đến ${term?.registrationEnd}.`,
+      body: `${valid.length} lớp đủ điều kiện. ${errors.length ? `Lớp bị từ chối: ${errors.join("; ")}` : "Không có lớp bị từ chối."}\nThời gian đăng ký: ${formatDate(term?.registrationStart)} đến ${formatDate(term?.registrationEnd)}.`,
       confirm: `Công bố ${valid.length} lớp`,
       ...(valid.length
         ? {
@@ -1468,7 +1469,7 @@ export default function ClassesPage({
                             · Tiết {s.lessonOrderStart}–{s.lessonOrderEnd} ·{" "}
                             {s.roomCode}
                             <small style={{ display: "block" }}>
-                              {s.startDate} → {s.endDate}
+                              {formatDate(s.startDate)} → {formatDate(s.endDate)}
                             </small>
                           </div>
                         ))}

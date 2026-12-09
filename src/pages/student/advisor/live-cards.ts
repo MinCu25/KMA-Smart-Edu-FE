@@ -12,6 +12,7 @@ import type {
 } from "../../../../docs/fe-api-contract";
 
 import { esc, ico, renderStatusBadge, requireElement } from "./dom";
+import { formatDate } from "../../../utils/formatDate";
 
 import { formatAdvisorScore } from "./feedback";
 
@@ -297,7 +298,7 @@ function academicProgressCard(progress: AcademicProgressResponse) {
   const semesters = (progress.semesters ?? []).map((row) =>
     `<div class="advisor-timeline-item" data-advisor-reveal>
       <span class="advisor-timeline-dot" aria-hidden="true"></span>
-      <div><strong>${esc(row.semesterName || row.startDate)}</strong>
+      <div><strong>${esc(row.semesterName || formatDate(row.startDate))}</strong>
         <small>${!row.ended ? "Đang học" : row.resultsComplete ? "Đã đủ điểm" : "Còn thiếu điểm"}
           · ${esc(row.gradedCourseCount)}/${esc(row.courseCount)} môn có điểm · ${esc(row.gradedCredits)}/${esc(row.registeredCredits)} TC</small></div>
       <span class="advisor-timeline-gpa">${formatAdvisorScore(row.semesterGpa)}<small>GPA kỳ</small></span>

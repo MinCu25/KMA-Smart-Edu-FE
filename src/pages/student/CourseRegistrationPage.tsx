@@ -4,6 +4,7 @@ import { useManagement } from "../../context/ManagementContext";
 import { StatusBadge, Notice, Card } from "../../components/common";
 import { useEnrollment } from "../../hooks/useEnrollment";
 import { enrollmentStates } from "../../utils/enrollmentStates";
+import { formatDate } from "../../utils/formatDate";
 import "./course-registration.css";
 
 export default function CourseRegistrationPage() {
@@ -47,8 +48,9 @@ export default function CourseRegistrationPage() {
         <div>
           <h1>Đăng ký học phần</h1>
           <p>
-            {semester.semesterName} · Đăng ký: {semester.registrationStart} –{" "}
-            {semester.registrationEnd}
+            {semester.semesterName} · Đăng ký:{" "}
+            {formatDate(semester.registrationStart)} –{" "}
+            {formatDate(semester.registrationEnd)}
           </p>
         </div>
         <StatusBadge status={term.registration ? "OPEN" : "CLOSED"} />

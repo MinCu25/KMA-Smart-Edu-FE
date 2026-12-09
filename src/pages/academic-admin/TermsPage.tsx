@@ -16,6 +16,7 @@ import {
 } from "../../components/academic-admin/AcademicUI";
 import { SemesterCreateAction } from "../../components/academic-admin/SemesterCreateAction";
 import type { SemesterResponse } from "../../types/dto";
+import { formatDate } from "../../utils/formatDate";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { validDate } from "../../utils/timetable";
 export default function TermsPage() {
@@ -209,10 +210,11 @@ export default function TermsPage() {
                     {t.semesterCode}
                   </td>
                   <td>
-                    {t.startDate} → {t.endDate}
+                    {formatDate(t.startDate)} → {formatDate(t.endDate)}
                   </td>
                   <td>
-                    {t.registrationStart} → {t.registrationEnd}
+                    {formatDate(t.registrationStart)} →{" "}
+                    {formatDate(t.registrationEnd)}
                   </td>
                   <td>
                     <StatusBadge

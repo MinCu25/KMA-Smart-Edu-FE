@@ -344,9 +344,9 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   );
   const cell = (k: string, r: Row) =>
     k === "studyRange"
-      ? [r.startDate, r.endDate].join(" → ")
+      ? `${show("startDate", r.startDate)} → ${show("endDate", r.endDate)}`
       : k === "registrationRange"
-        ? [r.registrationStart, r.registrationEnd].join(" → ")
+        ? `${show("registrationStart", r.registrationStart)} → ${show("registrationEnd", r.registrationEnd)}`
         : k === "size"
           ? r.currentSize + " / " + r.maxCapacity
           : fieldValue(k, r[k], page === "subjects");

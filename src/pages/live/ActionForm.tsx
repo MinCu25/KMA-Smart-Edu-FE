@@ -22,6 +22,7 @@ import { accountEmailOutcome } from "./accountFeedback";
 import { operationActions } from "./operationActions";
 import { ApiError } from "../../services/api/httpClient";
 import { formatScore } from "../../utils/formatScore";
+import { formatDate, formatDateTime } from "../../utils/formatDate";
 import {
   formatTargetGpaInput,
   validateTarget,
@@ -105,14 +106,34 @@ export function errorMap(e: unknown) {
         .join(" ");
   return fields;
 }
+
+const dateFields = [
+  "dateOfBirth",
+  "registrationStart",
+  "registrationEnd",
+  "startDate",
+  "endDate",
+];
+
+function displayFieldDate(key: string, value: unknown) {
+  if (typeof value !== "string") return;
+  if (dateFields.includes(key)) return formatDate(value);
+  if (key === "createdAt" || key === "updatedAt") {
+    return formatDateTime(value, "UTC");
+  }
+}
+
 export function show(key: string, v: unknown): string {
   if (v == null || v === "") return "—";
   if (Array.isArray(v))
     return (
       v
         .map((x) =>
-          typeof x === "object"
-            ? (x.subjectName ?? Object.values(x).join(" · "))
+          x && typeof x === "object"
+            ? (x.subjectName ??
+              Object.entries(x)
+                .map(([field, value]) => displayFieldDate(field, value) ?? value)
+                .join(" · "))
             : x,
         )
         .join(", ") || "—"
@@ -123,7 +144,7 @@ export function show(key: string, v: unknown): string {
       typeof v === "number" || typeof v === "string" ? v : null,
     );
   if (key === "semesterName") return semesterFormName(String(v));
-  return labels[String(v)] ?? String(v);
+  return displayFieldDate(key, v) ?? labels[String(v)] ?? String(v);
 }
 export const fieldType = (k: string) =>
   (k.endsWith("Id") && k !== "citizenId") ||
@@ -135,13 +156,7 @@ export const fieldType = (k: string) =>
     "recruitmentYear",
   ].includes(k)
     ? "number"
-    : [
-          "dateOfBirth",
-          "registrationStart",
-          "registrationEnd",
-          "startDate",
-          "endDate",
-        ].includes(k)
+    : dateFields.includes(k)
       ? "date"
       : k === "email"
         ? "email"
