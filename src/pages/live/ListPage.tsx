@@ -210,7 +210,10 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   }, [page, request]);
   const dialog = useRef<HTMLDialogElement>(null),
     modal = !!(id || action);
-  const profileDialog = page === "teachers" || (page === "admin" && !action);
+  // Keep student create/detail dialogs on the same PortalDialog lifecycle as
+  // lecturer dialogs so opening, closing, backdrop clicks and the frame stay
+  // consistent between both directories.
+  const profileDialog = page === "teachers" || page === "admin";
   useEffect(() => {
     if (modal && !profileDialog) dialog.current?.showModal();
   }, [modal, profileDialog]);
