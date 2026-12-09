@@ -61,6 +61,7 @@ export function useTeaching() {
   return {
     ...m,
     lecturerCode,
+    teachingSemester: term,
     classes,
     liveClasses,
     selected,

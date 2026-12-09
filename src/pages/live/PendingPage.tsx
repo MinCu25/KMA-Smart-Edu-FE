@@ -28,7 +28,7 @@ const pages: Record<
     title: "Thời khóa biểu",
     section: "Lịch học theo tuần",
     filters: ["Tuần học"],
-    button: "Xuất lịch tuần CSV",
+    button: "Xuất lịch tuần (.ics)",
   },
   academic: {
     title: "Học vụ cá nhân",
@@ -72,7 +72,7 @@ const pages: Record<
       "Phòng học",
       "Tuần học",
     ],
-    button: "Xuất lịch tuần CSV",
+    button: "Xuất lịch tuần (.ics)",
   },
   knowledge: {
     title: "Nguồn tri thức AI",

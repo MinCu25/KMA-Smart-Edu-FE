@@ -1,5 +1,6 @@
 .student-portal .academic-nav>div { justify-content:flex-start; }
 .student-portal .academic-nav button { padding-inline:16px; }
+.student-portal .academic-nav .student-nav-registration { margin-inline-start:calc(70px - 4px); }
 .student-portal .academic-nav button:disabled { color:#e0bcc2; cursor:not-allowed; }
 .student-portal .academic-account strong,.student-portal .academic-account small { display:block; }
 .student-portal .card { margin-bottom:24px; }

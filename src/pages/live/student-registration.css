@@ -306,8 +306,30 @@
   font-size: 0.83rem;
 }
 
-.registration-seats-full {
-  color: var(--registration-accent);
+.registration-class-seats {
+  margin: 0.3rem 0 0;
+}
+
+.registration-seat-count {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6f4eb;
+  color: #17613e;
+  font-size: 0.8rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.registration-seat-count[data-availability="limited"] {
+  background: #fff3da;
+  color: #714714;
+}
+
+.registration-seat-count[data-availability="full"] {
+  background: #fbe9ed;
+  color: #8b1d36;
 }
 
 .student-portal .registration-class .btn {

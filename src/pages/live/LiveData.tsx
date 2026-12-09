@@ -87,15 +87,21 @@ export function SemesterPicker({
   semesters,
   value,
   onChange,
+  showLabel = true,
 }: {
   semesters: SemesterResponse[];
   value: string;
   onChange: (value: string) => void;
+  showLabel?: boolean;
 }) {
   return (
     <label>
-      Kỳ học
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      {showLabel && "Kỳ học"}
+      <select
+        aria-label={showLabel ? undefined : "Kỳ học"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         <option value="">Chọn kỳ học</option>
         {semesters.map((s) => (
           <option key={s.id} value={s.id}>

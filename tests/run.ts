@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import "./dto-snapshot.ts";
 import "./advisor-stream.ts";
+import "./schedule-export.ts";
 
 const dir = await mkdtemp(path.join(tmpdir(), "eduhub-contracts-"));
 try {

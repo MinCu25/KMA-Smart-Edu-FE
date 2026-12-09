@@ -4,11 +4,11 @@ import { usePersistentState } from "../../hooks/usePersistentState";
 import { useVietnamDay } from "../../hooks/useVietnamDay";
 import { DataStatus, SemesterPicker, useSemesters } from "./LiveData";
 import { TimetablePlanning } from "./TimetablePlanning";
-import { canScheduleSemester } from "./timetableWorkflow";
 import "./class-planning-page.css";
 
 export function ClassPlanningPage() {
   const terms = useSemesters();
+  const semesters = terms?.data;
   const { session } = useAuth();
   const { planningSemesterId, setPlanningSemesterId } = useUI();
   const [lastSemesterId, setLastSemesterId] = usePersistentState<number | null>(
@@ -17,10 +17,8 @@ export function ClassPlanningPage() {
   );
   const day = useVietnamDay();
   const selectedTerm =
-    terms?.data?.find((term) => term.id === planningSemesterId) ??
-    terms?.data?.find((term) => term.id === lastSemesterId) ??
-    terms?.data?.find((term) => canScheduleSemester(term, day)) ??
-    terms?.data?.[0];
+    semesters?.find((term) => term.id === planningSemesterId) ??
+    semesters?.find((term) => term.id === lastSemesterId);
 
   return (
     <div className="semester-planning-page">
@@ -28,19 +26,20 @@ export function ClassPlanningPage() {
         <div>
           <h1>Xếp lịch học phần</h1>
         </div>
-        {!!terms?.data?.length && (
+        {!!semesters?.length && (
           <SemesterPicker
-            semesters={terms.data}
+            semesters={semesters}
             value={selectedTerm ? String(selectedTerm.id) : ""}
+            showLabel={false}
             onChange={(value) => {
-              if (!value) return;
-              setPlanningSemesterId(Number(value));
-              setLastSemesterId(Number(value));
+              const semesterId = value ? Number(value) : null;
+              setPlanningSemesterId(semesterId);
+              setLastSemesterId(semesterId);
             }}
           />
         )}
       </header>
-      {!terms?.data ? (
+      {!semesters ? (
         <DataStatus error={terms?.error} variant="form" rows={2} />
       ) : selectedTerm && session ? (
         <TimetablePlanning
@@ -49,11 +48,11 @@ export function ClassPlanningPage() {
           day={day}
           userId={session.user.id}
         />
-      ) : (
+      ) : semesters.length === 0 ? (
         <p className="empty-state">
           Hãy tạo kỳ học ở tab Kỳ học để bắt đầu xếp lịch.
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAcademic, today } from "../../context/AcademicContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
-import { exportCsv } from "../../utils/exportCsv";
+import { exportScheduleIcs } from "../../utils/exportSchedule";
 import {
   addDays,
   monday,
@@ -44,32 +44,21 @@ export default function TimetablePage({ onNavigate }: Partial<PageProps> = {}) {
       : [];
   const unscheduled = classes.filter((c) => !c.schedules.length);
   function download() {
-    exportCsv(`thoi-khoa-bieu-${term.semesterCode}-${week}.csv`, [
-      [
-        "Ngày",
-        "Thứ",
-        "Tiết đầu",
-        "Tiết cuối",
-        "Mã lớp",
-        "Học phần",
-        "Giảng viên",
-        "Phòng",
-        "Sĩ số",
-        "Sức chứa",
-      ],
-      ...rows.map(({ c, s, date }) => [
+    exportScheduleIcs(
+      `thoi-khoa-bieu-${term.semesterCode}-${week}.ics`,
+      rows.map(({ c, s, date }) => ({
+        key: s.id,
         date,
-        s.dayOfWeek!,
-        s.lessonOrderStart!,
-        s.lessonOrderEnd!,
-        c.moduleClassCode,
-        c.subjectName,
-        c.lecturerName || "Chưa phân công",
-        s.roomCode,
-        c.currentSize,
-        c.maxCapacity,
-      ]),
-    ]);
+        classCode: c.moduleClassCode,
+        subject: c.subjectName,
+        start: s.lessonOrderStart!,
+        end: s.lessonOrderEnd!,
+        room: s.roomCode,
+        lecturer: c.lecturerName || "Chưa phân công",
+        details: `Sĩ số: ${c.currentSize}/${c.maxCapacity}`,
+      })),
+      "demo",
+    );
   }
   return (
     <>
@@ -78,8 +67,13 @@ export default function TimetablePage({ onNavigate }: Partial<PageProps> = {}) {
           <h1>Thời khóa biểu</h1>
           <p>Lịch theo tuần của các lớp học phần trong kỳ.</p>
         </div>
-        <button className="btn" disabled={!rows.length} onClick={download}>
-          Xuất lịch tuần CSV
+        <button
+          type="button"
+          className="btn"
+          disabled={!rows.length}
+          onClick={download}
+        >
+          Xuất lịch tuần (.ics)
         </button>
       </div>
       <section className="card">

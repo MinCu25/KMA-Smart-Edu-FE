@@ -23,6 +23,7 @@ import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { useLiveRequest } from "./client";
 import { DataStatus, useLiveData } from "./LiveData";
 import { RegistrationScheduleDialog } from "./RegistrationScheduleDialog";
+import { RegistrationSeatCount } from "./RegistrationSeatCount";
 import "./student-registration.css";
 
 type ChangeEnrollment = (
@@ -247,14 +248,8 @@ function SubjectChoices({
                     <p className="registration-detail">
                       Giảng viên: {item.lecturerName ?? "—"}
                     </p>
-                    <p className="registration-detail">
-                      <strong
-                        className={full ? "registration-seats-full" : undefined}
-                      >
-                        {full && enrolled
-                          ? "Hết chỗ"
-                          : `Còn ${remainingSeats} chỗ`}
-                      </strong>
+                    <p className="registration-class-seats">
+                      <RegistrationSeatCount remainingSeats={remainingSeats} />
                     </p>
                   </div>
                   <button

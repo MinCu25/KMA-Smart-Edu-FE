@@ -35,14 +35,14 @@ export type ApiSuccess<T = void> = {
   timestamp: LocalDateTime;
 } & ([T] extends [void] ? { data?: never } : { data: T });
 
-export interface ApiError {
+export interface ApiError<T = never> {
   success: false;
   code: number; // Mã nghiệp vụ, KHÁC HTTP status.
   message: string;
   errors?: FieldErrorDetail[];
   path?: string;
   timestamp: LocalDateTime;
-  data?: never;
+  data?: T; // Upload Tri thức AI có dữ liệu nguồn trùng kèm lỗi 4607.
 }
 export type ApiResponse<T = void> = ApiSuccess<T> | ApiError;
 
@@ -87,7 +87,8 @@ export interface SystemConfigSearchQuery { group?: SystemConfigGroup; }
 export interface UpdateSystemConfigsRequest {
   configurations: {
     key: SystemConfigKey;
-    value: string; // STRING_MAP dùng JSON.stringify(mapping); không có mapping mặc định. Không null; chuỗi rỗng chỉ dùng cho URL/email hỗ trợ tùy chọn.
+    value: string; // Không null, tối đa 4096 ký tự. STRING_MAP dùng JSON.stringify(mapping).
+    // Chuỗi rỗng chỉ dành cho URL đăng nhập và email hỗ trợ tùy chọn.
     expectedRevision: number; // Số nguyên JSON không âm lấy từ GET của chính key.
   }[]; // 1..22 khóa khác nhau; cả lô cùng thành công hoặc cùng bị từ chối.
 }
@@ -117,10 +118,10 @@ export interface LoginResponse {
   requirePasswordChange: boolean; // true: JWT chỉ dùng đổi mật khẩu/đăng xuất; API nghiệp vụ trả 403/4006.
 }
 export interface LogoutRequest {
-  refreshToken: string; // Khớp sid của accessToken ở header; logout revoke cả nhóm token đã xoay trong phiên đó.
+  refreshToken: string; // Bắt buộc, không blank. Token phải khớp sid của accessToken; logout revoke cả nhóm token của phiên.
 }
 export interface RefreshTokenRequest {
-  refreshToken: string; // Gửi không kèm Authorization, kể cả khi access token cũ đã hết hạn.
+  refreshToken: string; // Bắt buộc, không blank. Gửi không kèm Authorization, kể cả khi access token cũ đã hết hạn.
 }
 export interface RefreshTokenResponse {
   accessToken: string;
@@ -189,7 +190,7 @@ export interface MajorResponse {
 
 // People — sinh viên
 export interface StudentSearchRequest extends PageQuery {
-  // page/size thuộc request query, mặc định 0/20; service kiểm tra page>=0, size>=1.
+  // Query mặc định page=0 và size=20. page>=0, size>=1.
   keyword?: string;
   majorId?: ID;
   cohortId?: ID;
@@ -223,7 +224,7 @@ export interface CreateStudentRequest {
   gender?: Nullable<string>;
   email?: Nullable<string>; // Có giá trị phải email hợp lệ, <=255; thiếu có thể SKIPPED.
   phone?: Nullable<string>; // <=255.
-  citizenId: string; // DTO <=32; service bỏ whitespace và yêu cầu 12 chữ số.
+  citizenId: string; // Tối đa 32 ký tự đầu vào và đúng 12 chữ số sau khi bỏ whitespace.
   majorId: ID;
   cohortId: ID;
   administrativeClassId: ID;
@@ -441,7 +442,7 @@ export interface AdmissionNotificationDetailResponse {
 
 // People — giảng viên
 export interface LecturerSearchRequest extends PageQuery {
-  // page/size thuộc request query, mặc định 0/20; service kiểm tra page>=0, size>=1.
+  // Query mặc định page=0 và size=20. page>=0, size>=1.
   keyword?: string;
   lecturerCode?: string;
   fullName?: string;
@@ -508,7 +509,7 @@ export interface SubjectSearchRequest extends PageQuery {
 }
 export interface SubjectSimpleResponse {
   id: ID;
-  subjectCode: string;
+  subjectCode: string; // Mã đã cấp. Dữ liệu có thể gồm cả mã cũ và mã dạng CSDL0237.
   subjectName: string;
   credits: number;
   totalTeachingPeriods: Nullable<number>; // Dữ liệu cũ có thể chưa bổ sung; xếp lịch yêu cầu số nguyên dương.
@@ -520,7 +521,7 @@ export interface SubjectResponse extends SubjectSimpleResponse {
   requiredBy: SubjectSimpleResponse[];
 }
 export interface CreateSubjectRequest {
-  // BE tự cấp subjectCode dạng HP000001; FE không gửi mã.
+  // BE tự cấp mã từ tên học phần và số thứ tự chung, ví dụ CSDL0237.
   subjectName: string;
   credits: number; // Số nguyên 1..5.
   totalTeachingPeriods: number; // FE gửi số nguyên dương; BE dùng chuyển đổi Integer mặc định trước khi kiểm tra >=1.
@@ -534,8 +535,8 @@ export interface UpdateSubjectRequest {
   description?: Nullable<string>; // Bỏ/null xóa mô tả cũ.
 }
 export interface SubjectActionRequest {
-  reason: string;
-  confirmed: boolean; // Phải true khi gọi deactivate hoặc DELETE.
+  reason: string; // Bắt buộc và không được để trống.
+  confirmed: boolean; // Phải true khi gọi deactivate hoặc DELETE. Khi reason hợp lệ, thiếu hoặc false trả 4209.
 }
 export interface SetPrerequisiteRequest {
   prerequisiteSubjectIds: ID[]; // Toàn bộ tập cuối cùng; [] gỡ hết; ID > 0.
@@ -558,7 +559,7 @@ export interface UpdateSemesterRequest extends CreateSemesterRequest {
 }
 export interface SemesterResponse {
   id: ID;
-  semesterCode: string;
+  semesterCode: string; // Mã mới dạng HK1_2026_2027. Mã đã cấp có thể là HK_1_2026_2027.
   semesterName: string;
   startDate: LocalDate;
   endDate: LocalDate;
@@ -589,7 +590,7 @@ export interface SubjectClassesRequest {
   classes: CreateModuleClassRequest[]; // >= 1 phần tử, không phần tử null.
 }
 export interface CreateModuleClassesRequest {
-  subjects: SubjectClassesRequest[]; // >= 1 phần tử; subjectId không lặp.
+  subjects: SubjectClassesRequest[]; // >= 1 phần tử, không phần tử null. Mỗi subjectId dương xuất hiện một lần.
 }
 export interface UpdateModuleClassRequest {
   maxCapacity: number; // FE gửi số nguyên; sau chuyển Integer mặc định phải dương, <= maximumCapacity hiện hành và >= currentSize.
@@ -632,6 +633,7 @@ export interface ClassScheduleResponse {
   endDate: Nullable<LocalDate>;
 }
 // GET /module-classes trả PageResponse<ModuleClassSimpleResponse>; chi tiết đọc theo ID lớp.
+// Dùng nguyên chuỗi moduleClassCode từ BE. Ví dụ mã mới MC15CSDL0237001 hoặc MC15CSDL0237-1000.
 export interface ModuleClassSimpleResponse {
   id: ID;
   moduleClassCode: string;
@@ -721,6 +723,7 @@ export interface ImportProcessScoresForm {
 // Điểm thi học phần: chỉ ACADEMIC_ADMIN; cần điểm quá trình trước khi nhập thi.
 export interface SearchCourseGradesRequest extends PageQuery {
   keyword?: string; // MSSV/họ tên, trim/không phân biệt hoa thường/escape LIKE; sort Enrollment ID giảm dần.
+  // Các ID lọc tùy chọn phải dương. Lỗi phân trang được trả trước lỗi ID, cùng mã 1001.
   semesterId?: ID;
   subjectId?: ID;
   moduleClassId?: ID;
@@ -745,7 +748,7 @@ export interface ImportCourseGradesForm {
 // PATCH/import còn được phép tính lại theo thang hiện hành, kể cả gửi lại đúng điểm thi cũ.
 // Chưa có API quản trị thang/trọng số; backend vẫn tính quá trình/thi theo 0,3/0,7.
 
-// Công bố và thu hồi: chọn một cách, cả tập cùng thành công hoặc cùng bị từ chối.
+// Danh sách chọn lớp cụ thể phải có ít nhất một ID dương. Với selectAll=true, danh sách được bỏ hoặc để rỗng.
 export type ModuleClassPublicationRequest =
   | { selectAll: true; moduleClassIds?: [] }
   | { selectAll?: false; moduleClassIds: ID[] };
@@ -886,7 +889,10 @@ export interface CreateTimetablePlanRequest {
   pinnedModuleClassIds?: ID[]; // Trường tương thích. Gửi {} để BE tự giữ tất cả lớp có lịch chính thức.
   additionalSubjects?: TimetableAdditionalSubjectRequest[] | null; // Lần đầu bỏ field để BE lấy gợi ý; lượt sau gửi số lớp bổ sung.
 }
-export interface TimetableAdditionalSubjectRequest { subjectId: ID; additionalClassCount: number; }
+export interface TimetableAdditionalSubjectRequest {
+  subjectId: ID; // Dương và không lặp trong additionalSubjects.
+  additionalClassCount: number; // Số nguyên dương.
+}
 export interface ApplyTimetablePlanRequest { expectedRevision: number; }
 export interface TimetableSubjectPhaseResponse { subjectId: ID; subjectCode: string; phase: 1 | 2; }
 export interface TimetableSessionResponse {
@@ -1538,7 +1544,32 @@ export interface UploadKnowledgeSourceForm {
   effectiveDate: LocalDate;
   expiryDate?: LocalDate; // Không trước effectiveDate.
   prevSourceId?: ID;
+  confirmSimilar?: boolean; // Chỉ gửi true sau khi admin xác nhận cảnh báo cho cùng file.
 }
+export interface KnowledgeSourceUploadMatchResponse {
+  id: ID;
+  title: string;
+  originalFilename: Nullable<string>;
+  effectiveDate: Nullable<LocalDate>;
+}
+export interface SimilarKnowledgeSourceResponse extends KnowledgeSourceUploadMatchResponse {
+  similarityPercent: number; // Điểm tổng do BE tính trên thang 0–100.
+  canReplace: boolean; // Nếu true, có thể chọn id này làm prevSourceId; BE kiểm tra lại khi lưu.
+}
+export interface KnowledgeSourceSimilarUploadResponse {
+  status: "SIMILAR";
+  duplicateSource: null;
+  similarSources: SimilarKnowledgeSourceResponse[];
+}
+export interface KnowledgeSourceDuplicateUploadResponse {
+  status: "DUPLICATE";
+  duplicateSource: KnowledgeSourceUploadMatchResponse;
+  similarSources: [];
+}
+export type KnowledgeSourceUploadApiResponse =
+  | ApiSuccess<KnowledgeSourceSimilarUploadResponse> // HTTP 200, chờ người dùng quyết định.
+  | ApiSuccess<KnowledgeSourceResponse & { status: "PROCESSING" }> // HTTP 202, đã lưu.
+  | ApiError<KnowledgeSourceDuplicateUploadResponse>; // HTTP 409/4607 có thể kèm nguồn trùng.
 export interface SearchKnowledgeSourcesRequest extends PageQuery {
   keyword?: string;
   status?: KnowledgeSourceStatus;
@@ -1559,7 +1590,8 @@ export interface KnowledgeSourceResponse {
   embeddingModelVersion: Nullable<string>; // Metadata cũ. Worker Ollama ghi null khi nạp hoặc xử lý lại.
   chunkCount: number;
 }
-// POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
+// Upload dùng API_URLS.ai.knowledgeSources. Khi xác nhận, gửi cùng file qua cùng POST với confirmSimilar=true.
+// Sau khi upload/reprocess trả 202, poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
 // HTTP 401/4000 hoặc 401/4009 trước SSE và agent.error với data.code = 4000 đều đi qua luồng xác thực chung.
 // Dùng cặp token hiện tại và tối đa một lần refresh đồng thời. Sau khi SSE bắt đầu, để người dùng chủ động gửi lại.
 // Nếu refresh xác nhận phiên đã hết hoặc bị thu hồi, đóng stream, xóa thông tin đăng nhập và chuyển tới route đăng nhập.

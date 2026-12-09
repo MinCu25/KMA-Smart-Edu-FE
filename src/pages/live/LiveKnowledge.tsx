@@ -5,21 +5,29 @@ import { knowledgeStatusLabel } from "../../utils/statusLabels";
 import { useUI } from "../../context/UIContext";
 import { operationActions } from "./operationActions";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleAlert, FileText } from "lucide-react";
+import { CircleAlert, FileText, TriangleAlert } from "lucide-react";
 import { Card, StatusBadge } from "../../components/common";
 import { PortalDialog } from "../../components/common/PortalDialog";
 import { API_URLS } from "../../services/api/backendContract";
 import type {
   KnowledgeSourceResponse,
+  KnowledgeSourceSimilarUploadResponse,
+  KnowledgeSourceUploadMatchResponse,
   PageResponse,
+  SimilarKnowledgeSourceResponse,
 } from "../../services/api/backendContract";
 import { ApiError } from "../../services/api/httpClient";
-import { useLiveDownload, useLiveRequest } from "./client";
+import { useLiveDownload, useLiveKnowledgeUpload, useLiveRequest } from "./client";
 import { DataStatus, DataTable, useLiveData } from "./LiveData";
 import { TableSkeleton } from "../../components/common/Skeleton";
 import "./knowledge.css";
 
 const initialSearch = { page: 0, keyword: "", status: "" };
+
+type UploadDraft = { form: FormData; file: File };
+type UploadWarning =
+  | (KnowledgeSourceSimilarUploadResponse & { draft: UploadDraft; replacementId?: number })
+  | { status: "DUPLICATE"; duplicateSource?: KnowledgeSourceUploadMatchResponse };
 
 function formatDate(value: string | null) {
   return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
@@ -28,6 +36,7 @@ function formatDate(value: string | null) {
 export function LiveKnowledge() {
   const request = useLiveRequest();
   const download = useLiveDownload();
+  const upload = useLiveKnowledgeUpload();
   const { setDialog } = useUI();
   const mounted = useRef(false);
   const tracked = useRef(new Map<number, {
@@ -61,7 +70,15 @@ export function LiveKnowledge() {
   const [busy, setBusy] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
-  const uploadToggle = useRef<HTMLButtonElement>(null);
+  const [analyzing, setAnalyzing] = useState<string>();
+  const [warning, setWarning] = useState<UploadWarning>();
+  const [warningOpen, setWarningOpen] = useState(false);
+  const warningToggle = useRef<HTMLButtonElement>(null);
+  const similar = warning?.status === "SIMILAR" ? warning : undefined;
+  const duplicate = warning?.status === "DUPLICATE" ? warning.duplicateSource : undefined;
+  const matches: (KnowledgeSourceUploadMatchResponse | SimilarKnowledgeSourceResponse)[] =
+    similar?.similarSources ?? (duplicate ? [duplicate] : []);
+  const replacements = similar?.similarSources.filter((source) => source.canReplace);
   const tableViewport = useRef<HTMLDivElement>(null);
   const { page, keyword: appliedKeyword, status } = search;
   const searchPending = keyword.trim() !== appliedKeyword;
@@ -200,6 +217,77 @@ export function LiveKnowledge() {
       setBusy(false);
     }
   }
+
+  function openSource(id: number) {
+    void run(`tải chi tiết nguồn #${id}`, async (operation) => {
+      const source = await request<KnowledgeSourceResponse>("knowledgeGet", id);
+      if (mounted.current) setDetail(source);
+      operation.cancel();
+    });
+  }
+
+  function downloadSource({ id, originalFilename }: Pick<KnowledgeSourceResponse, "id" | "originalFilename">) {
+    void run(`tải tệp gốc của nguồn #${id}`, (operation) =>
+      download(API_URLS.ai.downloadSource(id), originalFilename || `tai-lieu-${id}`, operation),
+    );
+  }
+
+  function clearWarning() {
+    setWarningOpen(false);
+    setWarning(undefined);
+  }
+
+  function closeWarning() {
+    if (!similar) {
+      clearWarning();
+      return;
+    }
+    setWarningOpen(false);
+    warningToggle.current?.focus();
+  }
+
+  function submitUpload(draft: UploadDraft, confirmation?: { replacementId?: number }) {
+    void run(operationActions.uploadKnowledge, async (operation) => {
+      let body = draft.form;
+      if (confirmation) {
+        body = new FormData();
+        draft.form.forEach((value, key) => body.set(key, value));
+        body.set("confirmSimilar", "true");
+        if (confirmation.replacementId !== undefined)
+          body.set("prevSourceId", String(confirmation.replacementId));
+      }
+
+      setAnalyzing(draft.file.name);
+      const result = await upload(body).finally(() => {
+        if (mounted.current) setAnalyzing(undefined);
+      });
+      if (!mounted.current) {
+        operation.cancel();
+        return;
+      }
+
+      setUploadOpen(false);
+      if (result.status !== "PROCESSING") {
+        setWarning(result.status === "SIMILAR" ? { ...result, draft } : result);
+        setWarningOpen(true);
+        operation.cancel();
+        return;
+      }
+
+      clearWarning();
+      announce("Hệ thống đã lưu file thành công và đang chờ xử lý, có thể sẽ mất một khoảng thời gian.");
+      const refreshed = await refreshAfterWrite(initialSearch);
+      if (mounted.current && refreshed && activeSearch.current === search) setKeyword("");
+      reportSource(result, operation, "Đang xử lý tài liệu", refreshed);
+    });
+  }
+
+  function confirmSimilarUpload() {
+    if (!similar) return;
+    const replacement = replacements?.find((source) => source.id === similar.replacementId);
+    submitUpload(similar.draft, { replacementId: replacement?.id });
+  }
+
   return (
     <section className="knowledge-page">
       <h1>Nguồn tri thức AI</h1>
@@ -216,14 +304,28 @@ export function LiveKnowledge() {
             >
               Làm mới
             </button>
+            {similar && (
+              <button
+                type="button"
+                className="btn knowledge-warning-toggle"
+                ref={warningToggle}
+                aria-label="Mở cảnh báo tài liệu tương đồng"
+                title="Mở cảnh báo tài liệu tương đồng"
+                aria-expanded={warningOpen}
+                aria-haspopup="dialog"
+                disabled={busy}
+                onClick={() => setWarningOpen(true)}
+              >
+                <TriangleAlert size={19} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="btn primary knowledge-upload-toggle"
-              ref={uploadToggle}
               aria-expanded={uploadOpen}
               aria-controls="knowledge-upload-form"
               aria-haspopup="dialog"
-              disabled={busy}
+              disabled={busy || !!similar}
               onClick={() => setUploadOpen((open) => !open)}
             >
               Thêm tài liệu
@@ -244,26 +346,14 @@ export function LiveKnowledge() {
               className="knowledge-upload-panel"
               onSubmit={(e) => {
                 e.preventDefault();
-                const form = e.currentTarget;
-                const data = new FormData(form);
-                for (const field of ["expiryDate", "prevSourceId"])
-                  if (!data.get(field)) data.delete(field);
+                const data = new FormData(e.currentTarget);
+                if (!data.get("expiryDate")) data.delete("expiryDate");
                 const file = data.get("file");
                 if (!(file instanceof File) || !file.size || !/\.(pdf|docx|txt)$/i.test(file.name)) {
                   announce("Hãy chọn tệp PDF, DOCX hoặc TXT có nội dung.", "warning", "Tệp tài liệu chưa hợp lệ");
                   return;
                 }
-                void run("tải tài liệu lên", async (operation) => {
-                  const row = await request<KnowledgeSourceResponse>("uploadKnowledge", undefined, data);
-                  if (mounted.current) {
-                    form.reset();
-                    setUploadOpen(false);
-                    if (form.contains(document.activeElement)) uploadToggle.current?.focus();
-                  }
-                  const refreshed = await refreshAfterWrite(initialSearch);
-                  if (mounted.current && refreshed && activeSearch.current === search) setKeyword("");
-                  reportSource(row, operation, "Đã tiếp nhận tài liệu", refreshed);
-                });
+                submitUpload({ form: data, file });
               }}
             >
               <fieldset className="knowledge-upload" disabled={busy}>
@@ -287,16 +377,6 @@ export function LiveKnowledge() {
                 <label>
                   Ngày hết hạn <input name="expiryDate" type="date" />
                 </label>
-                <label>
-                  ID phiên bản trước (tùy chọn){" "}
-                  <input
-                    name="prevSourceId"
-                    type="number"
-                    min={1}
-                    step={1}
-                    placeholder="Để trống nếu tải tài liệu mới"
-                  />
-                </label>
                 <div className="knowledge-upload-footer">
                   <label>
                     Tệp tài liệu <span>PDF, DOCX hoặc TXT</span>
@@ -311,6 +391,73 @@ export function LiveKnowledge() {
                 </div>
               </fieldset>
             </form>
+          </PortalDialog>
+        )}
+        {warningOpen && warning && (
+          <PortalDialog
+            title={similar ? "Phát hiện tài liệu tương đồng" : "Tệp tài liệu bị trùng"}
+            subtitle={similar ? similar.draft.file.name : "Tệp này đã tồn tại trong nguồn tri thức."}
+            onClose={closeWarning}
+            busy={busy}
+            className="knowledge-upload-warning"
+          >
+            {matches.length > 0 && (
+              <ul className="knowledge-upload-matches">
+                {matches.map((source) => (
+                  <li key={source.id}>
+                    <div className="knowledge-match-name">
+                      <strong>{source.title}</strong>
+                      {source.originalFilename && <span>{source.originalFilename}</span>}
+                      {source.effectiveDate && <span>Hiệu lực từ {formatDate(source.effectiveDate)}</span>}
+                    </div>
+                    {"similarityPercent" in source && (
+                      <span className="knowledge-match-score">Tương đồng {source.similarityPercent}%</span>
+                    )}
+                    <div className="knowledge-actions">
+                      <button type="button" className="btn" aria-haspopup="dialog" disabled={busy} onClick={() => openSource(source.id)}>
+                        Xem chi tiết
+                      </button>
+                      <button type="button" className="btn" disabled={busy} onClick={() => downloadSource(source)}>
+                        Tải tệp gốc
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {similar && (
+              <div className="knowledge-warning-footer">
+                {!!replacements?.length && (
+                  <label>
+                    Cách lưu tài liệu
+                    <select
+                      disabled={busy}
+                      value={similar.replacementId ?? ""}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        setWarning({ ...similar, replacementId: value ? Number(value) : undefined });
+                      }}
+                    >
+                      <option value="">Thêm tài liệu độc lập</option>
+                      {replacements.map((source) => (
+                        <option key={source.id} value={source.id}>Thay thế {source.title} (#{source.id})</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className="knowledge-warning-actions">
+                  <button type="button" className="btn" disabled={busy} onClick={clearWarning}>Hủy tải lên</button>
+                  <button type="button" className="btn primary" disabled={busy} onClick={confirmSimilarUpload}>
+                    Xác nhận tải lên
+                  </button>
+                </div>
+              </div>
+            )}
+          </PortalDialog>
+        )}
+        {analyzing && (
+          <PortalDialog title="Đang phân tích tài liệu" onClose={() => {}} busy>
+            <div className="portal-loading knowledge-analyzing">{analyzing}</div>
           </PortalDialog>
         )}
         <div className="knowledge-filters">
@@ -452,24 +599,14 @@ export function LiveKnowledge() {
                       className="btn"
                       aria-haspopup="dialog"
                       disabled={busy}
-                      onClick={() =>
-                        void run(`tải chi tiết nguồn #${row.id}`, async (operation) => {
-                          const source = await request<KnowledgeSourceResponse>("knowledgeGet", row.id);
-                          if (mounted.current) setDetail(source);
-                          operation.cancel();
-                        })
-                      }
+                      onClick={() => openSource(row.id)}
                     >
                       Chi tiết
                     </button>
                     <button
                       className="btn"
                       disabled={busy}
-                      onClick={() =>
-                        void run(`tải tệp gốc của nguồn #${row.id}`, (operation) =>
-                          download(API_URLS.ai.downloadSource(row.id), row.originalFilename || `tai-lieu-${row.id}`, operation),
-                        )
-                      }
+                      onClick={() => downloadSource(row)}
                     >
                       Tải tệp gốc
                     </button>

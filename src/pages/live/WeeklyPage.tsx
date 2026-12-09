@@ -10,7 +10,7 @@ import type {
   SemesterResponse,
   WeeklyTimetableResponse,
 } from "../../services/api/backendContract";
-import { exportCsv } from "../../utils/exportCsv";
+import { exportScheduleIcs } from "../../utils/exportSchedule";
 import { addDays, monday } from "../../utils/timetable";
 import { useLiveRequest } from "./client";
 import {
@@ -118,21 +118,25 @@ function LiveCalendar({
       ?.flatMap((week) => week.sessions)
       .filter((session) => session.date >= start && session.date <= end) ?? [];
   const unscheduled = result?.data?.[0]?.unscheduledClasses ?? [];
+  const events = sessions.map((session) => ({
+    key: session.scheduleId,
+    date: session.date,
+    subjectKey: session.subjectId,
+    subject:
+      session.subjectName || session.subjectCode || session.moduleClassCode,
+    classCode: session.moduleClassCode,
+    start: session.lessonOrderStart,
+    end: session.lessonOrderEnd,
+    startTime: session.startTime,
+    endTime: session.endTime,
+    room: session.roomCode,
+    lecturer: session.lecturerName,
+  }));
 
   function downloadCalendar() {
     const filePeriod = view === "month" ? start.slice(0, 7) : start;
     const fileView = { month: "thang", week: "tuan", day: "ngay" }[view];
-    exportCsv(`lich-${fileView}-${filePeriod}.csv`, [
-      ["Ngày", "Tiết", "Mã lớp", "Học phần", "Giảng viên", "Phòng"],
-      ...sessions.map((session) => [
-        session.date,
-        `${session.lessonOrderStart}–${session.lessonOrderEnd}`,
-        session.moduleClassCode,
-        session.subjectName ?? "",
-        session.lecturerName ?? "",
-        session.roomCode,
-      ]),
-    ]);
+    exportScheduleIcs(`lich-${fileView}-${filePeriod}.ics`, events, "api");
   }
 
   return (
@@ -165,31 +169,16 @@ function LiveCalendar({
         <button
           className="btn schedule-term-export"
           type="button"
-          disabled={!sessions.length}
+          disabled={!events.length}
           onClick={downloadCalendar}
         >
-          <Download size={16} /> Xuất CSV
+          <Download size={16} /> Xuất lịch (.ics)
         </button>
       </div>
       <ScheduleCalendar
         calendar={calendar}
         loading={shouldLoad && !result?.data && !result?.error}
-        events={sessions.map((session) => ({
-          key: session.scheduleId,
-          date: session.date,
-          subjectKey: session.subjectId,
-          subject:
-            session.subjectName ||
-            session.subjectCode ||
-            session.moduleClassCode,
-          classCode: session.moduleClassCode,
-          start: session.lessonOrderStart,
-          end: session.lessonOrderEnd,
-          startTime: session.startTime,
-          endTime: session.endTime,
-          room: session.roomCode,
-          lecturer: session.lecturerName,
-        }))}
+        events={events}
         status={
           kind === "semester" && !enteredClassCode ? (
             <p className="schedule-status">

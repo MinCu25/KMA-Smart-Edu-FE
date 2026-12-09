@@ -123,6 +123,19 @@
 .timetable-plan-status {
   margin: 0.75rem 0;
 }
+.timetable-plan-receipt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.timetable-plan-receipt > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.timetable-plan-receipt > .btn {
+  flex-shrink: 0;
+}
 .timetable-running-dots {
   display: inline-flex;
   gap: 0.06em;

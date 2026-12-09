@@ -1,4 +1,8 @@
 import type { ApiResponse, FieldErrorDetail } from "../../types/dto";
+import {
+  ENDPOINTS,
+  type KnowledgeSourceUploadApiResponse,
+} from "./backendContract";
 import { newOperationId } from "../../utils/notifications";
 import { logOperationFailure, logRequestProgress } from "../../utils/logger";
 import {
@@ -114,6 +118,42 @@ export async function apiRequest<T>(
         "response",
       );
     return data;
+  });
+}
+
+export function apiUploadKnowledge(form: FormData, accessToken: string) {
+  const { url, method } = ENDPOINTS.uploadKnowledge;
+  return request(url, { method, body: form }, accessToken, async (response) => {
+    const body =
+      await responseEnvelope<KnowledgeSourceUploadApiResponse>(response);
+    if (response.status === 409 && !body.success && body.code === 4607) {
+      const source =
+        body.data?.status === "DUPLICATE" ? body.data.duplicateSource : undefined;
+      return {
+        status: "DUPLICATE" as const,
+        duplicateSource:
+          source && Number.isSafeInteger(source.id) && source.id > 0
+            ? source
+            : undefined,
+      };
+    }
+
+    if (!response.ok || !body.success) throw responseFailure(response, body);
+    const { data } = body;
+    if (
+      response.status === 200 &&
+      data?.status === "SIMILAR" &&
+      Array.isArray(data.similarSources)
+    )
+      return data;
+    if (
+      response.status === 202 &&
+      data?.status === "PROCESSING" &&
+      Number.isSafeInteger(data.id) &&
+      data.id > 0
+    )
+      return data;
+    throw unexpectedResponse(response);
   });
 }
 
@@ -256,7 +296,15 @@ export async function apiSpreadsheet(
 
 async function responseData<T>(response: Response): Promise<T | undefined> {
   if (response.status === 204) return undefined;
-  let body: ApiResponse<T>;
+  const body = await responseEnvelope<ApiResponse<T>>(response);
+  if (!response.ok || !body.success) throw responseFailure(response, body);
+  return body.data;
+}
+
+async function responseEnvelope<T extends { success: boolean }>(
+  response: Response,
+): Promise<T> {
+  let body: T;
   try {
     body = await response.json();
   } catch (error) {
@@ -274,44 +322,48 @@ async function responseData<T>(response: Response): Promise<T | undefined> {
     typeof body.success !== "boolean"
   )
     throw unexpectedResponse(response);
-  if (!response.ok || !body.success) {
-    const code = Number.isSafeInteger(body.code) ? body.code! : undefined;
-    const kind = classifyHttpFailure(response.status, code);
-    const errors: FieldErrorDetail[] =
-      response.status < 500 ||
-      [4317, 4325, 4413, 4702, 4703].includes(code ?? 0)
-        ? Array.isArray(body.errors) &&
-          (code === undefined ||
-            kind === "business-rule" ||
-            [4317, 4325, 4413, 4702, 4703].includes(code))
-          ? body.errors
-              .filter(
-                (item) =>
-                  item &&
-                  typeof item.field === "string" &&
-                  typeof item.message === "string",
-              )
-              .map(({ field, message }) => ({ field, message }))
-          : []
-        : [];
-    const error = new ApiError(
-      "",
-      response.status,
-      code,
-      errors,
-      response.headers.get("Retry-After") ?? undefined,
-      kind,
-    );
-    // Enrollment errors can include the conflicting class and lesson in the envelope message.
-    if (
-      kind === "business-rule" &&
-      response.status >= 400 && response.status < 500 &&
-      code !== undefined && code >= 4401 && code <= 4415 &&
-      typeof body.message === "string"
-    ) {
-      error.businessDetail = body.message.trim() || undefined;
-    }
-    throw error;
+  return body;
+}
+
+function responseFailure(
+  response: Response,
+  body: Partial<Pick<ApiResponse<unknown>, "code" | "errors" | "message">>,
+) {
+  const code = Number.isSafeInteger(body.code) ? body.code! : undefined;
+  const kind = classifyHttpFailure(response.status, code);
+  const errors: FieldErrorDetail[] =
+    response.status < 500 ||
+    [4317, 4325, 4413, 4702, 4703].includes(code ?? 0)
+      ? Array.isArray(body.errors) &&
+        (code === undefined ||
+          kind === "business-rule" ||
+          [4317, 4325, 4413, 4702, 4703].includes(code))
+        ? body.errors
+            .filter(
+              (item) =>
+                item &&
+                typeof item.field === "string" &&
+                typeof item.message === "string",
+            )
+            .map(({ field, message }) => ({ field, message }))
+        : []
+      : [];
+  const error = new ApiError(
+    "",
+    response.status,
+    code,
+    errors,
+    response.headers.get("Retry-After") ?? undefined,
+    kind,
+  );
+  // Enrollment errors can include the conflicting class and lesson in the envelope message.
+  if (
+    kind === "business-rule" &&
+    response.status >= 400 && response.status < 500 &&
+    code !== undefined && code >= 4401 && code <= 4415 &&
+    typeof body.message === "string"
+  ) {
+    error.businessDetail = body.message.trim() || undefined;
   }
-  return body.data;
+  return error;
 }

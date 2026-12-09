@@ -30,6 +30,78 @@
   gap: 0.5rem;
 }
 
+.academic-portal .knowledge-warning-toggle {
+  display: grid;
+  place-items: center;
+  padding-inline: 0.65rem;
+  border-color: #e9cb8c;
+  background: #fff7e5;
+  color: #805000;
+}
+
+.knowledge-analyzing,
+.knowledge-upload-warning .portal-dialog-heading p {
+  overflow-wrap: anywhere;
+}
+
+.knowledge-upload-matches {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knowledge-upload-matches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #e5dce1;
+  border-radius: 8px;
+}
+
+.knowledge-match-name {
+  display: grid;
+  flex: 1 1 10rem;
+  min-width: 0;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-match-name span,
+.knowledge-match-score {
+  font-size: 0.8rem;
+}
+
+.knowledge-match-name span {
+  color: #526175;
+}
+
+.knowledge-match-score {
+  color: #805000;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.knowledge-warning-footer,
+.knowledge-warning-footer label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.knowledge-warning-footer:not(:first-child) {
+  margin-top: 1rem;
+}
+
+.knowledge-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .knowledge-upload-toggle svg {
   flex: none;
 }

@@ -47,6 +47,7 @@ export function PortalDialog({
       aria-busy={busy}
       onCancel={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         close();
       }}
       onClick={(event) => {

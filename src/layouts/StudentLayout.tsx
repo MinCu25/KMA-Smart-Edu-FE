@@ -29,10 +29,7 @@ export default function StudentLayout({
   const label = lecturer ? "Giảng viên" : "Sinh viên";
   const menu = lecturer
     ? lecturerNavigation.filter((item) => !item.id.endsWith("-password"))
-    : [
-        ...studentNavigation,
-        { id: "profile" as const, label: "Hồ sơ cá nhân" },
-      ];
+    : studentNavigation;
   const firstLogin = !!session?.requirePasswordChange;
   const advisorPage = ["chat", "chat-history", "chat-graduation"].includes(
     page,
@@ -94,6 +91,9 @@ export default function StudentLayout({
             {menu.map((item) => (
               <button
                 key={item.id}
+                className={
+                  item.id === "register" ? "student-nav-registration" : undefined
+                }
                 aria-current={page === item.id ? "page" : undefined}
                 onClick={() => onNavigate(item.id)}
               >

@@ -7,7 +7,9 @@ import type {
 } from "../../services/api/backendContract";
 import { TeachingSubjectPicker } from "./TeachingSubjectPicker";
 import {
+  Detail,
   EditForm,
+  str,
   type Field,
 } from "../../components/academic-admin/AcademicUI";
 import { PrerequisiteChoices } from "../academic-admin/SubjectsPage";
@@ -25,7 +27,12 @@ import {
   validateTarget,
 } from "../../utils/profileValidation";
 import { semesterWireName } from "../../services/api/eduApi";
-import { semesterCreationNotice, semesterFormName, semesterStartNotice } from "../../utils/semesterValidation";
+import {
+  displaySemesterDate,
+  semesterCreationNotice,
+  semesterFormName,
+  semesterStartNotice,
+} from "../../utils/semesterValidation";
 import { validDate } from "../../utils/timetable";
 import { today } from "../../context/AcademicContext";
 import { names, labels, type Action, type Row } from "./catalog";
@@ -118,30 +125,27 @@ export function show(key: string, v: unknown): string {
   if (key === "semesterName") return semesterFormName(String(v));
   return labels[String(v)] ?? String(v);
 }
-const toggle = ["confirmed", "confirmDateChange"];
 export const fieldType = (k: string) =>
-  toggle.includes(k)
-    ? "checkbox"
-    : (k.endsWith("Id") && k !== "citizenId") ||
-        [
-          "entranceScore",
-          "maxCapacity",
-          "credits",
-          "totalTeachingPeriods",
-          "recruitmentYear",
+  (k.endsWith("Id") && k !== "citizenId") ||
+  [
+    "entranceScore",
+    "maxCapacity",
+    "credits",
+    "totalTeachingPeriods",
+    "recruitmentYear",
+  ].includes(k)
+    ? "number"
+    : [
+          "dateOfBirth",
+          "registrationStart",
+          "registrationEnd",
+          "startDate",
+          "endDate",
         ].includes(k)
-      ? "number"
-      : [
-            "dateOfBirth",
-            "registrationStart",
-            "registrationEnd",
-            "startDate",
-            "endDate",
-          ].includes(k)
-        ? "date"
-        : k === "email"
-          ? "email"
-          : "text";
+      ? "date"
+      : k === "email"
+        ? "email"
+        : "text";
 function initial(k: string, row: Row) {
   if (k === "prerequisiteSubjectIds")
     return ((row.prerequisites as Row[]) ?? []).map((x) => x.id).join(", ");
@@ -172,6 +176,7 @@ export function ActionForm({
   };
 }) {
   const request = useLiveRequest();
+  const subjectAction = action.op === "subjectDeactivate" || action.op === "subjectDelete";
   const [serverStartDate, setServerStartDate] = useState<string>();
   const minimumStartDate = serverStartDate ?? semesterCreation?.minimumStartDate;
   const needsCapacity = action.op === "moduleClassUpdate";
@@ -267,7 +272,7 @@ export function ActionForm({
           key === "citizenId" && action.op === "studentCreate"
             ? "Nhập đủ 12 chữ số CCCD, giữ nguyên số 0 ở đầu."
             : undefined,
-        value: fieldType(key) === "checkbox" ? "yes" : initial(key, row),
+        value: initial(key, row),
         step: key === "entranceScore" ? "0.01" : "1",
         options:
           key === "facultyId"
@@ -315,14 +320,7 @@ export function ActionForm({
         else body[k] = selected;
         continue;
       }
-      if (field.endsWith("!") && !raw)
-        err[k] =
-          "Vui lòng " +
-          (type === "checkbox" ? "xác nhận." : "điền trường này.");
-      if (type === "checkbox") {
-        body[k] = !!raw;
-        continue;
-      }
+      if (field.endsWith("!") && !raw) err[k] = "Vui lòng điền trường này.";
       if (k === "prerequisiteSubjectIds") {
         body[k] = selected;
         continue;
@@ -429,16 +427,46 @@ export function ActionForm({
       err.dateOfBirth = "Ngày sinh phải trong quá khứ.";
     return { err, body };
   }
+  function reviewSemesterDates(data: FormData) {
+    const changes = (["startDate", "endDate"] as const).flatMap((key) => {
+      const previousDate = initial(key, row);
+      const nextDate = str(data, key);
+      if (nextDate === previousDate) return [];
+      const previous = validDate(previousDate) ? displaySemesterDate(previousDate) : "—";
+      return [[names[key], `${previous} → ${displaySemesterDate(nextDate)}`] as [string, string]];
+    });
+    if (!changes.length) return;
+    return {
+      title: "Xác nhận đổi ngày học",
+      content: (
+        <>
+          <p>Thay đổi ngày học có thể ảnh hưởng đến lịch của các lớp trong kỳ {show("semesterCode", row.semesterCode)}.</p>
+          <Detail items={changes} />
+        </>
+      ),
+      submit: "Xác nhận đổi ngày",
+    };
+  }
   return (
     <>
       {showTitle && (
         <h2>
           {action.title}
-          {row.studentCode || row.subjectCode || row.moduleClassCode
+          {!subjectAction && (row.studentCode || row.subjectCode || row.moduleClassCode)
             ? " · " +
               String(row.studentCode || row.subjectCode || row.moduleClassCode)
             : ""}
         </h2>
+      )}
+      {subjectAction && (
+        <>
+          <p><strong>{show("subjectCode", row.subjectCode)} · {show("subjectName", row.subjectName)}</strong></p>
+          <p>
+            {action.op === "subjectDelete"
+              ? "Học phần sẽ bị xóa khỏi danh mục. Hệ thống vẫn lưu lịch sử học phần."
+              : "Học phần sẽ chuyển sang trạng thái ngừng sử dụng và không thể dùng để mở lớp mới."}
+          </p>
+        </>
       )}
       {studentClassForm && scopes.loading && !scopes.error && (
         <DataStatus variant="form" rows={2} />
@@ -515,12 +543,15 @@ export function ActionForm({
           close={cancel}
           submit={
             createSubmit[action.op] ??
-            (isPrereq
-              ? "Lưu môn tiên quyết"
-              : action.fields.length
-                ? "Lưu thay đổi"
-                : "Xác nhận")
+            (subjectAction
+              ? action.title
+              : isPrereq
+                ? "Lưu môn tiên quyết"
+                : action.fields.length
+                  ? "Lưu thay đổi"
+                  : "Xác nhận")
           }
+          confirmSave={action.op === "semesterUpdate" ? reviewSemesterDates : undefined}
           validate={(f, errors) => {
             if (lecturerSubjects) {
               // Áp dụng quy tắc của hồ sơ giảng viên và giữ nguyên dữ liệu cũ.
@@ -545,8 +576,10 @@ export function ActionForm({
             return errors;
           }}
           operationLabel={operationActions[action.op]}
-          save={async (f, operation) => {
+          save={async (f, operation, confirmed) => {
             const { body } = parse(f);
+            if (subjectAction) body.confirmed = true;
+            if (action.op === "semesterUpdate" && confirmed) body.confirmDateChange = true;
             type ActionResult = Partial<
               Pick<CreateStudentResponse | CreateLecturerResponse, "warnings" | "notificationStatus">
             >;

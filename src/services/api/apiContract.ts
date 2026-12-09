@@ -36,14 +36,14 @@ export type ApiSuccess<T = void> = {
   timestamp: LocalDateTime;
 } & ([T] extends [void] ? { data?: never } : { data: T });
 
-export interface ApiError {
+export interface ApiError<T = never> {
   success: false;
   code: number; // Mã nghiệp vụ, KHÁC HTTP status.
   message: string;
   errors?: FieldErrorDetail[];
   path?: string;
   timestamp: LocalDateTime;
-  data?: never;
+  data?: T;
 }
 export type ApiResponse<T = void> = ApiSuccess<T> | ApiError;
 
@@ -1091,7 +1091,33 @@ export interface UploadKnowledgeSourceForm {
   effectiveDate: LocalDate;
   expiryDate?: LocalDate; // Không trước effectiveDate.
   prevSourceId?: ID;
+  confirmSimilar?: boolean;
 }
+export interface KnowledgeSourceUploadMatchResponse {
+  id: ID;
+  title: string;
+  originalFilename: Nullable<string>;
+  effectiveDate: Nullable<LocalDate>;
+}
+export interface SimilarKnowledgeSourceResponse extends KnowledgeSourceUploadMatchResponse {
+  similarityPercent: number;
+  canReplace: boolean;
+}
+export interface KnowledgeSourceSimilarUploadResponse {
+  status: "SIMILAR";
+  duplicateSource: null;
+  similarSources: SimilarKnowledgeSourceResponse[];
+}
+export interface KnowledgeSourceDuplicateUploadResponse {
+  status: "DUPLICATE";
+  duplicateSource: KnowledgeSourceUploadMatchResponse;
+  similarSources: [];
+}
+export type KnowledgeSourceProcessingUploadResponse = KnowledgeSourceResponse & { status: "PROCESSING" };
+export type KnowledgeSourceUploadApiResponse =
+  | ApiSuccess<KnowledgeSourceSimilarUploadResponse>
+  | ApiSuccess<KnowledgeSourceProcessingUploadResponse>
+  | ApiError<KnowledgeSourceDuplicateUploadResponse>;
 export interface SearchKnowledgeSourcesRequest extends PageQuery {
   keyword?: string;
   status?: KnowledgeSourceStatus;
@@ -1112,7 +1138,8 @@ export interface KnowledgeSourceResponse {
   embeddingModelVersion: Nullable<string>; // Metadata lịch sử; BE ghi null khi lập chỉ mục bằng Ollama.
   chunkCount: number;
 }
-// POST upload/reprocess trả 202; poll GET để nhận ACTIVE/FAILED. GET lịch sử có Cache-Control no-store.
+// POST upload trả 200 SIMILAR, 409/4607 DUPLICATE hoặc 202 PROCESSING. Chỉ poll nguồn đã lưu.
+// GET lịch sử có Cache-Control no-store.
 // 429/4606 và lỗi/quá hạn 503/4605 không lưu lượt hỏi; 409/4609 cần tải lại hội thoại rồi gửi lại.
 
 // URL đã gồm /api/v1; query và HTTP method theo API_SPECIFICATION.md.

@@ -5,13 +5,14 @@ import {
   ScheduleCalendar,
   useScheduleCalendar,
 } from "../../components/common/ScheduleCalendar";
+import { brandName } from "../../config/branding";
 import { useAcademic } from "../../context/AcademicContext";
 import { useDemoData } from "../../context/DemoDataContext";
 import { useManagement } from "../../context/ManagementContext";
 import { useUI } from "../../context/UIContext";
 import type { Course } from "../../types/course";
 import { scheduleEntries } from "../../utils/classSchedules";
-import { exportScheduleCsv } from "../../utils/exportSchedule";
+import { exportScheduleIcs } from "../../utils/exportSchedule";
 import { addDays, monday, validDate } from "../../utils/timetable";
 
 export default function SchedulePage() {
@@ -72,6 +73,17 @@ function StudentCalendar({
     }
   }
   entries.sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+  const events = entries.map((entry) => ({
+    key: entry.scheduleId,
+    date: entry.date,
+    subjectKey: entry.dto.subjectCode,
+    subject: entry.name,
+    classCode: entry.id,
+    start: entry.start,
+    end: entry.end,
+    room: entry.room,
+    lecturer: entry.teacher,
+  }));
 
   return (
     <>
@@ -88,25 +100,17 @@ function StudentCalendar({
         <button
           className="btn schedule-term-export"
           type="button"
-          disabled={!entries.length}
-          onClick={() => exportScheduleCsv(entries)}
+          disabled={!events.length}
+          onClick={() =>
+            exportScheduleIcs(`${brandName}-thoi-khoa-bieu.ics`, events, "demo")
+          }
         >
-          <Download size={16} /> Xuất CSV
+          <Download size={16} /> Xuất lịch (.ics)
         </button>
       </div>
       <ScheduleCalendar
         calendar={calendar}
-        events={entries.map((entry) => ({
-          key: entry.scheduleId,
-          date: entry.date,
-          subjectKey: entry.dto.subjectCode,
-          subject: entry.name,
-          classCode: entry.id,
-          start: entry.start,
-          end: entry.end,
-          room: entry.room,
-          lecturer: entry.teacher,
-        }))}
+        events={events}
         onSelect={(event) =>
           setDialog({
             title: event.subject,

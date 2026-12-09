@@ -8,16 +8,9 @@ import {
   addDays,
   monday,
   recurringOverlap,
+  scheduleShiftTimes,
   validDate,
 } from "../../utils/timetable";
-
-// Các ca trong đặc tả API 7.1. Lịch cũ không khớp ca vẫn giữ tiết gốc.
-const shiftStartTimes: Readonly<Record<string, string>> = {
-  "1–3": "07:00",
-  "4–6": "09:30",
-  "7–9": "12:35",
-  "10–12": "15:05",
-};
 
 export type DraftCalendarEvent = ScheduleEvent & { classId: ID };
 
@@ -55,7 +48,7 @@ export function buildRegistrationCalendar(
         const start = schedule.lessonOrderStart;
         const end = schedule.lessonOrderEnd;
         const startTime =
-          schedule.startTime ?? shiftStartTimes[`${start}–${end}`] ?? null;
+          schedule.startTime ?? scheduleShiftTimes(start, end)?.startTime ?? null;
         for (const date of dates) {
           events.push({
             key: `${item.moduleClassId}:${schedule.id}:${date}`,

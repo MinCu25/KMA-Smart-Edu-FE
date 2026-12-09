@@ -3,6 +3,21 @@ import type {
   ModuleClassResponse,
   SemesterResponse,
 } from "../types/dto";
+
+// Các ca chính thức trong đặc tả API 7.1.
+const shiftTimes: Readonly<
+  Partial<Record<string, { startTime: string; endTime: string }>>
+> = {
+  "1–3": { startTime: "07:00", endTime: "09:25" },
+  "4–6": { startTime: "09:30", endTime: "11:55" },
+  "7–9": { startTime: "12:35", endTime: "15:00" },
+  "10–12": { startTime: "15:05", endTime: "17:30" },
+};
+
+export function scheduleShiftTimes(start: number, end: number) {
+  return shiftTimes[`${start}–${end}`];
+}
+
 export function validDate(day: string | null | undefined): day is string {
   if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   const date = new Date(day + "T00:00:00Z");

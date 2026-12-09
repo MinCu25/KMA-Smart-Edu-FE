@@ -577,7 +577,9 @@ export function Admission() {
             {panel === "delivery" && plan && <AdmissionDelivery plan={plan} />}
             {panel === "confirm" && plan && (
               <ConfirmAdmission
+                key={`${plan.id}:${plan.revision}`}
                 plan={plan}
+                onCancel={() => open()}
                 onConfirm={(body) =>
                   void run("xác nhận nhập học", async (operation) => {
                     const result = await request<AdmissionConfirmationResponse>(
@@ -677,21 +679,29 @@ function ScenarioPicker({
 
 function ConfirmAdmission({
   plan,
+  onCancel,
   onConfirm,
 }: {
   plan: AdmissionPlanResponse;
+  onCancel: () => void;
   onConfirm: (body: ConfirmAdmissionEnrollmentRequest) => void;
 }) {
   const [acceptReserve, setAcceptReserve] = useState(false);
   const [acceptBelowMinimum, setAcceptBelowMinimum] = useState(false);
   const [reason, setReason] = useState("");
-  const usesReserve = plan.classes.some(
+  const reserveClasses = plan.classes.filter(
     (item) => item.assignedSize > plan.capacity.maximum,
   );
-  const belowMinimum = plan.classes.some(
+  const belowMinimumClasses = plan.classes.filter(
     (item) => item.assignedSize < plan.capacity.minimum,
   );
+  const usesReserve = reserveClasses.length > 0;
+  const belowMinimum = belowMinimumClasses.length > 0;
   const requiresReason = usesReserve || belowMinimum;
+  const canSubmit =
+    (!usesReserve || acceptReserve) &&
+    (!belowMinimum || acceptBelowMinimum) &&
+    (!requiresReason || !!reason.trim());
   const pendingCount = plan.applicants.filter(
     (item) => item.state === "VALID" || item.state === "FAILED",
   ).length;
@@ -699,16 +709,11 @@ function ConfirmAdmission({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (
-          (usesReserve && !acceptReserve) ||
-          (belowMinimum && !acceptBelowMinimum) ||
-          (requiresReason && !reason.trim())
-        )
-          return;
+        if (!canSubmit) return;
         onConfirm({
           expectedRevision: plan.revision,
-          acceptReserve,
-          acceptBelowMinimum,
+          acceptReserve: usesReserve && acceptReserve,
+          acceptBelowMinimum: belowMinimum && acceptBelowMinimum,
           reason: requiresReason ? reason.trim() : null,
         });
       }}
@@ -717,26 +722,42 @@ function ConfirmAdmission({
         Hệ thống sẽ xử lý {pendingCount} hồ sơ đang chờ nhập học.
       </p>
       {usesReserve && (
-        <label className="check-line">
-          <input
-            type="checkbox"
-            checked={acceptReserve}
-            onChange={(event) => setAcceptReserve(event.target.checked)}
-            required
-          />
-          Chấp nhận sử dụng suất dự bị
-        </label>
+        <>
+          <p className="admission-note">Lớp vượt sĩ số tối đa ({plan.capacity.maximum})</p>
+          <ul className="admission-confirmation-classes">
+            {reserveClasses.map((item) => (
+              <li key={item.id}>{item.className} · {item.assignedSize} sinh viên</li>
+            ))}
+          </ul>
+          <label className="check-line">
+            <input
+              type="checkbox"
+              checked={acceptReserve}
+              onChange={(event) => setAcceptReserve(event.target.checked)}
+              required
+            />
+            Chấp nhận sử dụng suất dự bị
+          </label>
+        </>
       )}
       {belowMinimum && (
-        <label className="check-line">
-          <input
-            type="checkbox"
-            checked={acceptBelowMinimum}
-            onChange={(event) => setAcceptBelowMinimum(event.target.checked)}
-            required
-          />
-          Chấp nhận lớp dưới sĩ số tối thiểu
-        </label>
+        <>
+          <p className="admission-note">Lớp dưới sĩ số tối thiểu ({plan.capacity.minimum})</p>
+          <ul className="admission-confirmation-classes">
+            {belowMinimumClasses.map((item) => (
+              <li key={item.id}>{item.className} · {item.assignedSize} sinh viên</li>
+            ))}
+          </ul>
+          <label className="check-line">
+            <input
+              type="checkbox"
+              checked={acceptBelowMinimum}
+              onChange={(event) => setAcceptBelowMinimum(event.target.checked)}
+              required
+            />
+            Chấp nhận lớp dưới sĩ số tối thiểu
+          </label>
+        </>
       )}
       {requiresReason && (
         <label className="admission-file">
@@ -750,14 +771,10 @@ function ConfirmAdmission({
         </label>
       )}
       <div className="admission-actions admission-dialog-actions">
-        <button
-          className="btn primary"
-          disabled={
-            (usesReserve && !acceptReserve) ||
-            (belowMinimum && !acceptBelowMinimum) ||
-            (requiresReason && !reason.trim())
-          }
-        >
+        <button type="button" className="btn" onClick={onCancel}>
+          Hủy
+        </button>
+        <button type="submit" className="btn primary" disabled={!canSubmit}>
           Xác nhận nhập học
         </button>
       </div>

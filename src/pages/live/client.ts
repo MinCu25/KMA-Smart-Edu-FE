@@ -3,6 +3,7 @@ import {
   apiRequest,
   apiSpreadsheet,
   apiDownload,
+  apiUploadKnowledge,
 } from "../../services/api/httpClient";
 import { ENDPOINTS } from "../../services/api/backendContract";
 import type { Op } from "./catalog";
@@ -49,6 +50,11 @@ export function useLiveRequest() {
     },
     [withAccessToken],
   );
+}
+
+export function useLiveKnowledgeUpload() {
+  const { withAccessToken } = useAuth();
+  return (form: FormData) => withAccessToken((token) => apiUploadKnowledge(form, token));
 }
 
 function saveFile(blob: Blob, filename: string) {

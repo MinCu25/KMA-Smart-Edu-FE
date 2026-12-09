@@ -216,7 +216,8 @@ export function TimetablePlanning({
         body,
       );
       track(result);
-      operation.finish(`Đã tiếp nhận phương án #${result.id}.`, "success");
+      if (activePlanStates.has(result.state)) operation.cancel();
+      else operation.finish(`Đã tiếp nhận phương án #${result.id}.`, "success");
     });
   }
 
@@ -394,29 +395,42 @@ export function TimetablePlanning({
                 : "Hệ thống dùng gợi ý mở lớp của kỳ để tìm phương án."}
             </p>
           )}
-          {plan && (
-            <>
-              <p role="status" className="timetable-plan-status">
-                <StatusBadge
-                  status={plan.state}
-                  label={
-                    plan.state === "FAILED" ? "Xếp lịch thất bại" : undefined
-                  }
-                />
-                <span>Phương án #{plan.id}</span>
-              </p>
-              {!!plan.violations.length && (
-                <ul className="timetable-violations">
-                  {plan.violations.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
-              )}
-            </>
+          {plan && !active && (
+            <p role="status" className="timetable-plan-status">
+              <StatusBadge
+                status={plan.state}
+                label={
+                  plan.state === "FAILED" ? "Xếp lịch thất bại" : undefined
+                }
+              />
+              <span>Phương án #{plan.id}</span>
+            </p>
+          )}
+          {plan && plan.violations.length > 0 && (
+            <ul className="timetable-violations">
+              {plan.violations.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
           )}
           {restoring && !pollError && <DataStatus />}
           {pollError && <p role="alert">{pollError}</p>}
           <div className="timetable-stage-actions timetable-scheduling-actions">
+            {active && plan && (
+              <div className="timetable-plan-receipt">
+                <p role="status">
+                  Đã tiếp nhận phương án <strong>#{plan.id}</strong>
+                </p>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || plan.state === "STOP_REQUESTED"}
+                  onClick={() => stop(plan)}
+                >
+                  Dừng tiến trình
+                </button>
+              </div>
+            )}
             {pollError && (
               <button
                 type="button"
@@ -425,16 +439,6 @@ export function TimetablePlanning({
                 onClick={() => setPollError("")}
               >
                 Tải lại trạng thái
-              </button>
-            )}
-            {active && plan && (
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || plan.state === "STOP_REQUESTED"}
-                onClick={() => stop(plan)}
-              >
-                Dừng
               </button>
             )}
             {canSchedule && !active && !restoring && (
@@ -449,7 +453,7 @@ export function TimetablePlanning({
                 }
                 onClick={start}
               >
-                Xếp lịch tự động
+                Chạy bộ xếp lịch TimeFold
               </button>
             )}
             {showSupplement && (

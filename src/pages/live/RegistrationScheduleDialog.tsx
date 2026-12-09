@@ -12,6 +12,7 @@ import type {
 } from "../../services/api/backendContract";
 import { useLiveRequest } from "./client";
 import { DataStatus, useLiveData } from "./LiveData";
+import { RegistrationSeatCount } from "./RegistrationSeatCount";
 import {
   buildRegistrationCalendar,
   buildRegistrationScheduleDraft,
@@ -54,11 +55,7 @@ function DraftSubjectGroup({
                 />
                 <span>
                   <strong>{item.moduleClassCode}</strong>
-                  {item.remainingSeats > 0 ? (
-                    <small>Còn {item.remainingSeats} chỗ</small>
-                  ) : (
-                    <small className="registration-seats-full">Hết chỗ</small>
-                  )}
+                  <RegistrationSeatCount remainingSeats={item.remainingSeats} />
                 </span>
               </label>
             ))}

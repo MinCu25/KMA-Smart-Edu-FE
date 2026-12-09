@@ -1,5 +1,6 @@
 import { announce } from "./notifications";
 import { logFrontendEvent } from "./logger";
+import { downloadBlob } from "./downloadBlob";
 export function exportCsv(filename: string, rows: (string | number)[][]) {
   try {
     const quote = (value: string | number) => {
@@ -7,20 +8,13 @@ export function exportCsv(filename: string, rows: (string | number)[][]) {
       if (/^[=+@-]/.test(text)) text = "'" + text;
       return '"' + text.replaceAll('"', '""') + '"';
     };
-    const url = URL.createObjectURL(
+    downloadBlob(
       new Blob(
         ["\uFEFF" + rows.map((row) => row.map(quote).join(",")).join("\r\n")],
         { type: "text/csv;charset=utf-8" },
       ),
+      filename,
     );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
     announce(`Đã tạo tệp ${filename} và bắt đầu tải xuống.`);
   } catch {
     logFrontendEvent("download");

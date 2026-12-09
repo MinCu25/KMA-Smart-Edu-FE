@@ -1,8 +1,10 @@
-import { isValidElement, useState, useEffect, type ReactNode } from "react";
+import { isValidElement, useState, useEffect, useRef, type ReactNode } from "react";
 import { useFormErrors, type FieldErrors } from "../../hooks/useFormErrors";
 import { beginOperation } from "../../utils/notifications";
 import { validateEmail, validatePhone, validateTarget } from "../../utils/profileValidation";
 import { TargetGpaInput } from "../common/TargetGpaInput";
+import { PortalDialog } from "../common/PortalDialog";
+import { closePortalDialog } from "../../utils/closePortalDialog";
 import "./academic-edit.css";
 import "./academic-ui.css";
 export type Field = {
@@ -19,6 +21,11 @@ export type Field = {
   hint?: string;
   section?: string;
   wide?: boolean;
+};
+type SaveConfirmation = {
+  title: string;
+  content: ReactNode;
+  submit: string;
 };
 export const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 export function baseValidation(fields: Field[], f: FormData): FieldErrors {
@@ -81,16 +88,22 @@ export function EditForm({
   onValuesChange,
   operationLabel,
   onBusyChange,
+  confirmSave,
 }: {
   fields: Field[];
   validate?: (f: FormData, e: FieldErrors) => FieldErrors;
-  save: (f: FormData, operation?: ReturnType<typeof beginOperation>) => void | Promise<void>;
+  save: (
+    f: FormData,
+    operation?: ReturnType<typeof beginOperation>,
+    confirmed?: boolean,
+  ) => void | Promise<void>;
   operationLabel?: string;
   close: () => void;
   submit?: string;
   children?: ReactNode;
   onValuesChange?: (data: FormData) => void;
   onBusyChange?: (busy: boolean) => void;
+  confirmSave?: (f: FormData) => SaveConfirmation | undefined;
 }) {
   const form = useFormErrors((f) =>
     validate
@@ -98,13 +111,35 @@ export function EditForm({
       : baseValidation(fields, f),
   );
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<SaveConfirmation & { data: FormData }>();
+  const confirmationDialog = useRef<HTMLDialogElement>(null);
+
+  async function saveChanges(data: FormData, confirmed = false) {
+    const operation = operationLabel ? beginOperation(`Đang ${operationLabel}…`) : undefined;
+    setBusy(true);
+    onBusyChange?.(true);
+    try {
+      await save(data, operation, confirmed);
+    } catch (error) {
+      form.applyError(error, operationLabel, operation);
+    } finally {
+      operation?.cancel();
+      setBusy(false);
+      onBusyChange?.(false);
+    }
+  }
+
+  function dismissConfirmation() {
+    setConfirmation(undefined);
+  }
+
   const sections = new Map<string | undefined, Field[]>();
   for (const field of fields) {
     const group = sections.get(field.section);
     if (group) group.push(field);
     else sections.set(field.section, [field]);
   }
-  return (
+  const editor = (
     <form
       aria-busy={busy}
       className="student-form"
@@ -113,23 +148,17 @@ export function EditForm({
         form.onChange(event);
         onValuesChange?.(new FormData(event.currentTarget));
       }}
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        if (busy || e.currentTarget.closest("[data-closing]")) return;
+        if (busy || confirmation || e.currentTarget.closest("[data-closing]")) return;
         if (!form.check(e.currentTarget)) return;
-        const f = new FormData(e.currentTarget);
-        const operation = operationLabel ? beginOperation(`Đang ${operationLabel}…`) : undefined;
-        setBusy(true);
-        onBusyChange?.(true);
-        try {
-          await save(f, operation);
-        } catch (error) {
-          form.applyError(error, operationLabel, operation);
-        } finally {
-          operation?.cancel();
-          setBusy(false);
-          onBusyChange?.(false);
+        const data = new FormData(e.currentTarget);
+        const review = confirmSave?.(data);
+        if (review) {
+          setConfirmation({ ...review, data });
+          return;
         }
+        void saveChanges(data);
       }}
     >
       {[...sections].map(([section, group]) => (
@@ -219,6 +248,42 @@ export function EditForm({
         </button>
       </div>
     </form>
+  );
+  return (
+    <>
+      {editor}
+      {confirmation && (
+        <PortalDialog
+          title={confirmation.title}
+          dialogRef={confirmationDialog}
+          onClose={dismissConfirmation}
+        >
+          {confirmation.content}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => closePortalDialog(confirmationDialog.current, dismissConfirmation)}
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                const dialog = confirmationDialog.current;
+                if (!dialog?.open || dialog.hasAttribute("data-closing")) return;
+                dialog.close();
+                dismissConfirmation();
+                void saveChanges(confirmation.data, true);
+              }}
+            >
+              {confirmation.submit}
+            </button>
+          </div>
+        </PortalDialog>
+      )}
+    </>
   );
 }
 export function Pager({

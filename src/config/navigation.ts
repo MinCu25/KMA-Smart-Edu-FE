@@ -4,8 +4,9 @@ export const loginHash = "#access";
 
 export const studentNavigation: NavigationItem[] = [
   { id: "academic", label: "Học vụ cá nhân" },
-  { id: "register", label: "Đăng ký học phần" },
   { id: "schedule", label: "Thời khóa biểu" },
+  { id: "profile", label: "Hồ sơ cá nhân" },
+  { id: "register", label: "Đăng ký học phần" },
 ];
 export const academicAdminNavigation: NavigationItem[] = [
   { id: "admissions", label: "Phân luồng nhập học", shortLabel: "Nhập học" },

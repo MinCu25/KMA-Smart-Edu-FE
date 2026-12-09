@@ -2,7 +2,8 @@ import { useTeaching } from "../../hooks/useTeaching";
 import { useManagement } from "../../context/ManagementContext";
 import { ManagementHeading } from "../../components/common/ManagementHeading";
 import { StatusBadge } from "../../components/common/StatusBadge";
-import { exportCsv } from "../../utils/exportCsv";
+import { exportScheduleIcs } from "../../utils/exportSchedule";
+import { termWeeks, validDate, weeklyClasses } from "../../utils/timetable";
 import "./schedule.css";
 
 export default function SchedulePage() {
@@ -13,6 +14,7 @@ export default function SchedulePage() {
     classes: assigned,
     periods,
     teachingTerm,
+    teachingSemester,
     changePeriod,
     periodName,
     semesterStatus,
@@ -32,38 +34,50 @@ export default function SchedulePage() {
           to: s.endDate,
         })),
       );
+  const hasSemesterDates =
+    validDate(teachingSemester.startDate) && validDate(teachingSemester.endDate);
+  const datedClasses =
+    !historical && hasSemesterDates
+      ? termWeeks(teachingSemester).flatMap((week) =>
+          weeklyClasses(liveClasses, week, teachingSemester),
+        )
+      : [];
+
+  function downloadCalendar() {
+    exportScheduleIcs(
+      `lich-giang-day-${teachingTerm}.ics`,
+      datedClasses.map(({ c, s, date }) => ({
+        key: s.id,
+        date,
+        classCode: c.moduleClassCode,
+        subject: c.subjectName,
+        start: s.lessonOrderStart!,
+        end: s.lessonOrderEnd!,
+        room: s.roomCode,
+        lecturer: c.lecturerName,
+      })),
+      "demo",
+    );
+  }
+
   return (
     <>
       <ManagementHeading
         title="Lịch giảng dạy"
-        description={periodName + " · Lịch giảng dạy theo khoảng ngày áp dụng"}
+        description={
+          periodName +
+          (classes.length && !datedClasses.length
+            ? " · Chưa có ngày buổi học để xuất lịch."
+            : " · Lịch giảng dạy theo khoảng ngày áp dụng")
+        }
       >
         <button
           className="btn"
-          onClick={() =>
-            exportCsv(`lich-giang-day-${teachingTerm}.csv`, [
-              [
-                "Lớp",
-                "Ngày",
-                "Từ tiết",
-                "Đến tiết",
-                "Phòng",
-                "Từ ngày",
-                "Đến ngày",
-              ],
-              ...classes.map((c) => [
-                c.id,
-                c.day,
-                c.start,
-                c.end,
-                c.room,
-                "from" in c ? (c.from ?? "") : "",
-                "to" in c ? (c.to ?? "") : "",
-              ]),
-            ])
-          }
+          type="button"
+          disabled={!datedClasses.length}
+          onClick={downloadCalendar}
         >
-          Xuất lịch CSV
+          Xuất lịch (.ics)
         </button>
       </ManagementHeading>
       <section className="card management-toolbar">

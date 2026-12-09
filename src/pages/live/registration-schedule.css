@@ -118,9 +118,8 @@
   accent-color: var(--registration-accent);
 }
 
-.registration-plan-class small {
-  display: inline;
-  margin: 0 0 0 0.4rem;
+.registration-plan-class .registration-seat-count {
+  margin-inline-start: 0.4rem;
 }
 
 .registration-plan-calendar {
