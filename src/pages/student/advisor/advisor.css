@@ -455,7 +455,6 @@ svg {
 .user {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
   margin: 0 0 21px 12%;
 }
 .bubble {
@@ -466,38 +465,8 @@ svg {
   white-space: pre-wrap;
   max-width: 100%;
 }
-.sv {
-  width: 30px;
-  height: 30px;
-  background: #eed8e0;
-  color: #8c2340;
-  font-weight: 700;
-  font-size: 11px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  flex: none;
-}
 .assistant {
-  display: flex;
-  gap: 12px;
   margin-bottom: 25px;
-}
-.answer {
-  flex: 1;
-  min-width: 0;
-}
-.sender {
-  font-weight: 700;
-  color: #792039;
-  font-size: 13px;
-  margin: 2px 0 8px;
-}
-.sender span {
-  font-size: 10px;
-  color: #a69aa2;
-  font-weight: 400;
-  margin-left: 7px;
 }
 .prose {
   white-space: pre-wrap;
@@ -1276,13 +1245,6 @@ dialog::backdrop {
   .messages {
     padding: 12px 8px;
   }
-  .assistant {
-    gap: 7px;
-  }
-  .assistant > .ai-mark {
-    width: 27px;
-    height: 27px;
-  }
   .composer {
     padding: 8px;
   }
@@ -1600,8 +1562,7 @@ html[data-theme="dark"] .result th {
 }
 html[data-theme="dark"] .bubble,
 html[data-theme="dark"] .mini,
-html[data-theme="dark"] .hrow.active,
-html[data-theme="dark"] .sv {
+html[data-theme="dark"] .hrow.active {
   background: #53333f;
   border-color: #70505c;
   color: #f7e2e8;
@@ -1620,7 +1581,6 @@ html[data-theme="dark"] .demo {
 }
 html[data-theme="dark"] .side-title,
 html[data-theme="dark"] .brand,
-html[data-theme="dark"] .sender,
 html[data-theme="dark"] .result-kpis strong,
 html[data-theme="dark"] .mini label,
 html[data-theme="dark"] .gpa-main small {
@@ -1910,12 +1870,6 @@ html[data-theme="dark"] .bubble {
   background: #554049;
   border-color: #705660;
   color: #f8eef1;
-}
-html[data-theme="dark"] .sender {
-  color: #f2d7df;
-}
-html[data-theme="dark"] .sender span {
-  color: #b8b0b5;
 }
 html[data-theme="dark"] .source {
   background: #41454d;
@@ -3167,7 +3121,7 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
     line-height: 1.25;
   }
 }
-.answer :is(.sender, .result-head, .grade, strong, b) {
+.answer :is(.result-head, .grade, strong, b) {
   font-weight: 600;
 }
 .advisor-progress,
@@ -3261,9 +3215,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   .advisor-progress-wait .spinner {
     animation: none;
   }
-}
-.answer .sender span {
-  font-size: 11px;
 }
 .answer .prose {
   font-size: 14px;

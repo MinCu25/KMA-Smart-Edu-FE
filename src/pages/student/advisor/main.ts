@@ -204,15 +204,19 @@ function welcome() {
   </div>`;
 }
 function userNode(text: string) {
-  let el = document.createElement("div");
+  const el = document.createElement("div");
   el.className = "user";
-  el.innerHTML = `<div class="bubble">${esc(text)}</div><div class="sv">SV</div>`;
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", "Bạn");
+  el.innerHTML = `<div class="bubble">${esc(text)}</div>`;
   thread.append(el);
 }
 function aiNode() {
-  let el = document.createElement("div");
+  const el = document.createElement("div");
   el.className = "assistant";
-  el.innerHTML = `<div class="ai-mark">${ico("spark")}</div><div class="answer"><div class="sender">EduGPT</div><div class="trace"></div><div class="prose"></div><div class="extras"></div></div>`;
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", "EduGPT");
+  el.innerHTML = `<div class="answer"><div class="trace"></div><div class="prose"></div><div class="extras"></div></div>`;
   thread.append(el);
   return el;
 }
