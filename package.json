@@ -11,6 +11,7 @@
     "test": "esbuild tests/run.ts --bundle --packages=external --platform=node --format=esm --outfile=node_modules/.cache/eduhub-tests/run.mjs && node node_modules/.cache/eduhub-tests/run.mjs"
   },
   "dependencies": {
+    "katex": "^0.19.1",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

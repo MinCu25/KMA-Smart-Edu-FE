@@ -3593,6 +3593,11 @@ html .live-advisor-result .result-body {
   border-radius: 4px;
   background: var(--soft);
 }
+.advisor-display-math {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
 .live-advisor-prose > :last-child {
   margin-bottom: 0;
 }

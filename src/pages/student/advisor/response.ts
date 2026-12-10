@@ -1,7 +1,65 @@
+import katex from "katex";
 import { requireElement } from "./dom";
 
+function findMathEnd(value: string, start: number, marker: "$" | "$$") {
+  const delimiters = /\\[\s\S]|\$+/g;
+  delimiters.lastIndex = start;
+  for (let match = delimiters.exec(value); match; match = delimiters.exec(value)) {
+    if (match[0] === marker) return match.index;
+    if (marker === "$" && match[0].startsWith("$")) break;
+  }
+  return -1;
+}
+
+function createMath(source: string) {
+  const math = document.createElement("span");
+  math.setAttribute("data-advisor-math", source);
+  if (source.startsWith("$$")) math.className = "advisor-display-math";
+  return math;
+}
+
+function renderMath(container: HTMLElement) {
+  for (const math of container.querySelectorAll<HTMLElement>("[data-advisor-math]")) {
+    const source = math.getAttribute("data-advisor-math");
+    if (!source || math.hasChildNodes()) continue;
+
+    const displayMode = source.startsWith("$$");
+    const width = displayMode ? 2 : 1;
+    try {
+      katex.render(source.slice(width, -width).trim(), math, {
+        displayMode,
+        strict: "ignore",
+        trust: false,
+      });
+    } catch (error) {
+      if (!(error instanceof katex.ParseError)) throw error;
+      math.textContent = source;
+    }
+  }
+}
+
+function readDisplayMath(lines: string[], startLine: number) {
+  const opening = lines[startLine].trimStart();
+  if (!opening.startsWith("$$") || opening[2] === "$") return;
+
+  for (let endLine = startLine; endLine < lines.length; endLine++) {
+    const firstLine = endLine === startLine;
+    const line = firstLine ? opening : lines[endLine];
+    const end = findMathEnd(line, firstLine ? 2 : 0, "$$");
+    if (end < 0) continue;
+    if (line.slice(end + 2).trim()) return;
+
+    const closing = line.slice(0, end + 2);
+    const source = firstLine
+      ? closing
+      : [opening, ...lines.slice(startLine + 1, endLine), closing].join("\n");
+    if (source.slice(2, -2).trim()) return { source, endLine };
+    return;
+  }
+}
+
 function appendInline(node: HTMLElement, value: string) {
-  const delimiters = /\\[\\*`]|`+|\*+/g;
+  const delimiters = /\\[\\*`$]|`+|\$+|\*+/g;
   const emphasis: { start: number; width: number; content: HTMLElement }[] = [];
   let offset = 0;
 
@@ -26,6 +84,24 @@ function appendInline(node: HTMLElement, value: string) {
       code.textContent = value.slice(delimiters.lastIndex, closing.index);
       target.append(code);
       delimiters.lastIndex = backticks.lastIndex;
+    } else if (marker.startsWith("$")) {
+      const contentStart = delimiters.lastIndex;
+      const closing =
+        marker === "$" || marker === "$$"
+          ? findMathEnd(value, contentStart, marker)
+          : -1;
+      const formula = closing > contentStart ? value.slice(contentStart, closing) : "";
+      // An inline closing delimiter next to whitespace or a digit can belong to a currency amount.
+      const closesInlineMath =
+        /\S$/u.test(formula) &&
+        /^\S/u.test(formula) &&
+        !/\d/u.test(value[closing + 1] ?? "");
+      if (formula.trim() && (marker === "$$" || closesInlineMath)) {
+        delimiters.lastIndex = closing + marker.length;
+        target.append(createMath(value.slice(start, delimiters.lastIndex)));
+      } else {
+        target.append(marker);
+      }
     } else {
       let used = 0;
       if (/\S/u.test(value[start - 1] ?? "")) {
@@ -78,6 +154,12 @@ function updateAdvisorTextNodes(parent: Node, source: Node, dots: HTMLElement) {
       if (previous.nodeValue !== next.nodeValue)
         previous.nodeValue = next.nodeValue;
     } else {
+      const previousMath = (previous as Element).getAttribute("data-advisor-math");
+      const nextMath = (next as Element).getAttribute("data-advisor-math");
+      if (previousMath !== nextMath) previous.replaceWith(next);
+      // Keep KaTeX's markup intact when the formula survives a streaming update.
+      if (previousMath || nextMath) return;
+
       if (
         previous instanceof HTMLOListElement &&
         next instanceof HTMLOListElement &&
@@ -98,8 +180,20 @@ export function renderAdvisorText(
   const fragment = document.createDocumentFragment();
   let paragraph: HTMLParagraphElement | undefined;
   let list: HTMLOListElement | HTMLUListElement | undefined;
-  for (const sourceLine of (text ?? "").split(/\r?\n/)) {
-    const line = sourceLine.trim();
+  const lines = (text ?? "").split(/\r?\n/);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    const displayMath = readDisplayMath(lines, lineIndex);
+    if (displayMath) {
+      const block = document.createElement("div");
+      block.append(createMath(displayMath.source));
+      fragment.append(block);
+      paragraph = undefined;
+      list = undefined;
+      lineIndex = displayMath.endLine;
+      continue;
+    }
+
+    const line = lines[lineIndex].trim();
     const heading = /^#{1,6}\s+(.+)$/.exec(line);
     const item = /^(?:([-+*])|(\d+)[.)])\s+(.+)$/.exec(line);
     if (item) {
@@ -136,16 +230,16 @@ export function renderAdvisorText(
   container.classList.add("live-advisor-prose");
   if (!streamingDots) {
     container.replaceChildren(fragment);
-    return;
+  } else {
+    updateAdvisorTextNodes(container, fragment, streamingDots);
+    const lastBlock = container.lastElementChild;
+    const lastLine = lastBlock?.matches("ol, ul")
+      ? lastBlock.lastElementChild
+      : lastBlock;
+    if (!lastLine) streamingDots.remove();
+    else if (streamingDots.parentNode !== lastLine) lastLine.append(streamingDots);
   }
-
-  updateAdvisorTextNodes(container, fragment, streamingDots);
-  const lastBlock = container.lastElementChild;
-  const lastLine = lastBlock?.matches("ol, ul")
-    ? lastBlock.lastElementChild
-    : lastBlock;
-  if (!lastLine) streamingDots.remove();
-  else if (streamingDots.parentNode !== lastLine) lastLine.append(streamingDots);
+  renderMath(container);
 }
 
 export function createAdvisorStreamingDots() {

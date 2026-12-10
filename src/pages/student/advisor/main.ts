@@ -23,6 +23,7 @@ import {
 } from "./demo";
 import "../../../styles/be-vietnam-pro.css";
 import "../../../components/common/status-badge.css";
+import "katex/dist/katex.min.css";
 import "./advisor.css";
 import {
   $,
