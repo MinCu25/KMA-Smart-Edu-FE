@@ -2,6 +2,7 @@ import {
   semesterCreationDates,
   semesterCreationNotice,
   semesterFormName,
+  semesterNameExample,
   semesterStartNotice,
   validateSemesterFields,
 } from "../../utils/semesterValidation";
@@ -41,10 +42,13 @@ export default function TermsPage() {
       },
       {
         key: "semesterName",
-        label: "Tên kỳ học",
+        label: t ? "Tên kỳ học" : "Kì học",
         required: true,
         value: t ? semesterFormName(t.semesterName) : "",
-        hint: "Ví dụ: HK_1 - 2026-2027. Hai năm học phải liên tiếp; mã kỳ tự sinh tăng dần.",
+        placeholder: t ? undefined : `Ví dụ: ${semesterNameExample}`,
+        hint: t
+          ? "Ví dụ: HK_1 - 2026-2027. Hai năm học phải liên tiếp; mã kỳ tự sinh tăng dần."
+          : undefined,
       },
       {
         key: "startDate",
@@ -143,7 +147,7 @@ export default function TermsPage() {
             const term: SemesterResponse = {
               id: t?.id ?? Math.max(0, ...a.terms.map((x) => x.id)) + 1,
               semesterCode: t?.semesterCode ?? a.allocateSemesterCode(),
-              semesterName: str(f, "semesterName"),
+              semesterName: semesterFormName(str(f, "semesterName")),
               startDate: str(f, "startDate"),
               endDate: str(f, "endDate"),
               registrationStart: str(f, "registrationStart"),

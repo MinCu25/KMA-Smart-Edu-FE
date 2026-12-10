@@ -333,10 +333,9 @@ export function LiveKnowledge() {
         {uploadOpen && (
           <PortalDialog
             title="Thêm tài liệu"
-            subtitle="Tải nguồn tri thức mới lên hệ thống"
+            className="knowledge-create-dialog"
             onClose={() => setUploadOpen(false)}
             busy={busy}
-            wide
           >
             <form
               id="knowledge-upload-form"

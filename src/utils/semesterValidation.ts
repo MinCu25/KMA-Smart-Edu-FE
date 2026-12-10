@@ -1,6 +1,9 @@
 import type { SemesterResponse } from "../types/dto";
 import { addDays, validDate } from "./timetable";
+
+export const semesterNameExample = "HK1_2023_2024";
 const namePattern = /^HK_([1-9][0-9]*) - ([0-9]{4})-([0-9]{4})$/;
+const compactNamePattern = /^HK([1-9][0-9]*)_(\d{4})_(\d{4})$/;
 
 export function semesterCreationDates(
   terms: Pick<SemesterResponse, "startDate" | "endDate">[],
@@ -33,10 +36,11 @@ export function semesterCreationNotice(date: string) {
 export function semesterStartNotice(date: string) {
   return `Kỳ mới phải nối sau kỳ gần nhất. Chọn ngày bắt đầu từ ${displaySemesterDate(date)}.`;
 }
-/** Normalize known earlier display names without changing existing term identifiers. */
+/** Normalize supported names for display without changing term identifiers. */
 export function semesterFormName(name: string) {
   const value = name.trim();
   const match =
+    value.match(compactNamePattern) ??
     value.match(/^Học k[ìỳ] ([1-9][0-9]*) năm học (\d{4})-(\d{4})$/) ??
     value.match(
       /^(?:HK_|Học k[ìỳ]\s+)([1-9][0-9]*)\s*(?:-|·)\s*(\d{4})\s*[-–]\s*(\d{4})$/,
@@ -72,16 +76,18 @@ export function validateSemesterFields(
   const add = (key: string, message: string) =>
     (errors[key] ??= []).push(message);
   const name = value.semesterName.trim();
-  const match = name.match(namePattern);
+  const match = name.match(namePattern) ?? name.match(compactNamePattern);
+  const normalizedName = semesterFormName(name);
   if (!name) add("semesterName", "Vui lòng nhập tên kỳ học.");
   else if (!match || +match[2] < 1 || +match[3] !== +match[2] + 1)
     add(
       "semesterName",
-      "Nhập theo dạng HK_1 - 2026-2027; số kỳ là số nguyên dương và hai năm phải liên tiếp.",
+      `Nhập theo dạng ${semesterNameExample}; số kỳ là số nguyên dương và hai năm phải liên tiếp.`,
     );
   else if (
     terms.some(
-      (t) => t.id !== excludedId && semesterFormName(t.semesterName) === name,
+      (t) =>
+        t.id !== excludedId && semesterFormName(t.semesterName) === normalizedName,
     )
   )
     add("semesterName", "Tên kỳ học đã tồn tại.");

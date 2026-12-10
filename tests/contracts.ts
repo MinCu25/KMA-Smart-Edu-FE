@@ -576,6 +576,7 @@ for (const role of ["student", "lecturer", "academic-admin", "system-admin"] as 
 for (const [action, forbidden] of [
   [catalog.admin.actions[0], ["administrativeClassId", "academicWarningStatus", "academicWarningReason"]],
   [catalog.subjects.create!, ["subjectCode"]],
+  [catalog.terms.create!, []],
 ] as const) {
   const html = renderToStaticMarkup(
     React.createElement(
@@ -591,6 +592,12 @@ for (const [action, forbidden] of [
   );
   for (const field of forbidden)
     assert.ok(!html.includes(`name="${field}"`), `${action.op} excludes ${field}`);
+  if (action.op === "semesterCreate") {
+    const input = html.match(/<input[^>]*name="semesterName"[^>]*>/)?.[0] ?? "";
+    assert.ok(html.includes(">Kì học<"));
+    assert.ok(input.includes('placeholder="Ví dụ: HK1_2023_2024"'));
+    assert.ok(input.includes('value=""'));
+  }
 }
 for (const screen of [
   React.createElement(AdminLayout, {
@@ -1084,7 +1091,9 @@ const validTermFields = {
   startDate: "2026-08-11",
   endDate: "2026-12-30",
 };
+const compactTermFields = { ...validTermFields, semesterName: "HK1_2026_2027" };
 assert.deepEqual(validateSemesterFields(validTermFields, []), {});
+assert.deepEqual(validateSemesterFields(compactTermFields, []), {});
 assert.equal(
   semesterFormName("Học kỳ 1 · 2026 – 2027"),
   validTermFields.semesterName,
@@ -1148,6 +1157,7 @@ assert.deepEqual(
   {},
 );
 assert.ok(validateSemesterFields(validTermFields, [savedTerm]).semesterName);
+assert.ok(validateSemesterFields(compactTermFields, [savedTerm]).semesterName);
 assert.ok(
   validateSemesterFields(
     { ...validTermFields, semesterName: "HK_2 - 2026-2027" },
@@ -1263,6 +1273,10 @@ const wireTerm = semesterBody({
   registrationEnd: "2026-08-20",
 });
 assert.equal(wireTerm.semesterName, "Học kì 1 năm học 2026-2027");
+assert.equal(
+  semesterBody({ ...wireTerm, semesterName: "HK1_2023_2024" }).semesterName,
+  "Học kì 1 năm học 2023-2024",
+);
 assert.ok(!("semesterCode" in wireTerm));
 await api.semesters.update(3, { ...wireTerm, confirmDateChange: true });
 assert.equal(

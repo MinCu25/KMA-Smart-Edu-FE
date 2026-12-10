@@ -31,6 +31,7 @@ import {
   displaySemesterDate,
   semesterCreationNotice,
   semesterFormName,
+  semesterNameExample,
   semesterStartNotice,
 } from "../../utils/semesterValidation";
 import { validDate } from "../../utils/timetable";
@@ -268,19 +269,25 @@ export function ActionForm({
     .map((f) => {
       const key = f.replace("!", "");
       const fixedTrainingType = studentClassForm && key === "trainingType";
+      const isNewSemesterName =
+        action.op === "semesterCreate" && key === "semesterName";
       return {
         key,
         section: createSections[action.op]?.[key],
         wide:
           !!createSections[action.op] &&
           ["reason", "description", "semesterName"].includes(key),
-        label:
-          (
-            { facultyId: "Khoa", majorId: "Ngành", cohortId: "Khóa" } as Record<
-              string,
-              string
-            >
-          )[key] ?? names[key],
+        label: isNewSemesterName
+          ? "Kì học"
+          : (
+              { facultyId: "Khoa", majorId: "Ngành", cohortId: "Khóa" } as Record<
+                string,
+                string
+              >
+            )[key] ?? names[key],
+        placeholder: isNewSemesterName
+          ? `Ví dụ: ${semesterNameExample}`
+          : undefined,
         type: key === "targetGpa" ? "target-gpa" : fieldType(key),
         required: f.endsWith("!"),
         max:
@@ -415,7 +422,7 @@ export function ActionForm({
         try {
           body[k] = semesterWireName(raw);
         } catch {
-          err[k] = "Nhập theo dạng HK_1 - 2026-2027.";
+          err[k] = `Nhập theo dạng ${semesterNameExample}, với hai năm liên tiếp.`;
         }
       } else body[k] = raw;
     }

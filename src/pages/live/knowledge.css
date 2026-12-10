@@ -110,11 +110,30 @@
   rotate: 180deg;
 }
 
+.academic-portal .knowledge-create-dialog {
+  width: min(54rem, calc(100% - 1.5rem));
+}
+
+.knowledge-create-dialog .portal-dialog-heading {
+  align-items: center;
+}
+
+.knowledge-create-dialog .portal-dialog-heading h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 1.625rem;
+  line-height: 1.25;
+}
+
 .knowledge-upload-panel {
   margin-bottom: 1rem;
   padding: 1rem;
   border: 1px solid var(--knowledge-line, #e5dce1);
   border-radius: 8px;
+}
+
+.knowledge-create-dialog .knowledge-upload-panel {
+  margin-bottom: 0;
 }
 
 .knowledge-page > h1 {

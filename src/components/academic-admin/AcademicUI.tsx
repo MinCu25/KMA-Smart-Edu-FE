@@ -17,6 +17,7 @@ export type Field = {
   step?: string;
   options?: { value: string | number; label: string; disabled?: boolean }[];
   hidePlaceholder?: boolean;
+  placeholder?: string;
   value?: string | number;
   readOnly?: boolean;
   hint?: string;
@@ -213,6 +214,7 @@ export function EditForm({
                     name={x.key}
                     required={x.required}
                     type={x.type ?? "text"}
+                    placeholder={x.placeholder}
                     defaultValue={x.value ?? ""}
                     disabled={busy}
                     readOnly={x.readOnly}
