@@ -609,6 +609,10 @@ export function createLiveAdvisor({
         turn.sequence = envelope.sequence;
         if (frame.event === "agent.started") {
           turn.activity.startAnalysis();
+        } else if (frame.event === "agent.intent_classified") {
+          const { displayMessage } = frame.data.data;
+          if (typeof displayMessage === "string")
+            turn.activity.showIntentClassified(displayMessage);
         } else if (frame.event === "tool.started") {
           const data = frame.data.data;
           turn.activity.startTool(data.toolCallId, data.displayMessage);

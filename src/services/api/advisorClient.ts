@@ -145,6 +145,7 @@ export function simulationStream(
 const advisorEvents = {
   "agent.started": true,
   "agent.heartbeat": true,
+  "agent.intent_classified": true,
   "tool.started": true,
   "tool.completed": true,
   "tool.failed": true,

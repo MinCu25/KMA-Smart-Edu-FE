@@ -1,4 +1,3 @@
-import { MINIMUM_EXAM_SCORE_PROMPT } from "../../../../docs/fe-api-contract";
 import type {
   AdvisorNoticeMessage,
   AdvisorProfile,
@@ -25,7 +24,17 @@ import {
 import "../../../styles/be-vietnam-pro.css";
 import "../../../components/common/status-badge.css";
 import "./advisor.css";
-import { $, esc, ico, hydrate, toast, modal, renderStatusBadge, requireElement } from "./dom";
+import {
+  $,
+  advisorMascot,
+  esc,
+  ico,
+  hydrate,
+  toast,
+  modal,
+  renderStatusBadge,
+  requireElement,
+} from "./dom";
 import { createAdvisorBridge } from "./bridge";
 import {
   formatAdvisorScore,
@@ -48,6 +57,7 @@ import {
   delay,
 } from "./simulator-api";
 import { createSimulator } from "./simulator";
+import { openExamGuide } from "./exam-guide";
 hydrate();
 let current =
     store.sessions.find((s) => s.id === store.current) || store.sessions[0],
@@ -186,45 +196,11 @@ function followups() {
 const scroll = () => chatScroll.scroll();
 const scrollLiveChat = scroll;
 function welcome() {
-  thread.innerHTML = `<div class="welcome"><div class="ai-mark">${ico("spark")}</div><h2>Hôm nay bạn muốn tìm hiểu gì?</h2><p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p><div class="welcome-grid">${[
-    ["book", "Điều kiện tiên quyết là gì?", "Hỏi đáp học vụ"],
-    [
-      "target",
-      "Tìm phương án đạt mục tiêu GPA học kỳ theo hồ sơ của tôi.",
-      "Tìm phương án đạt mục tiêu",
-    ],
-    [
-      "network",
-      "Hãy phân tích tiên quyết của các môn trong kỳ này",
-      "Phân tích tiên quyết toàn kỳ",
-    ],
-    [
-      "calc",
-      liveProfileMode
-        ? MINIMUM_EXAM_SCORE_PROMPT
-        : "Tôi cần thi bao nhiêu điểm nếu điểm quá trình là 6 và muốn tổng kết 7?",
-      "Tính điểm thi tối thiểu",
-    ],
-    ...(liveProfileMode
-      ? [
-          [
-            "book",
-            "Hãy phân tích diễn biến học tập của tôi theo từng học kỳ.",
-            "Xem diễn biến học tập",
-          ],
-          [
-            "target",
-            "Hãy phân tích khả năng đạt GPA mục tiêu tốt nghiệp theo hồ sơ của tôi.",
-            "Phân tích mục tiêu tốt nghiệp",
-          ],
-        ]
-      : []),
-  ]
-    .map(
-      ([i, q, t]) =>
-        `<button data-prompt="${esc(q)}">${ico(i)}${esc(t)}</button>`,
-    )
-    .join("")}</div></div>`;
+  thread.innerHTML = `<div class="welcome">
+    <div class="ai-mark">${ico("spark")}</div>
+    <h2>Hôm nay bạn muốn tìm hiểu gì?</h2>
+    <p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p>
+  </div>`;
 }
 function userNode(text: string) {
   let el = document.createElement("div");
@@ -704,6 +680,9 @@ function act(action: string) {
     case "overview":
       profile();
       break;
+    case "exam-guide":
+      openExamGuide(draftQuestion);
+      break;
     case "openStudentProfile":
       window.parent.postMessage(
         { type: "eduhub:open-student-profile" } satisfies AdvisorNoticeMessage,
@@ -812,7 +791,6 @@ const simulator = createSimulator(
 if (liveAdvisor) {
   window.addEventListener("pagehide", liveAdvisor.dispose);
   $("#advisorMode").textContent = "TRỢ LÝ HỌC VỤ";
-  $("[data-exam-preset]").dataset.draft = MINIMUM_EXAM_SCORE_PROMPT;
   $(".composer-note").textContent =
     "EduHub AI có thể mắc lỗi. Hãy đối chiếu thông tin quan trọng với quy chế và hồ sơ.";
   window.addEventListener(
@@ -942,11 +920,9 @@ if (liveAdvisor) {
 } else render();
 
 (function () {
-  const botSvg =
-    '<svg class="bot-mascot" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22V13" stroke="#ed93a6" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="10" r="5" fill="#ffc1cd"/><rect x="8" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="80" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="17" y="23" width="66" height="53" rx="19" fill="#e28197"/><rect x="23" y="30" width="54" height="37" rx="13" fill="#fff4f6"/><rect x="33" y="40" width="8" height="13" rx="4" fill="#84253c"/><rect x="59" y="40" width="8" height="13" rx="4" fill="#84253c"/><path d="M44 57q6 6 12 0" stroke="#84253c" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="34" y="79" width="32" height="10" rx="5" fill="#ffc1cd"/><path d="M79 14v10m-5-5h10" stroke="#ffc1cd" stroke-width="2" stroke-linecap="round"/></svg>';
   const updateMark = (mark: Element) => {
     if (!mark.firstElementChild?.classList.contains("bot-mascot"))
-      mark.innerHTML = botSvg;
+      mark.innerHTML = advisorMascot;
   };
   const updateText = (node: Node) => {
     if (

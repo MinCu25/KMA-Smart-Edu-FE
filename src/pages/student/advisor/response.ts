@@ -365,6 +365,12 @@ export function createAdvisorActivity(
     startAnalysis() {
       if (modelStep) modelStep.label.data = "Đang phân tích yêu cầu";
     },
+    showIntentClassified(label: string) {
+      const progressLabel = normalizeStepLabel(label);
+      if (!modelStep || !progressLabel) return;
+      modelStep.label.data = progressLabel;
+      onUpdate();
+    },
     showSynthesis(label: string) {
       closeTextBlock();
       finishModelStep();

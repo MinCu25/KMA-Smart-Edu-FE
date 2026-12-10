@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
-import { MINIMUM_EXAM_SCORE_PROMPT, type MinimumExamScoreResponse } from "../docs/fe-api-contract";
+import type { MinimumExamScoreResponse } from "../docs/fe-api-contract";
 import type {
   AdvisorAbortMessage,
   AdvisorRequestMessage,
@@ -312,6 +312,10 @@ assert.equal(firstStep.lastElementChild?.getAttribute("aria-hidden"), "true");
 activity.startAnalysis();
 assert.equal(stepsOf(firstGroup)[0], firstStep);
 assert.equal(firstStep.textContent, "Đang phân tích yêu cầu...");
+activity.showIntentClassified("Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
+assert.equal(stepsOf(firstGroup)[0], firstStep);
+assert.equal(stepsOf(firstGroup).length, 1);
+assert.equal(firstStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
 firstGroup.open = false;
 ordered.advanceTo(2100);
 assert.equal(firstGroup.firstElementChild.textContent, "Đang xử lý 2s");
@@ -333,7 +337,7 @@ assert.equal(intro.firstElementChild, introLine);
 assert.equal(introLine.lastElementChild, introDots);
 assert.equal(firstGroup.open, false);
 assert.equal(firstGroup.firstElementChild.textContent, "Xử lý hoàn tất");
-assert.equal(firstStep.textContent, "Đang phân tích yêu cầu.");
+assert.equal(firstStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ.");
 assert.equal(ordered.timerCount, 0);
 activity.showPreview("", true);
 assert.equal(intro.textContent, "Mình sẽ kiểm tra 📚!");
@@ -429,6 +433,9 @@ assert.equal(overlapping.timerCount, 0);
 // Nếu không có bản xem trước hoặc tool, dùng văn bản đã hậu kiểm ngay khi nhận.
 const confirmed = setup();
 confirmed.activity.startAnalysis();
+const knowledgeStep = stepsOf(confirmed.container.firstElementChild)[0];
+confirmed.activity.showIntentClassified("Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ…");
+assert.equal(knowledgeStep.textContent, "Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ...");
 confirmed.activity.showPreview("", true);
 confirmed.activity.showPreview(" ", false);
 assert.equal(confirmed.container.children.length, 1);
@@ -813,7 +820,6 @@ assert.match(
   renderExam({ ...exam, status: "NEEDS_CLARIFICATION", maximumCourseScore10: null, message: "Hãy điền đủ điểm TP1 và TP2." }),
   /Hãy điền đủ điểm TP1 và TP2\./,
 );
-assert.equal(MINIMUM_EXAM_SCORE_PROMPT, "TP1 là ..., TP2 là ..., tôi cần thi bao nhiêu để đạt từng mức điểm chữ?");
 
 const bridgeUnit = setup();
 bridgeUnit.activity.complete("");

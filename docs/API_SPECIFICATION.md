@@ -876,9 +876,9 @@ POST `/api/v1/ai/chat/stream` nhận `AdvisorChatRequest` gồm các field sau.
 - `model` là tên trong danh sách từ `GET /api/v1/ai/chat/config`. Bỏ hoặc gửi null dùng model mặc định của backend. Tên trống, sai kiểu, chưa cài hoặc thiếu khả năng gọi tool trả 400/1001 theo field `model`. Khi model mặc định chưa khả dụng, request dùng mặc định trả 503/4605.
 - `think` nhận boolean JSON. Bỏ hoặc gửi null dùng mặc định khi model hỗ trợ công tắc. Sai kiểu hoặc gửi `true` với model không hỗ trợ trả 400/1001 theo field `think`.
 
-Các field khác, kể cả studentId hoặc context mô phỏng, trả 400/1001. Danh tính lấy từ JWT. Backend xác nhận lựa chọn trước khi mở SSE và dùng cùng model/thinking trong mọi vòng của lượt. Khi mất kết nối Ollama ở bước kiểm tra, backend trả 503/4605 trước SSE. Lượt tiếp theo có thể dùng lựa chọn mới với cùng `sessionId`.
+Các field khác, kể cả studentId hoặc context mô phỏng, trả 400/1001. Danh tính lấy từ JWT. Backend xác nhận model trước khi mở SSE. Bước phân loại tắt thinking, còn bước trả lời dùng lựa chọn `think` của lượt. Khi mất kết nối Ollama ở bước kiểm tra, backend trả 503/4605 trước SSE. Lượt tiếp theo có thể dùng lựa chọn mới với cùng `sessionId`.
 
-Agent có bảy tool: `getAcademicProfile` không nhận arguments, đọc tổng quan GPA/tín chỉ/hai mục tiêu của principal; `searchAcademicKnowledge` nhận query 1–2.000 ký tự, dùng retrieval hiện có; `solveGpaGoal` tìm phương án GPA kỳ theo mục tiêu đã lưu; `analyzePrerequisiteImpact` phân tích tiên quyết; `solveExamScore` tính điểm thi từ TP1/TP2 nhập trong chat; `getAcademicProgress` đọc diễn biến học tập thật; `analyzeGraduationGoal` phân tích GPA tốt nghiệp theo kế hoạch đã xác định. Model chọn tool động từ danh sách/mô tả/schema BE cấp; prompt không cố định số lượng tool. Có thể gọi nhiều tool trong cùng lượt hoặc hỏi rõ đầu vào. Cơ chế đăng ký tại [kiến trúc](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). Không có classifier/AiIntent hoặc tool ghi mục tiêu/điểm. BE render và ghép các kết quả tính toán/tiên quyết đã xác minh trước template hồ sơ; lỗi tool mới không phát lại kết quả cũ hoặc nhận số do model tự sinh. Khi kết hợp RAG, text học vụ kèm mã nguồn hợp lệ. Hậu kiểm citation bảo đảm ID nguồn khớp, chưa chứng minh ngữ nghĩa từng khẳng định RAG.
+Agent có bảy tool: `getAcademicProfile` không nhận arguments, đọc tổng quan GPA/tín chỉ/hai mục tiêu của principal; `searchAcademicKnowledge` nhận query 1–2.000 ký tự, dùng retrieval hiện có; `solveGpaGoal` tìm phương án GPA kỳ theo mục tiêu đã lưu; `analyzePrerequisiteImpact` phân tích tiên quyết; `solveExamScore` tính điểm thi từ TP1/TP2 nhập trong chat; `getAcademicProgress` đọc diễn biến học tập thật; `analyzeGraduationGoal` phân tích GPA tốt nghiệp theo kế hoạch đã xác định. Model chọn tool động từ danh sách/mô tả/schema BE cấp; prompt không cố định số lượng tool. Có thể gọi nhiều tool trong cùng lượt hoặc hỏi rõ đầu vào. Cơ chế đăng ký tại [kiến trúc](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). Agent dùng các công cụ đọc và tính toán học vụ. BE render và ghép các kết quả tính toán/tiên quyết đã xác minh trước template hồ sơ; lỗi tool mới không phát lại kết quả cũ hoặc nhận số do model tự sinh. Khi kết hợp RAG, text học vụ kèm mã nguồn hợp lệ. Hậu kiểm citation bảo đảm ID nguồn khớp, chưa chứng minh ngữ nghĩa từng khẳng định RAG.
 
 Prompt hướng dẫn chỉ dùng capability cần cho yêu cầu hiện tại và dừng khi đủ căn cứ; quy tắc chung nằm trong system-prompt, cách xử lý riêng nằm trong mô tả tool/tham số. Phạm vi và giới hạn của chỉ dẫn ở [kiến trúc](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra). FE hiển thị trace từ các lần thực thi thật, không giả định một số lượng/thứ tự tool cố định hoặc mọi câu trả lời đều có dữ liệu hồ sơ.
 
@@ -898,6 +898,7 @@ Mỗi frame có event name, id bằng sequence dạng chuỗi, data là AdvisorE
 |---|---|---|
 | agent.started | clientRequestId | Lưu requestId, bật loading |
 | agent.heartbeat | Object rỗng | Giữ kết nối, không tạo bước tool |
+| agent.intent_classified | displayMessage tiếng Việt | Cập nhật dòng đang phân tích thành “Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ…” hoặc “Đã xác định yêu cầu. Tiến hành xử lý tác vụ...” |
 | tool.started | toolCallId, toolName, displayMessage tiếng Việt | Thêm bước thực thi thật |
 | tool.completed | toolCallId, toolName | Đánh dấu bước đã lấy được kết quả |
 | tool.failed | toolCallId, toolName, code, displayMessage an toàn | Hiện lỗi tool; Agent có thể tiếp tục trong budget |
@@ -913,6 +914,8 @@ Mỗi frame có event name, id bằng sequence dạng chuỗi, data là AdvisorE
 | agent.error | reason=ERROR, code, message an toàn | Hiện lỗi kết thúc; không có raw exception |
 
 Terminal là một trong agent.completed/cancelled/limit_reached/error, loại trừ nhau. Tool đã bắt đầu nhưng bị hủy có thể thiếu completed/failed. FE chốt bước đó theo terminal. Nội dung thinking, system prompt và raw arguments ở phía backend. Khi socket mất, FE dùng GET status để tra kết quả đã lưu. Chưa có replay/resume theo Last-Event-ID.
+
+BE phát `agent.intent_classified` một lần sau khi xác nhận định tuyến `RAG_ONLY` hoặc `RUN_AGENT`. Hai nhánh hỏi lại và ngoài phạm vi đi thẳng tới câu trả lời sau khi lưu.
 
 Backend phát `agent.synthesizing` sau khi hoàn tất vòng tool và kiểm tra ngân sách cho lần gọi model tiếp theo. Một vòng có nhiều tool chỉ phát một lần. FE xếp trạng thái phân tích, từng đoạn văn bản, bước tool và nhãn tổng hợp theo thứ tự nhận. Heartbeat giữ trạng thái kết nối.
 
@@ -987,7 +990,7 @@ Giới hạn: 2.000 môn trong đồ thị, đọc theo lô 500, tối đa 200 m
 
 ### Tool tính điểm thi tối thiểu
 
-Quick Tool điền mẫu vào composer và để người dùng gửi qua `AdvisorChatRequest`. Hằng `MINIMUM_EXAM_SCORE_PROMPT` trong file TS chỉ có hai chỗ cần điền là TP1 và TP2.
+Quick Tool “Tính nhanh điểm thi KTHP” hướng dẫn nhập lần lượt TP1, TP2 và điểm chữ mục tiêu. Nút “Tạo prompt nhanh” điền câu hỏi vào composer để người dùng gửi qua `AdvisorChatRequest`.
 
 Model gọi `solveExamScore` với `componentScore1`, `componentScore2`, `targetGradeLetter` tùy chọn và `resetInputs` boolean. TP1/TP2 là JSON number trong [0,10], tối đa ba chữ số thập phân có nghĩa. 0 là điểm hợp lệ. Thiếu điểm, điểm sai giới hạn hoặc điểm chữ không có trong thang hiện hành trả `NEEDS_CLARIFICATION`. Tính thử dùng điểm nhập trong chat. Tool đọc thang quy đổi hiện hành của Enrollment.
 

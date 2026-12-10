@@ -95,6 +95,8 @@ Object.assign(icons, {
 });
 export const ico = (n: string | undefined) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[n ?? "spark"] || icons.spark}</svg>`;
+export const advisorMascot =
+  '<svg class="bot-mascot" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22V13" stroke="#ed93a6" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="10" r="5" fill="#ffc1cd"/><rect x="8" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="80" y="40" width="12" height="25" rx="6" fill="#e28197"/><rect x="17" y="23" width="66" height="53" rx="19" fill="#e28197"/><rect x="23" y="30" width="54" height="37" rx="13" fill="#fff4f6"/><rect x="33" y="40" width="8" height="13" rx="4" fill="#84253c"/><rect x="59" y="40" width="8" height="13" rx="4" fill="#84253c"/><path d="M44 57q6 6 12 0" stroke="#84253c" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="34" y="79" width="32" height="10" rx="5" fill="#ffc1cd"/><path d="M79 14v10m-5-5h10" stroke="#ffc1cd" stroke-width="2" stroke-linecap="round"/></svg>';
 export function hydrate(root: ParentNode = document) {
   root
     .querySelectorAll<HTMLElement>("[data-i]")

@@ -77,6 +77,13 @@ function RegistrationOverview({
             </dd>
           </div>
         </dl>
+        {data.status === "PREVIEW" && (
+          <p className="registration-preview">
+            Bạn đang xem trước. Lịch học có thể thay đổi ngay trước ngày bắt đầu
+            đăng ký, vui lòng chú ý thông báo mới nhất và kiểm tra lại lịch trước
+            khi thực hiện đăng ký học phần.
+          </p>
+        )}
       </div>
       <div>
         <div className="registration-credit-heading">
@@ -117,11 +124,6 @@ function RegistrationOverview({
               )}
             </div>
           )}
-        {data.status === "PREVIEW" && (
-          <p className="registration-preview">
-            Bạn đang xem trước. Có thể đăng ký và hủy từ ngày bắt đầu.
-          </p>
-        )}
         {data.status === "CLOSED" && (
           <p className="registration-preview">Đợt đăng ký đã đóng.</p>
         )}

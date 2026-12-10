@@ -1181,9 +1181,6 @@ export interface AdvisorChatConfigResponse {
   thinkDefault: boolean;
   models: AdvisorChatModelResponse[];
 }
-// Quick Tool chỉ điền vào composer; người dùng thay các dấu ... trước khi gửi qua chat thường.
-export const MINIMUM_EXAM_SCORE_PROMPT =
-  "TP1 là ..., TP2 là ..., tôi cần thi bao nhiêu để đạt từng mức điểm chữ?";
 // Body chỉ nhận các field của AdvisorChatRequest. Danh tính luôn lấy từ JWT.
 // BE tự đọc các cặp hỏi–đáp gần nhất của sessionId theo giới hạn cấu hình máy chủ.
 // Công cụ được BE cấp cho model; thiếu đầu vào có thể hỏi rõ, thiếu capability/kết quả thì nêu giới hạn.
@@ -1470,6 +1467,7 @@ export interface AdvisorEventResponse<TPayload> {
 export interface AdvisorEventPayloads {
   "agent.started": { clientRequestId: string };
   "agent.heartbeat": Record<string, never>;
+  "agent.intent_classified": { displayMessage: string }; // Cập nhật bước phân tích của lượt tra cứu hoặc chạy Agent.
   "tool.started": AdvisorToolEventResponse & { displayMessage: string };
   "tool.completed": AdvisorToolEventResponse;
   "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
