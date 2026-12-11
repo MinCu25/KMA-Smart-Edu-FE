@@ -1,6 +1,10 @@
 import katex from "katex";
 import { requireElement } from "./dom";
 
+const headingPattern = /^#{1,6}\s+(.+)$/;
+const listItemPattern = /^(?:([-+*])|(\d+)[.)])\s+(.+)$/;
+const fencePattern = /^(?:`{3,}|~{3,})/;
+
 function findMathEnd(value: string, start: number, marker: "$" | "$$") {
   const delimiters = /\\[\s\S]|\$+/g;
   delimiters.lastIndex = start;
@@ -59,7 +63,7 @@ function readDisplayMath(lines: string[], startLine: number) {
 }
 
 function appendInline(node: HTMLElement, value: string) {
-  const delimiters = /\\[\\*`$]|`+|\$+|\*+/g;
+  const delimiters = /\\[\\*`$|]|`+|\$+|\*+/g;
   const emphasis: { start: number; width: number; content: HTMLElement }[] = [];
   let offset = 0;
 
@@ -141,6 +145,80 @@ function appendInline(node: HTMLElement, value: string) {
   if (tail) node.append(tail);
 }
 
+function splitTableRow(line = "") {
+  const text = line.trim();
+  const cells: string[] = [];
+  const separators = /\\[\\|]|\|/g;
+  let start = 0;
+  for (let match = separators.exec(text); match; match = separators.exec(text)) {
+    if (match[0] !== "|") continue;
+    if (match.index > 0) cells.push(text.slice(start, match.index).trim());
+    start = match.index + 1;
+  }
+  if (start === 0) return;
+  if (start < text.length) cells.push(text.slice(start).trim());
+  return cells;
+}
+
+function readTable(lines: string[], startLine: number) {
+  const headers = splitTableRow(lines[startLine]);
+  if (!headers?.length) return;
+  const dividers = splitTableRow(lines[startLine + 1]);
+  if (
+    dividers?.length !== headers.length ||
+    !dividers.every((cell) => /^:?-+:?$/.test(cell))
+  ) {
+    return;
+  }
+
+  const alignment = dividers.map((cell) => {
+    if (!cell.endsWith(":")) return "left";
+    return cell.startsWith(":") ? "center" : "right";
+  });
+  const block = document.createElement("figure");
+  block.className = "advisor-prose-table";
+  const viewport = document.createElement("div");
+  viewport.className = "live-advisor-table";
+  viewport.setAttribute("tabindex", "0");
+  viewport.setAttribute("role", "region");
+  viewport.setAttribute("aria-label", "Bảng trong phản hồi");
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  const body = document.createElement("tbody");
+
+  function appendRow(section: HTMLElement, values: string[], tag: "th" | "td") {
+    const row = document.createElement("tr");
+    alignment.forEach((align, index) => {
+      const cell = document.createElement(tag);
+      if (tag === "th") cell.setAttribute("scope", "col");
+      if (align !== "left") cell.setAttribute("data-table-align", align);
+      appendInline(cell, values[index] ?? "");
+      row.append(cell);
+    });
+    section.append(row);
+  }
+
+  appendRow(head, headers, "th");
+  let endLine = startLine + 1;
+  for (let index = startLine + 2; index < lines.length; index++) {
+    const line = lines[index].trim();
+    if (
+      headingPattern.test(line) ||
+      listItemPattern.test(line) ||
+      fencePattern.test(line)
+    ) break;
+    const cells = splitTableRow(line);
+    // Pad partial rows during streaming, but never drop text from an extra cell.
+    if (!cells || cells.length > headers.length) break;
+    appendRow(body, cells, "td");
+    endLine = index;
+  }
+  table.append(head, body);
+  viewport.append(table);
+  block.append(viewport);
+  return { block, endLine };
+}
+
 function updateAdvisorTextNodes(parent: Node, source: Node, dots: HTMLElement) {
   const current = Array.from(parent.childNodes).filter((node) => node !== dots);
   const incoming = Array.from(source.childNodes);
@@ -154,11 +232,20 @@ function updateAdvisorTextNodes(parent: Node, source: Node, dots: HTMLElement) {
       if (previous.nodeValue !== next.nodeValue)
         previous.nodeValue = next.nodeValue;
     } else {
-      const previousMath = (previous as Element).getAttribute("data-advisor-math");
-      const nextMath = (next as Element).getAttribute("data-advisor-math");
-      if (previousMath !== nextMath) previous.replaceWith(next);
+      const previousElement = previous as Element;
+      const nextElement = next as Element;
+      const previousMath = previousElement.getAttribute("data-advisor-math");
+      const nextMath = nextElement.getAttribute("data-advisor-math");
+      if (
+        previousMath !== nextMath ||
+        previousElement.getAttribute("data-table-align") !==
+          nextElement.getAttribute("data-table-align")
+      ) {
+        previous.replaceWith(next);
+        return;
+      }
       // Keep KaTeX's markup intact when the formula survives a streaming update.
-      if (previousMath || nextMath) return;
+      if (previousMath) return;
 
       if (
         previous instanceof HTMLOListElement &&
@@ -180,6 +267,7 @@ export function renderAdvisorText(
   const fragment = document.createDocumentFragment();
   let paragraph: HTMLParagraphElement | undefined;
   let list: HTMLOListElement | HTMLUListElement | undefined;
+  let openFence: string | undefined;
   const lines = (text ?? "").split(/\r?\n/);
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const displayMath = readDisplayMath(lines, lineIndex);
@@ -194,8 +282,23 @@ export function renderAdvisorText(
     }
 
     const line = lines[lineIndex].trim();
-    const heading = /^#{1,6}\s+(.+)$/.exec(line);
-    const item = /^(?:([-+*])|(\d+)[.)])\s+(.+)$/.exec(line);
+    const heading = headingPattern.exec(line);
+    const item = listItemPattern.exec(line);
+    const fence = fencePattern.exec(line)?.[0];
+    if (fence && !openFence) openFence = fence;
+    else if (
+      fence && openFence && fence.startsWith(openFence) && !line.slice(fence.length).trim()
+    ) {
+      openFence = undefined;
+    }
+    const table = !openFence && !fence && !heading && !item && readTable(lines, lineIndex);
+    if (table) {
+      fragment.append(table.block);
+      paragraph = undefined;
+      list = undefined;
+      lineIndex = table.endLine;
+      continue;
+    }
     if (item) {
       paragraph = undefined;
       const kind = item[2] ? "ol" : "ul";

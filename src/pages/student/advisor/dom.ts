@@ -51,11 +51,43 @@ export function renderStatusBadge(label: string, tone: StatusTone) {
   return `<span class="status-badge" data-tone="${tone}">${esc(label)}</span>`;
 }
 
+const SCENARIO_SKELETON_MIN_MS = 220;
+let scenarioLoadingSince: number | undefined;
+let scenarioRevealTimer: number | undefined;
+
 export function setScenarioState(state: "empty" | "loading" | "result") {
-  $("#sideResult").setAttribute("aria-busy", String(state === "loading"));
-  $("#scenarioEmpty").hidden = state !== "empty";
-  $("#scenarioLoading").hidden = state !== "loading";
-  $("#scenarioData").hidden = state !== "result";
+  window.clearTimeout(scenarioRevealTimer);
+  const panel = $("#sideResult");
+  if (state === "loading") {
+    // A newer selection can use the skeleton already on screen.
+    if (scenarioLoadingSince !== undefined) return;
+    scenarioLoadingSince = performance.now();
+    if (panel.offsetWidth && !panel.closest("[inert]")) {
+      panel.style.minBlockSize = `${panel.getBoundingClientRect().height}px`;
+    }
+  }
+
+  const apply = () => {
+    scenarioRevealTimer = undefined;
+    if (state !== "loading") {
+      scenarioLoadingSince = undefined;
+      panel.style.removeProperty("min-block-size");
+    }
+    $("#scenarioEmpty").hidden = state !== "empty";
+    $("#scenarioLoading").hidden = state !== "loading";
+    $("#scenarioData").hidden = state !== "result";
+    panel.setAttribute("aria-busy", String(state === "loading"));
+  };
+
+  if (state !== "loading" && scenarioLoadingSince !== undefined) {
+    const remaining = SCENARIO_SKELETON_MIN_MS -
+      (performance.now() - scenarioLoadingSince);
+    if (remaining > 0) {
+      scenarioRevealTimer = window.setTimeout(apply, remaining);
+      return;
+    }
+  }
+  apply();
 }
 
 const icons: Record<string, string> = {

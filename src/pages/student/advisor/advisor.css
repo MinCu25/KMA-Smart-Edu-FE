@@ -2021,24 +2021,43 @@ html[data-theme="dark"] .toast {
 .scenario-loading {
   display: grid;
   align-content: center;
-  gap: 12px;
+  gap: 11px;
 }
-.side .scenario-loading .line {
-  margin: 0;
+.scenario-loading .advisor-skeleton-bar {
+  background: color-mix(in srgb, var(--accent) 14%, var(--soft));
 }
-.scenario-loading .line > :first-child {
-  width: 55%;
+.scenario-skeleton-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
-.scenario-loading .line > :last-child {
-  width: 18%;
+.scenario-skeleton-metric {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface), var(--accent) 4%);
+}
+.scenario-skeleton-metric > :first-child {
+  width: 78%;
+  height: 8px;
+}
+.scenario-skeleton-metric > :last-child {
+  width: 42%;
+  height: 17px;
+}
+.scenario-skeleton-metric + .scenario-skeleton-metric .advisor-skeleton-bar::after {
+  animation-delay: -0.25s;
 }
 .scenario-loading .scenario-skeleton-tag {
-  width: 40%;
+  width: 34%;
   height: 10px;
+  border-radius: 999px;
 }
 .scenario-loading .scenario-skeleton-badge {
-  width: 54%;
-  height: 19px;
+  width: 48%;
+  height: 15px;
   border-radius: 999px;
 }
 
@@ -3687,6 +3706,19 @@ html .live-advisor-result .result-body {
   top: 0;
   background: var(--soft);
   z-index: 1;
+}
+.advisor-prose-table {
+  margin: 0 0 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.advisor-prose-table .live-advisor-table {
+  max-height: none;
+}
+.advisor-prose-table [data-table-align="center"] {
+  text-align: center;
+}
+.advisor-prose-table [data-table-align="right"] {
+  text-align: right;
 }
 .live-advisor-notice {
   color: var(--muted);

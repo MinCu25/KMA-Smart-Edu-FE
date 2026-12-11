@@ -425,6 +425,8 @@ function switchTo(s: DemoSession) {
     toast("Hãy dừng hoặc chờ phản hồi hiện tại.");
     return;
   }
+  if (current === s) return true;
+  setScenarioState("loading");
   current = s;
   render();
   return true;
@@ -448,7 +450,8 @@ function newChat() {
   const session = blankSession();
   store.sessions.unshift(session);
   resetComposer();
-  switchTo(session);
+  current = session;
+  render();
   closeMobilePanels();
   $("#prompt").focus();
 }

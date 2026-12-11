@@ -564,6 +564,54 @@ assert.equal(
   "Học lại và đăng ký; **mã** và **chưa đóng\\**",
 );
 
+const pipeTable = setup();
+const tableText = pipeTable.activity;
+tableText.appendVerifiedText(
+  "**Chi tiết từng môn học:**\n\n| Môn học | Tín dụng | Điểm chữ |\n| --- | ---:",
+);
+const tableTextBlock = pipeTable.container.lastElementChild;
+assert.ok(tableTextBlock);
+assert.equal(tableTextBlock.querySelectorAll("table").length, 0);
+tableText.appendVerifiedText(" | :---: |\n|");
+const streamedTable = tableTextBlock.querySelectorAll("table")[0];
+const [header, rows] = streamedTable.children;
+assert.deepEqual(
+  header.firstElementChild.children.map((cell) => cell.textContent),
+  ["Môn học", "Tín dụng", "Điểm chữ"],
+);
+assert.equal(header.querySelectorAll("th")[1].getAttribute("data-table-align"), "right");
+assert.equal(header.querySelectorAll("th")[2].getAttribute("data-table-align"), "center");
+assert.equal(streamedTable.querySelectorAll("span").length, 0, "Streaming dots stay outside the table");
+const firstRow = rows.firstElementChild;
+tableText.appendVerifiedText(
+  " **Cơ sở dữ liệu** | 3 | B |\nMạng \\| Máy tính | 4 | B+\n\nGhi chú: kiểm tra với hồ sơ.",
+);
+assert.equal(tableTextBlock.querySelectorAll("table")[0], streamedTable);
+assert.equal(rows.firstElementChild, firstRow);
+assert.equal(firstRow.firstElementChild.firstElementChild.localName, "strong");
+assert.deepEqual(
+  rows.children[1].children.map((cell) => cell.textContent),
+  ["Mạng | Máy tính", "4", "B+"],
+);
+assert.equal(tableTextBlock.lastElementChild?.localName, "p");
+
+const savedTableProse = new TestElement("div");
+const savedTableExtras = new TestElement("div");
+pipeTable.finish(
+  {
+    querySelector: (selector: string) =>
+      selector === ".extras" ? savedTableExtras : savedTableProse,
+  } as unknown as HTMLElement,
+  { content: tableText.streamedText },
+);
+assert.equal(savedTableProse.querySelectorAll("tbody")[0].textContent, rows.textContent);
+assert.equal(savedTableProse.lastElementChild?.textContent, "Ghi chú: kiểm tra với hồ sơ.");
+
+const literalTable = setup();
+literalTable.activity.complete("```md\n| A | B |\n| --- | --- |\n| C | D |\n```\n\n| E | F |\n| --- |");
+assert.equal(literalTable.container.querySelectorAll("table").length, 0);
+assert.match(literalTable.container.textContent, /\| C \| D \|/);
+
 const blankReplacement = setup();
 blankReplacement.activity.showPreview("Bản nháp lỗi", false);
 blankReplacement.activity.showPreview(" ", true);
