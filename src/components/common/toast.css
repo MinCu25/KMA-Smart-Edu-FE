@@ -1,3 +1,5 @@
+@import "./toast-surface.css";
+
 .portal-toast-stack {
   --toast-inset: 24px;
   position: fixed;
@@ -30,16 +32,12 @@
 }
 
 .portal-toast {
-  --toast-accent: #2454a5;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
   padding: 10px 8px 10px 14px;
-  border: 1px solid var(--line, #e6e7eb);
   border-radius: 12px;
-  background: var(--surface, #fff);
-  color: var(--text, #202733);
   font-size: 0.94rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -48,32 +46,6 @@
 
 .portal-toast[data-closing] {
   animation: portal-toast-exit 180ms ease-in both;
-}
-
-.portal-toast-success {
-  --toast-accent: #217545;
-}
-.portal-toast-error {
-  --toast-accent: #b42743;
-}
-.portal-toast-warning {
-  --toast-accent: #925306;
-}
-
-:is([data-theme="dark"], [data-toast-theme="dark"]) .portal-toast {
-  background: var(--surface, #30282d);
-  color: var(--text, #fff8fa);
-  border-color: var(--line, #50454a);
-  --toast-accent: #a0cbfa;
-}
-:is([data-theme="dark"], [data-toast-theme="dark"]) .portal-toast-success {
-  --toast-accent: #8cdda9;
-}
-:is([data-theme="dark"], [data-toast-theme="dark"]) .portal-toast-error {
-  --toast-accent: #ffa1b3;
-}
-:is([data-theme="dark"], [data-toast-theme="dark"]) .portal-toast-warning {
-  --toast-accent: #f5ce88;
 }
 
 .portal-toast-icon {

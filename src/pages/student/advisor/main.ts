@@ -988,7 +988,9 @@ if (liveAdvisor) {
   const updateText = (node: Node) => {
     if (
       node.nodeValue?.includes("EduHub AI") &&
-      !node.parentElement?.closest(".advisor-text-block, .advisor-sources, .advisor-source-list")
+      !node.parentElement?.closest(
+        ".advisor-text-block, .advisor-sources, .advisor-source-list, #modal:has(.advisor-source-excerpt)",
+      )
     )
       node.nodeValue = node.nodeValue.replaceAll("EduHub AI", "EduGPT");
   };

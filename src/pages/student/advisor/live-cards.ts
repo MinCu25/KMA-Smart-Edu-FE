@@ -18,7 +18,6 @@ import { formatAdvisorScore } from "./feedback";
 
 import { createAdvisorStreamingDots, renderAdvisorText } from "./response";
 import { revealAdvisorResults } from "./reveal";
-import { advisorQuickView, enableAdvisorQuickViews } from "./quick-view";
 import { advisorResultLink } from "./result-details";
 
 export type AdvisorAnswer = {
@@ -227,7 +226,7 @@ function prerequisiteCard(result: PrerequisiteImpactResponse) {
   );
 }
 
-function examCard(exam: MinimumExamScoreResponse, isLiveAnswer: boolean) {
+function examCard(exam: MinimumExamScoreResponse) {
   const { gradeThresholds } = exam;
   if (Array.isArray(gradeThresholds) && gradeThresholds.length) {
     const rows = [...gradeThresholds]
@@ -260,15 +259,14 @@ function examCard(exam: MinimumExamScoreResponse, isLiveAnswer: boolean) {
   const summary = solved || exam.maximumCourseScore10 != null
     ? `<div class="advisor-score-flow" data-advisor-reveal aria-label="Quá trình, kết quả và mục tiêu">
         <div><small>Quá trình</small><strong>${formatAdvisorScore(exam.processScore)}</strong></div>
-        <span aria-hidden="true">→</span>
+        <span class="advisor-score-connector" aria-hidden="true"></span>
         ${solved
           ? `<div><small>Thi tối thiểu</small><strong>${formatAdvisorScore(exam.minimumExamScore)}</strong></div>`
           : `<div><small>Tổng kết cao nhất khi thi 10</small><strong>${esc(courseResult(exam.maximumCourseScore10, exam.maximumGradeLetter))}</strong></div>`}
-        <span aria-hidden="true">→</span>
+        <span class="advisor-score-connector" aria-hidden="true"></span>
         <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
       </div>`
     : "";
-  const detailsTitle = "Chi tiết điểm và cách nhập";
   const details = `<p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>
     ${solved && exam.minimumExamScoreTwoDecimals != null ? `<p>Nếu nhập 2 chữ số thập phân: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}</p>` : ""}
     ${solved && exam.achievedCourseScore10 != null ? `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>` : ""}`;
@@ -279,9 +277,9 @@ function examCard(exam: MinimumExamScoreResponse, isLiveAnswer: boolean) {
       ${exam.subjectName ? `<p data-advisor-reveal><strong>${esc(exam.subjectName)}</strong></p>` : ""}
       <p data-advisor-reveal>${esc(exam.message)}</p>
       ${summary}
-      ${isLiveAnswer
-        ? `<div class="advisor-exam-quick-view" data-advisor-reveal>${advisorQuickView("Chi tiết điểm", detailsTitle, details, true)}</div>`
-        : `<details class="live-result-details" data-advisor-reveal><summary>${detailsTitle}</summary>${details}</details>`}
+      <div class="advisor-exam-details" data-advisor-reveal>
+        ${advisorResultLink("Chi tiết điểm", details, "Chi tiết điểm và cách nhập")}
+      </div>
       </div>`,
   );
 }
@@ -424,13 +422,13 @@ export function advisorPayload(row: AdvisorAnswer) {
     return payload;
 }
 
-function academicArtifacts(payload: AdvisorAnswer["payload"], isLiveAnswer: boolean, gpaExplanation: string) {
+function academicArtifacts(payload: AdvisorAnswer["payload"], gpaExplanation: string) {
   return payload
     ? [
         payload.gpaGoal && gpaCard(payload.gpaGoal, gpaExplanation),
         payload.prerequisiteImpact &&
           prerequisiteCard(payload.prerequisiteImpact),
-        payload.examScore && examCard(payload.examScore, isLiveAnswer),
+        payload.examScore && examCard(payload.examScore),
         payload.academicProgress &&
           academicProgressCard(payload.academicProgress),
         payload.graduationGoal && graduationGoalCard(payload.graduationGoal),
@@ -454,14 +452,15 @@ function citationTitle(citation: CitationResponse, content: string) {
     inlineReferenceLabel(citation, content),
     citation.sourceTitle,
     citation.pageNumber != null && `Trang ${citation.pageNumber}`,
-    !citation.sourceAvailable && "Nguồn không còn khả dụng",
   ].filter(Boolean).join(" · ");
 }
 
 function citationSnippet(citation: CitationResponse) {
-  return citation.sourceAvailable && citation.snippet
-    ? `<p>${esc(citation.snippet)}</p>`
-    : "";
+  const snippet = citation.snippet?.trim() ? citation.snippet : "";
+  const excerpt = citation.sourceAvailable
+    ? snippet || "Nguồn này không có đoạn trích để hiển thị."
+    : "Nguồn này không còn khả dụng.";
+  return `<p class="advisor-source-excerpt">${esc(excerpt)}</p>`;
 }
 
 function createCitationList(citations: CitationResponse[], content: string) {
@@ -474,7 +473,7 @@ function createCitationList(citations: CitationResponse[], content: string) {
     ${citations.map((citation) => {
       const label = [inlineReferenceLabel(citation, content), citation.sourceTitle]
         .filter(Boolean).join(" ");
-      return advisorQuickView(label, citationTitle(citation, content), citationSnippet(citation));
+      return advisorResultLink(label, citationSnippet(citation), citationTitle(citation, content));
     }).join("")}`;
   return list;
 }
@@ -593,7 +592,6 @@ export function createAdvisorSources(
     }
     const warning = appendSourceWarning(results ?? container, confirmedAnswer?.payload?.sourceWarning);
     if (warning) roots.push(warning);
-    enableAdvisorQuickViews(results ?? container);
     cancelReveal = revealAdvisorResults(roots, onUpdate, () => {
       settle();
       onUpdate();
@@ -663,7 +661,7 @@ export function finish(
       `<div class="prose" data-advisor-result-prose>${esc(row.content)}</div>`,
       "Giải thích đầy đủ",
     ) : "";
-  extras.innerHTML = academicArtifacts(payload, isLiveAnswer, gpaExplanation);
+  extras.innerHTML = academicArtifacts(payload, gpaExplanation);
   if (payload?.gpaGoal) {
     if (!isLiveAnswer) requireElement(node, ".prose").hidden = true;
   } else if (!isLiveAnswer) {
@@ -677,10 +675,7 @@ export function finish(
     );
   if (!isLiveAnswer) {
     const sources = createCitationList(row.citations ?? [], row.content);
-    if (sources) {
-      extras.append(sources);
-      enableAdvisorQuickViews(sources);
-    }
+    if (sources) extras.append(sources);
     appendSourceWarning(extras, payload?.sourceWarning);
   }
 }

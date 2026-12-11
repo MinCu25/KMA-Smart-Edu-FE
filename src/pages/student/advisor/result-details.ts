@@ -16,4 +16,5 @@ export function openAdvisorResultDetail(trigger: HTMLElement) {
   }
   modal(trigger.dataset.advisorResultDetail ?? "", content);
   $("#modal").classList.add("advisor-result-dialog");
+  $("#modalBody").scrollTop = 0;
 }

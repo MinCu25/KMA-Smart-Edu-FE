@@ -1,3 +1,5 @@
+@import "../../../components/common/toast-surface.css";
+
 :root {
   --red: #b33a52;
   --dark: #8b273d;
@@ -378,7 +380,7 @@ svg {
   overscroll-behavior-y: contain;
   scroll-behavior: auto;
   scrollbar-width: none;
-  padding: 22px 25px 14px;
+  padding: 15px clamp(35px, calc(6.75% + 5px), 81px) 12px;
 }
 .messages::-webkit-scrollbar {
   display: none;
@@ -452,7 +454,7 @@ svg {
   }
 }
 .thread {
-  max-width: 880px;
+  max-width: 810px;
   margin: auto;
 }
 .date {
@@ -668,7 +670,7 @@ svg {
 .advisor-model-trigger {
   display: flex;
   max-width: 100%;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 7px;
   align-items: center;
   gap: 4px;
@@ -883,7 +885,7 @@ svg {
   box-shadow: 0 3px 12px #7b21350c;
   display: flex;
   align-items: flex-end;
-  padding: 8px;
+  padding: 4px 8px;
   gap: 6px;
 }
 .inputbox:focus-within {
@@ -893,23 +895,23 @@ svg {
 .inputbox textarea {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
+  min-height: 32px;
   resize: none;
   border: 0;
   outline: 0;
-  padding: 7px 4px;
+  padding: 5px 4px;
   max-height: 115px;
   scrollbar-width: thin;
   background: transparent;
 }
 .send {
-  width: 37px;
-  height: 37px;
+  width: 36px;
+  height: 32px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  background: var(--red);
-  color: white;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--accent);
   flex: none;
 }
 .send:disabled {
@@ -1110,8 +1112,6 @@ svg {
   max-width: calc(100% - 2 * (16px + max(env(safe-area-inset-left), env(safe-area-inset-right))));
   margin: 0 auto;
   z-index: 10;
-  background: #792037;
-  color: white;
   padding: 10px 18px;
   border-radius: 9px;
   box-shadow: 0 4px 16px #42142633;
@@ -1227,9 +1227,6 @@ dialog::backdrop {
   height: 15px;
 }
 @media (max-width: 1100px) {
-  .messages {
-    padding: 16px;
-  }
   .chat-header {
     padding-inline: 16px 10px;
   }
@@ -1270,7 +1267,7 @@ dialog::backdrop {
     font-size: clamp(15px, 4.6vw, 19px);
   }
   .messages {
-    padding: 12px 8px;
+    padding-inline: 23px;
   }
   .result td,
   .result th {
@@ -1340,12 +1337,6 @@ dialog::backdrop {
 }
 .brand {
   padding-bottom: 20px;
-}
-.thread {
-  max-width: 1000px;
-}
-.messages {
-  padding: 20px 22px 12px;
 }
 .side-title {
   padding: 12px;
@@ -1639,9 +1630,6 @@ html[data-theme="dark"] .search input {
   .slider-kpis strong {
     font-size: 19px;
   }
-  .messages {
-    padding: 12px 8px;
-  }
 }
 .side .pad {
   padding: 9px 11px;
@@ -1700,9 +1688,6 @@ html[data-theme="dark"] .search input {
 }
 .result-kpis div {
   padding: 6px 8px;
-}
-.messages {
-  padding-top: 15px;
 }
 .date {
   margin-bottom: 15px;
@@ -1930,11 +1915,6 @@ html[data-theme="dark"] .modal-body select {
   border-color: #62666e;
   color: #f2edf0;
 }
-html[data-theme="dark"] .toast {
-  background: #d06a80;
-  color: white;
-}
-
 /* Compact scenario status badges; keep the panel width unchanged. */
 .scenario-status-row {
   display: flex;
@@ -3295,18 +3275,6 @@ html .live-advisor-result .result-body {
   margin-top: 0.1rem;
   font-size: 11px;
 }
-.live-result-details {
-  margin: 0.55rem 0;
-  font-size: 12px;
-}
-.live-advisor-result .live-result-details {
-  margin: 0.55rem 0.85rem;
-}
-.live-result-details summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-weight: 600;
-}
 .advisor-result-links {
   display: flex;
   flex-wrap: wrap;
@@ -3338,11 +3306,28 @@ html .live-advisor-result .result-body {
 #modal.advisor-result-dialog :is(.modal-head, .modal-foot) {
   flex: none;
 }
+#modal.advisor-result-dialog .modal-head b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 #modal.advisor-result-dialog .modal-body {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+#modal.advisor-result-dialog .modal-body:has(> .advisor-source-excerpt) {
+  scrollbar-width: none;
+}
+#modal.advisor-result-dialog .modal-body:has(> .advisor-source-excerpt)::-webkit-scrollbar {
+  display: none;
+}
+.advisor-source-excerpt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 #modal.advisor-result-dialog .live-advisor-table {
   max-height: none;
@@ -3388,83 +3373,41 @@ html .live-advisor-result .result-body {
   font-size: 12px;
   line-height: 1.5;
 }
-.advisor-exam-quick-view {
+.advisor-exam-details {
   margin-top: 5px;
 }
-.advisor-quick-view {
-  display: inline-flex;
-  min-width: 0;
-  max-width: min(100%, 14rem);
-}
-.advisor-quick-view-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
+:is(.advisor-exam-details, .advisor-source-list) .advisor-result-link {
   min-height: 24px;
   padding: 3px 7px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface);
   color: var(--ink);
   cursor: pointer;
   font: inherit;
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
+  text-decoration: none;
 }
-.advisor-source-list .advisor-quick-view-trigger {
-  background: var(--soft);
-}
-.advisor-quick-view-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  border-color: var(--accent);
-}
-.advisor-quick-view-label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.advisor-quick-view-panel {
-  position: fixed;
-  inset: auto;
-  box-sizing: border-box;
-  width: min(20rem, calc(100vw - 20px));
-  max-height: var(--advisor-quick-view-space, calc(100dvh - 20px));
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+.advisor-exam-details .advisor-result-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 6px 24px #21131d30;
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  line-height: 1.45;
 }
-.advisor-quick-view-panel p {
-  margin: 5px 0 0;
+.advisor-exam-details .advisor-result-link::before {
+  content: "ⓘ" / "";
 }
-.advisor-source-list .advisor-quick-view-panel {
-  --source-preview-height: min(22rem, var(--advisor-quick-view-space, 65dvh));
-  width: min(32rem, calc(100% - 20px));
-  max-height: var(--source-preview-height);
-  padding: 12px 15px;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.55;
-  scrollbar-width: none;
+.advisor-source-list .advisor-result-link {
+  min-width: 0;
+  max-width: min(100%, 14rem);
+  background: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.advisor-source-list .advisor-quick-view-panel:has(> p) {
-  min-height: min(8rem, var(--source-preview-height));
-}
-.advisor-source-list .advisor-quick-view-panel::-webkit-scrollbar {
-  display: none;
-}
-.advisor-source-list .advisor-quick-view-panel p {
-  margin-top: 8px;
-  white-space: pre-wrap;
+:is(.advisor-exam-details, .advisor-source-list) .advisor-result-link:is(:hover, :focus-visible) {
+  border-color: var(--accent);
 }
 .advisor-reveal-item {
   animation: advisor-result-enter 260ms ease-out both;
@@ -3527,17 +3470,50 @@ html .live-advisor-result .result-body {
 .advisor-flow-node small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 10px; }
 .advisor-flow-node strong { overflow-wrap: anywhere; }
 .advisor-flow-node[data-tone="warning"] { border-style: dashed; border-color: var(--accent); }
-.advisor-score-flow { display: flex; align-items: center; gap: 7px; margin: 8px 0; }
+.advisor-score-flow {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1%, 10px);
+  max-width: 42rem;
+  margin: 8px auto;
+}
 .advisor-score-flow > div {
   display: grid;
   flex: 1;
   min-width: 0;
-  padding: 7px;
+  padding: 7px clamp(3px, 1%, 7px);
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--soft);
   text-align: center;
   overflow-wrap: anywhere;
+}
+.advisor-score-connector {
+  position: relative;
+  flex: 0 0 clamp(14px, 8%, 60px);
+  height: 14px;
+  color: var(--accent);
+}
+.advisor-score-connector::before,
+.advisor-score-connector::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+}
+.advisor-score-connector::before {
+  inset-inline: 0 1px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+.advisor-score-connector::after {
+  inset-inline-end: 2px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid currentColor;
+  border-inline-end: 2px solid currentColor;
+  transform: translateY(-50%) rotate(45deg);
 }
 .advisor-score-flow small { color: var(--muted); font-size: 10px; }
 .advisor-score-flow strong { font-size: 16px; font-variant-numeric: tabular-nums; }

@@ -176,6 +176,7 @@ export function toast(
   }
   const e = $("#toast");
   e.textContent = [title, text].filter(Boolean).join(" ");
+  e.dataset.tone = tone;
   e.hidden = false;
   e.removeAttribute("data-closing");
   clearTimeout(toastTimer);

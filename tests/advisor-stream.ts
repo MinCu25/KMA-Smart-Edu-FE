@@ -802,13 +802,11 @@ const savedCitationList = savedCitationExtras.lastElementChild;
 assert.ok(savedCitationList);
 assert.equal(savedCitationList.className, "advisor-source-list");
 assert.match(liveCitationList.className, /\badvisor-source-list\b/);
-const withoutPreviewIds = (html: string) =>
-  html.replace(/advisor-quick-view-\d+/g, "preview-id");
-assert.equal(
-  withoutPreviewIds(savedCitationList.innerHTML),
-  withoutPreviewIds(liveCitationList.innerHTML),
-);
-assert.match(savedCitationList.innerHTML, /popover="auto"/);
+assert.equal(savedCitationList.innerHTML, liveCitationList.innerHTML);
+assert.match(savedCitationList.innerHTML, /data-advisor-result-detail=/);
+assert.match(savedCitationList.innerHTML, /aria-haspopup="dialog"/);
+assert.match(savedCitationList.innerHTML, /<template><p class="advisor-source-excerpt">/);
+assert.doesNotMatch(savedCitationList.innerHTML, /popovertarget=|advisor-quick-view/);
 assert.match(savedCitationList.innerHTML, /Quy chế &lt;học vụ&gt; · Trang 4/);
 assert.match(savedCitationList.innerHTML, /Đoạn trích từ tài liệu/);
 
@@ -1016,8 +1014,11 @@ const singleExam = {
   minimumExamScoreTwoDecimals: 8.95,
 };
 const singleExamMarkup = renderExam(singleExam);
+assert.equal(renderExam(singleExam, true), singleExamMarkup);
 assert.match(singleExamMarkup, /Toán &lt;rời rạc&gt;/);
 assert.match(singleExamMarkup, /<small>Thi tối thiểu<\/small><strong>8\.943<\/strong>/);
+assert.match(singleExamMarkup, /data-advisor-result-detail="Chi tiết điểm và cách nhập"/);
+assert.match(singleExamMarkup, /aria-haspopup="dialog" aria-controls="modal">Chi tiết điểm<\/button><template><p>TP1: 8\.00 · TP2: 7\.00<\/p>/);
 assert.match(singleExamMarkup, /Nếu nhập 2 chữ số thập phân: 8\.95/);
 assert.doesNotMatch(singleExamMarkup, /<table>/);
 assert.match(
