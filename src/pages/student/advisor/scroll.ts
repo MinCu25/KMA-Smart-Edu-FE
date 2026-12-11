@@ -1,15 +1,16 @@
+const RESUME_DISTANCE_PX = 32;
+
 /** Auto-follow only while the reader stays at the end of the conversation. */
 export function createAdvisorScroll(messages: HTMLElement, indicator: HTMLElement) {
+  const endPosition = () => messages.scrollHeight - messages.clientHeight;
   let following = true;
   let streaming = false;
   let previousTop = messages.scrollTop;
+  let previousEnd = endPosition();
   let touchY: number | undefined;
 
-  const atBottom = () =>
-    messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1;
-
   function update() {
-    indicator.hidden = atBottom();
+    indicator.hidden = endPosition() - messages.scrollTop <= 1;
     indicator.setAttribute("data-streaming", String(streaming));
     indicator.setAttribute(
       "aria-label",
@@ -20,28 +21,48 @@ export function createAdvisorScroll(messages: HTMLElement, indicator: HTMLElemen
   }
 
   function pause() {
-    following = false;
+    if (messages.scrollTop > 0) following = false;
+  }
+
+  function readPosition() {
+    const top = messages.scrollTop;
+    const end = endPosition();
+    if (top < Math.min(previousTop, end) - 1) {
+      // A collapsing panel can clamp scrollTop to the new end on its own.
+      following = false;
+    } else if (
+      top > previousTop &&
+      Math.min(previousEnd, end) - top <= RESUME_DISTANCE_PX
+    ) {
+      // Tokens can extend the response before the browser delivers the scroll event.
+      following = true;
+    }
+    previousTop = top;
+    previousEnd = end;
+  }
+
+  function scrollToEnd() {
+    previousEnd = endPosition();
+    if (previousEnd - messages.scrollTop > 1) {
+      messages.scrollTo({ top: previousEnd, behavior: "instant" });
+    }
+    previousTop = messages.scrollTop;
   }
 
   function scroll() {
-    if (following) {
-      messages.scrollTo({ top: messages.scrollHeight, behavior: "instant" });
-      previousTop = messages.scrollTop;
-    }
+    readPosition();
+    if (following) scrollToEnd();
     update();
   }
 
   function follow() {
     following = true;
-    scroll();
+    scrollToEnd();
+    update();
   }
 
   messages.addEventListener("scroll", () => {
-    // Even a small upward movement is intentional; do not wait for a large threshold.
-    // Closing a tool panel can clamp scrollTop; that is not a request to stop following.
-    if (atBottom()) following = true;
-    else if (messages.scrollTop < previousTop - 1) pause();
-    previousTop = messages.scrollTop;
+    readPosition();
     update();
   }, { passive: true });
   messages.addEventListener("wheel", (event) => {
@@ -59,7 +80,10 @@ export function createAdvisorScroll(messages: HTMLElement, indicator: HTMLElemen
     if (["ArrowUp", "PageUp", "Home"].includes(event.key)
       || (event.key === " " && event.shiftKey)) pause();
   });
-  indicator.addEventListener("click", follow);
+  indicator.addEventListener("click", () => {
+    if (document.activeElement === indicator) messages.focus({ preventScroll: true });
+    follow();
+  });
   update();
 
   return {

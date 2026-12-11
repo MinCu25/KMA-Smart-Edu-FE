@@ -344,24 +344,32 @@ svg {
   border-radius: 8px;
   padding: 5px 9px;
 }
-.advisor-message-viewport {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
 .messages {
   flex: 1;
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
   scroll-behavior: auto;
+  scrollbar-width: none;
   padding: 22px 25px 14px;
+}
+.messages::-webkit-scrollbar {
+  display: none;
+}
+.advisor-scroll-anchor {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
 }
 .advisor-scroll-indicator {
   position: absolute;
-  right: 22px;
-  bottom: 12px;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
   width: 34px;
@@ -373,7 +381,7 @@ svg {
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: 0 3px 12px rgb(44 31 39 / 12%);
   cursor: pointer;
-  z-index: 2;
+  pointer-events: auto;
 }
 .advisor-scroll-indicator:hover,
 .advisor-scroll-indicator:focus-visible {
@@ -3173,7 +3181,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
   margin-top: 3px;
   padding: 8px 10px;
   overflow: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   border: 1px solid var(--border);
   border-color: color-mix(in srgb, var(--border) 65%, transparent);
@@ -3354,7 +3361,6 @@ html .live-advisor-result .result-body {
   list-style: none;
   max-height: 15rem;
   overflow: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 .advisor-source-list li + li { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
@@ -3556,7 +3562,7 @@ html .live-advisor-result .result-body {
   overflow-x: auto;
   max-height: 15rem;
   max-width: 100%;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
 .live-advisor-table table {

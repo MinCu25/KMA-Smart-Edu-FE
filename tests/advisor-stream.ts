@@ -718,9 +718,27 @@ scrolling.scroll();
 assert.equal(viewport.scrollTop, 600, "A shrinking tool panel must not accidentally pause follow");
 viewport.listeners.get("touchstart")?.({ touches: [{ clientY: 100 }] });
 viewport.listeners.get("touchmove")?.({ touches: [{ clientY: 140 }] });
-viewport.scrollTop = 800;
+viewport.scrollTop = 590;
+viewport.scrollHeight += 60;
 scrolling.scroll();
-assert.equal(viewport.scrollTop, 800);
+assert.equal(viewport.scrollTop, 590, "An upward swipe near the end pauses following");
+
+viewport.scrollTop = 645;
+viewport.listeners.get("scroll")?.();
+viewport.scrollHeight += 60;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 720, "Scrolling down near the end restores following");
+assert.equal(scrollButton.hidden, true);
+
+scrolling.setStreaming(true);
+viewport.listeners.get("wheel")?.({ deltaY: -100, ctrlKey: false });
+viewport.scrollTop = 620;
+viewport.listeners.get("scroll")?.();
+viewport.scrollTop = 716;
+viewport.scrollHeight += 80;
+scrolling.scroll();
+assert.equal(viewport.scrollTop, 800, "Following resumes when a token arrives before the downward scroll event");
+assert.equal(scrollButton.hidden, true);
 
 // Finishing or interrupting text clears the token indicator independently of source loading.
 const streamingStates: boolean[] = [];
