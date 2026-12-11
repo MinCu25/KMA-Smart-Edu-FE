@@ -1402,29 +1402,45 @@ const streamedSessionId = "9223372036854775807";
 const streamedQuestion = "Tính điểm thi tối thiểu.";
 const intentClassifiedEnvelope = {
   requestId: streamedRequestId,
-  sequence: 1,
+  sequence: 2,
   sessionId: streamedSessionId,
   data: { displayMessage: "Đã xác định yêu cầu. Tiến hành xử lý tác vụ..." },
 };
+const intentPreviewEnvelope = {
+  ...intentClassifiedEnvelope,
+  sequence: 1,
+  data: {
+    displayMessage: "Mình sẽ xem mức điểm thi cần đạt.",
+    text: "Mình sẽ xem mức điểm thi cần đạt.",
+    replace: false,
+  },
+};
+const handoffEnvelope = {
+  ...intentPreviewEnvelope,
+  sequence: 3,
+  data: { displayMessage: "Mình sẽ đối chiếu từng môn.", text: "Mình sẽ đối chiếu từng môn.", replace: false },
+};
 const synthEnvelope = {
   ...intentClassifiedEnvelope,
-  sequence: 2,
+  sequence: 4,
   data: { displayMessage: "Đang tổng hợp câu trả lời" },
 };
 const streamedEnvelope = {
   requestId: streamedRequestId,
-  sequence: 5,
+  sequence: 7,
   sessionId: streamedSessionId,
   data: { delta: "Điểm thi" },
 };
-const previewEnvelope = { ...streamedEnvelope, sequence: 3, data: { text: "Điểm ", replace: false } };
-const verifyingEnvelope = { ...streamedEnvelope, sequence: 4, data: { displayMessage: "Đang tổng hợp các nguồn thông tin…" } };
+const previewEnvelope = { ...streamedEnvelope, sequence: 5, data: { text: "Điểm ", replace: false } };
+const verifyingEnvelope = { ...streamedEnvelope, sequence: 6, data: { displayMessage: "Đang tổng hợp các nguồn thông tin…" } };
 const streamBytes = new TextEncoder().encode(
-  `event:agent.intent_classified\r\nid:1\r\ndata:${JSON.stringify(intentClassifiedEnvelope)}\r\n\r\n` +
-  `event:agent.synthesizing\r\nid:2\r\ndata:${JSON.stringify(synthEnvelope)}\r\n\r\n` +
-  `event:text.preview\r\nid:3\r\ndata:${JSON.stringify(previewEnvelope)}\r\n\r\n` +
-  `event:agent.verifying\r\nid:4\r\ndata:${JSON.stringify(verifyingEnvelope)}\r\n\r\n` +
-  `event:text.delta\r\nid:5\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
+  `event:agent.intent_preview\r\nid:1\r\ndata:${JSON.stringify(intentPreviewEnvelope)}\r\n\r\n` +
+  `event:agent.intent_classified\r\nid:2\r\ndata:${JSON.stringify(intentClassifiedEnvelope)}\r\n\r\n` +
+  `event:agent.intent_preview\r\nid:3\r\ndata:${JSON.stringify(handoffEnvelope)}\r\n\r\n` +
+  `event:agent.synthesizing\r\nid:4\r\ndata:${JSON.stringify(synthEnvelope)}\r\n\r\n` +
+  `event:text.preview\r\nid:5\r\ndata:${JSON.stringify(previewEnvelope)}\r\n\r\n` +
+  `event:agent.verifying\r\nid:6\r\ndata:${JSON.stringify(verifyingEnvelope)}\r\n\r\n` +
+  `event:text.delta\r\nid:7\r\ndata:${JSON.stringify(streamedEnvelope)}\r\n\r\n`,
 );
 async function withAdvisorToken<T>(call: (token: string) => Promise<T>) {
   return call("student-token");
@@ -1481,7 +1497,9 @@ for (const choices of [
   const advisorFrames = [];
   for await (const frame of readAdvisorFrames(advisorBody)) advisorFrames.push(frame);
   assert.deepEqual(advisorFrames, [
+    { event: "agent.intent_preview", data: intentPreviewEnvelope },
     { event: "agent.intent_classified", data: intentClassifiedEnvelope },
+    { event: "agent.intent_preview", data: handoffEnvelope },
     { event: "agent.synthesizing", data: synthEnvelope },
     { event: "text.preview", data: previewEnvelope },
     { event: "agent.verifying", data: verifyingEnvelope },

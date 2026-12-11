@@ -271,12 +271,16 @@ type AdvisorProcessingStep = {
   dots: HTMLElement;
 };
 
+type AdvisorTextKind = "intent" | "answer-preview" | "verified";
+
 type AdvisorTextBlock = {
   element: HTMLDivElement;
   dots: HTMLElement;
   rawText: string;
-  isPreview: boolean;
+  kind: AdvisorTextKind;
 };
+
+const INTENT_PENDING_LABEL = "Đang phân tích yêu cầu";
 
 function normalizeStepLabel(label: string) {
   return label.trim().replace(/[.…\s]+$/u, "");
@@ -289,7 +293,7 @@ export function createAdvisorActivity(
   onStreamingChange: (streaming: boolean) => void = () => {},
 ) {
   const runningTools = new Map<string, AdvisorProcessingStep>();
-  let textBlocks: AdvisorTextBlock[] = [];
+  const textBlocks: AdvisorTextBlock[] = [];
   let activeGroup: AdvisorProcessingBlock | undefined;
   let activeText: AdvisorTextBlock | undefined;
   let leadingWhitespace = "";
@@ -356,8 +360,7 @@ export function createAdvisorActivity(
     group.heading.textContent = group.wasInterrupted
       ? "Xử lý gián đoạn"
       : "Xử lý hoàn tất";
-    group.details.open = false;
-    group.details.firstElementChild?.setAttribute("aria-expanded", "false");
+    if (!group.wasInterrupted) group.details.open = false;
   }
 
   function sealProcessingBlock() {
@@ -400,15 +403,16 @@ export function createAdvisorActivity(
     leadingWhitespace = "";
   }
 
-  function showText(text: string, replace: boolean, isPreview: boolean) {
+  function showText(text: string, replace: boolean, kind: AdvisorTextKind) {
     if (!text) return;
-    if (activeText && activeText.isPreview !== isPreview) closeTextBlock();
+    if (activeText && activeText.kind !== kind) closeTextBlock();
     if (!activeText && !text.trim()) {
       leadingWhitespace = replace ? text : leadingWhitespace + text;
       return;
     }
 
-    finishModelStep();
+    // Đoạn intent có thể xuất hiện ở hai phía của bước định tuyến và đi kèm bước đang chạy.
+    if (kind !== "intent") finishModelStep();
     sealProcessingBlock();
     if (!activeText) {
       const element = document.createElement("div");
@@ -419,7 +423,7 @@ export function createAdvisorActivity(
         element,
         dots: createAdvisorStreamingDots(),
         rawText: "",
-        isPreview,
+        kind,
       };
       textBlocks.push(activeText);
       container.append(element);
@@ -435,8 +439,8 @@ export function createAdvisorActivity(
     onUpdate();
   }
 
-  function hasPreview() {
-    return textBlocks.some((block) => block.isPreview && block.rawText.trim());
+  function hasAnswerPreview() {
+    return textBlocks.some((block) => block.kind === "answer-preview" && block.rawText.trim());
   }
 
   function finishProcessing(interrupted = false) {
@@ -452,17 +456,23 @@ export function createAdvisorActivity(
   return {
     get streamedText() {
       return textBlocks
+        .filter((block) => block.kind !== "intent")
         .map((block) => block.rawText)
         .filter((text) => text.trim())
         .join("\n\n");
     },
     startAnalysis() {
-      if (modelStep) modelStep.label.data = "Đang phân tích yêu cầu";
+      if (modelStep) modelStep.label.data = INTENT_PENDING_LABEL;
+    },
+    showIntentPreview(text: string, replace: boolean) {
+      showText(text, replace, "intent");
     },
     showIntentClassified(label: string) {
       const progressLabel = normalizeStepLabel(label);
       if (!modelStep || !progressLabel) return;
-      modelStep.label.data = progressLabel;
+      closeTextBlock();
+      finishModelStep();
+      modelStep = addStep(progressLabel);
       onUpdate();
     },
     showSynthesis(label: string) {
@@ -491,11 +501,11 @@ export function createAdvisorActivity(
         closeTextBlock();
         return;
       }
-      showText(text, replace, true);
+      showText(text, replace, "answer-preview");
     },
     appendVerifiedText(delta: string) {
       // text.delta có thể phát lại toàn bộ câu trả lời đã hậu kiểm sau luồng text.preview.
-      if (!hasPreview()) showText(delta, false, false);
+      if (!hasAnswerPreview()) showText(delta, false, "verified");
     },
     beginVerification() {
       closeTextBlock();
@@ -505,8 +515,9 @@ export function createAdvisorActivity(
     complete(content: string) {
       // Dùng bản đã lưu nếu chỉ có text.delta (hoặc SSE đứt trước khi nhận đủ đoạn xác nhận).
       if (activeText && !activeText.rawText.trim()) closeTextBlock();
-      if (!hasPreview() && (!textBlocks.length || activeText?.isPreview === false))
-        showText(content, true, false);
+      const hasVerifiedText = textBlocks.some((block) => block.kind === "verified");
+      if (!hasAnswerPreview() && (!hasVerifiedText || activeText?.kind === "verified"))
+        showText(content, true, "verified");
       closeTextBlock();
       finishProcessing();
       interruptRunningTools();
@@ -517,13 +528,6 @@ export function createAdvisorActivity(
       finishProcessing(true);
       interruptRunningTools();
       onUpdate();
-    },
-    discardPreviews() {
-      closeTextBlock();
-      textBlocks = textBlocks.filter((block) => {
-        if (block.isPreview) block.element.remove();
-        return !block.isPreview;
-      });
     },
   };
 }

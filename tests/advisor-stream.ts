@@ -296,6 +296,79 @@ function setup() {
 
 const stepsOf = (group: TestElement) =>
   group.children[1].firstElementChild.children;
+const streamedIntent = setup();
+streamedIntent.activity.startAnalysis();
+const intentGroup = streamedIntent.container.firstElementChild;
+const intentStep = stepsOf(intentGroup)[0];
+streamedIntent.activity.showIntentPreview("Mình sẽ xem", false);
+const intentText = streamedIntent.container.children[1];
+assert.equal(intentStep.textContent, "Đang phân tích yêu cầu...");
+assert.equal(intentGroup.open, true);
+assert.equal(intentText.textContent, "Mình sẽ xem...");
+streamedIntent.activity.showIntentPreview(" điều kiện tiên quyết.", false);
+assert.equal(streamedIntent.container.children[1], intentText);
+assert.equal(intentText.textContent, "Mình sẽ xem điều kiện tiên quyết....");
+assert.equal(streamedIntent.activity.streamedText, "");
+
+streamedIntent.activity.showIntentClassified("Đang xử lý tác vụ học vụ…");
+const classifiedGroup = streamedIntent.container.children[2];
+assert.equal(intentStep.textContent, "Đang phân tích yêu cầu.");
+assert.equal(intentGroup.open, false);
+assert.equal(intentText.textContent, "Mình sẽ xem điều kiện tiên quyết.");
+assert.equal(intentText.getAttribute("data-streaming"), undefined);
+assert.equal(stepsOf(classifiedGroup)[0].textContent, "Đang xử lý tác vụ học vụ...");
+streamedIntent.activity.showIntentPreview("Mình sẽ", false);
+streamedIntent.activity.showIntentPreview(" đối chiếu từng môn.", false);
+const handoffText = streamedIntent.container.children[3];
+assert.equal(handoffText.textContent, "Mình sẽ đối chiếu từng môn....");
+assert.equal(intentText.textContent, "Mình sẽ xem điều kiện tiên quyết.");
+assert.equal(streamedIntent.activity.streamedText, "");
+
+streamedIntent.activity.startTool("prerequisite", "Đang kiểm tra tiên quyết");
+const prerequisiteGroup = streamedIntent.container.children[4];
+assert.equal(handoffText.textContent, "Mình sẽ đối chiếu từng môn.");
+assert.equal(stepsOf(prerequisiteGroup)[0].textContent, "Đang kiểm tra tiên quyết...");
+assert.equal(classifiedGroup.open, false);
+assert.equal(prerequisiteGroup.open, true);
+streamedIntent.activity.finishTool("prerequisite");
+streamedIntent.activity.beginVerification();
+streamedIntent.activity.appendVerifiedText("Đã kiểm tra");
+streamedIntent.activity.complete("Đã kiểm tra xong.");
+assert.equal(streamedIntent.activity.streamedText, "Đã kiểm tra xong.");
+assert.equal(streamedIntent.container.lastElementChild?.textContent, "Đã kiểm tra xong.");
+
+const recoveredIntent = setup();
+recoveredIntent.activity.showIntentPreview("Mình sẽ tra cứu.", false);
+recoveredIntent.activity.complete("Đây là kết quả đã lưu.");
+assert.equal(recoveredIntent.activity.streamedText, "Đây là kết quả đã lưu.");
+
+const interruptedIntent = setup();
+interruptedIntent.activity.startAnalysis();
+interruptedIntent.activity.showIntentPreview("Mình sẽ xem", false);
+interruptedIntent.activity.showIntentPreview("Mình sẽ tra cứu", true);
+const interruptedIntentGroup = interruptedIntent.container.firstElementChild;
+const interruptedIntentText = interruptedIntent.container.children[1];
+interruptedIntent.activity.interrupt();
+assert.equal(
+  stepsOf(interruptedIntentGroup)[0].textContent,
+  "Đang phân tích yêu cầu · Chưa hoàn tất.",
+);
+assert.equal(interruptedIntentText.textContent, "Mình sẽ tra cứu");
+assert.equal(interruptedIntentText.getAttribute("data-streaming"), undefined);
+assert.equal(interruptedIntentGroup.open, true);
+assert.equal(interruptedIntentGroup.firstElementChild.getAttribute("aria-expanded"), "true");
+assert.equal(interruptedIntent.timerCount, 0);
+
+const interruptedAnswer = setup();
+interruptedAnswer.activity.showPreview("Mình đã tìm thấy", false);
+const answerPreview = interruptedAnswer.container.lastElementChild;
+assert.ok(answerPreview);
+assert.equal(answerPreview.textContent, "Mình đã tìm thấy...");
+interruptedAnswer.activity.interrupt();
+assert.equal(interruptedAnswer.container.lastElementChild, answerPreview);
+assert.equal(answerPreview.textContent, "Mình đã tìm thấy");
+assert.equal(answerPreview.getAttribute("data-streaming"), undefined);
+
 const ordered = setup();
 const activity = ordered.activity;
 const firstGroup = ordered.container.firstElementChild;
@@ -314,8 +387,10 @@ assert.equal(stepsOf(firstGroup)[0], firstStep);
 assert.equal(firstStep.textContent, "Đang phân tích yêu cầu...");
 activity.showIntentClassified("Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
 assert.equal(stepsOf(firstGroup)[0], firstStep);
-assert.equal(stepsOf(firstGroup).length, 1);
-assert.equal(firstStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
+assert.equal(stepsOf(firstGroup).length, 2);
+assert.equal(firstStep.textContent, "Đang phân tích yêu cầu.");
+const classifiedStep = stepsOf(firstGroup)[1];
+assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
 firstGroup.open = false;
 ordered.advanceTo(2100);
 assert.equal(firstGroup.firstElementChild.textContent, "Đang xử lý 2s");
@@ -337,7 +412,9 @@ assert.equal(intro.firstElementChild, introLine);
 assert.equal(introLine.lastElementChild, introDots);
 assert.equal(firstGroup.open, false);
 assert.equal(firstGroup.firstElementChild.textContent, "Xử lý hoàn tất");
-assert.equal(firstStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ.");
+assert.equal(firstGroup.firstElementChild.getAttribute("aria-expanded"), "false");
+assert.equal(firstStep.textContent, "Đang phân tích yêu cầu.");
+assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ.");
 assert.equal(ordered.timerCount, 0);
 activity.showPreview("", true);
 assert.equal(intro.textContent, "Mình sẽ kiểm tra 📚!");
@@ -402,6 +479,7 @@ assert.equal(
 );
 assert.equal(ordered.timerCount, 0);
 tools.open = true;
+assert.equal(tools.firstElementChild.getAttribute("aria-expanded"), "true");
 assert.equal(clarification.textContent, "Điều kiện tiếp theo:");
 assert.equal(
   activity.streamedText,
@@ -421,21 +499,27 @@ const later = overlapping.container.lastElementChild;
 assert.ok(later);
 overlapping.activity.finishTool("previous");
 assert.equal(earlier.firstElementChild.textContent, "Xử lý hoàn tất");
+assert.equal(earlier.open, false);
 assert.equal(later.firstElementChild.textContent, "Đang xử lý 0s");
+assert.equal(later.open, true);
 assert.equal(stepsOf(later)[0].textContent, "Đang đối chiếu...");
 overlapping.activity.interrupt();
-overlapping.activity.discardPreviews();
 assert.equal(later.firstElementChild.textContent, "Xử lý gián đoạn");
 assert.equal(stepsOf(later)[0].textContent, "Đang đối chiếu · Chưa hoàn tất.");
-assert.deepEqual(overlapping.container.children, [earlier, later]);
+assert.equal(later.open, true);
+assert.equal(unfinishedText.textContent, "**Đã có một phần kết quả.");
+assert.deepEqual(overlapping.container.children, [earlier, unfinishedText, later]);
 assert.equal(overlapping.timerCount, 0);
 
 // Nếu không có bản xem trước hoặc tool, dùng văn bản đã hậu kiểm ngay khi nhận.
 const confirmed = setup();
 confirmed.activity.startAnalysis();
-const knowledgeStep = stepsOf(confirmed.container.firstElementChild)[0];
 confirmed.activity.showIntentClassified("Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ…");
-assert.equal(knowledgeStep.textContent, "Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ...");
+const confirmedSteps = stepsOf(confirmed.container.firstElementChild);
+assert.deepEqual(confirmedSteps.map((step) => step.textContent), [
+  "Đang phân tích yêu cầu.",
+  "Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ...",
+]);
 confirmed.activity.showPreview("", true);
 confirmed.activity.showPreview(" ", false);
 assert.equal(confirmed.container.children.length, 1);

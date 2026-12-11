@@ -1467,12 +1467,13 @@ export interface AdvisorEventResponse<TPayload> {
 export interface AdvisorEventPayloads {
   "agent.started": { clientRequestId: string };
   "agent.heartbeat": Record<string, never>;
-  "agent.intent_classified": { displayMessage: string }; // Cập nhật bước phân tích của lượt tra cứu hoặc chạy Agent.
+  "agent.intent_preview": { displayMessage: string; text?: string; replace?: boolean }; // BE gửi từng đoạn intent trước hoặc sau agent.intent_classified. displayMessage tích lũy trong từng đoạn.
+  "agent.intent_classified": { displayMessage: string }; // Chốt đoạn intent đang sinh và thêm bước mới bên dưới, giữ bước phân tích.
   "tool.started": AdvisorToolEventResponse & { displayMessage: string };
   "tool.completed": AdvisorToolEventResponse;
   "tool.failed": AdvisorToolEventResponse & { code: number; displayMessage: string };
   "agent.synthesizing": { displayMessage: string }; // Hiện khi model xử lý kết quả tool. Gỡ khi chạy tool mới, có text hoặc kết thúc.
-  "text.preview": { text: string; replace: boolean }; // replace=true cập nhật đoạn hiện tại, text rỗng đóng đoạn để chuyển bước.
+  "text.preview": { text: string; replace: boolean }; // replace=true cập nhật đoạn hiện tại, text rỗng đóng đoạn. FE giữ văn bản đã hiện khi lượt gián đoạn.
   "agent.verifying": { displayMessage: string }; // FE hiện tối thiểu 3 giây trước khi hiển thị kết quả thành công.
   "ui.component": AdvisorUiComponentResponse;
   "context.updated": { academicProfile: AdvisorAcademicProfileResponse } | { gpaGoal: GpaGoalResponse }

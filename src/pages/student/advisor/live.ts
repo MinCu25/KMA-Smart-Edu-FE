@@ -451,7 +451,6 @@ export function createLiveAdvisor({
   function conclude(turn: Turn, outcome: AdvisorFailure) {
     if (active !== turn) return;
     turn.activity.interrupt();
-    turn.activity.discardPreviews();
     turn.sources.cancel();
     turn.prose.textContent =
       outcome.tone === "info" && outcome.title === "Đã dừng lượt trả lời"
@@ -489,7 +488,6 @@ export function createLiveAdvisor({
     const outcome =
       state === "COMPLETED" ? unknownTurn : advisorTerminalOutcome(state, code);
     conclude(turn, outcome);
-    if (code === 4609 && sessionId) void open(sessionId, false);
   }
 
   async function recover(turn: Turn, requestId?: string) {
@@ -609,6 +607,12 @@ export function createLiveAdvisor({
         turn.sequence = envelope.sequence;
         if (frame.event === "agent.started") {
           turn.activity.startAnalysis();
+        } else if (frame.event === "agent.intent_preview") {
+          const { text, replace, displayMessage } = frame.data.data;
+          if (typeof text === "string" && typeof replace === "boolean")
+            turn.activity.showIntentPreview(text, replace);
+          else if (typeof displayMessage === "string")
+            turn.activity.showIntentPreview(displayMessage, true);
         } else if (frame.event === "agent.intent_classified") {
           const { displayMessage } = frame.data.data;
           if (typeof displayMessage === "string")
@@ -719,7 +723,6 @@ export function createLiveAdvisor({
               tone: error.tone || "error",
             },
       );
-      if (error.code === 4609 && sessionId) void open(sessionId, false);
     }
   }
 

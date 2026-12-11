@@ -3510,11 +3510,34 @@ html .live-advisor-result .result-body {
 .advisor-processing-block {
   margin: 0;
 }
+.advisor-processing-block > .advisor-progress-panel {
+  scrollbar-width: none;
+}
+.advisor-processing-block > .advisor-progress-panel::-webkit-scrollbar {
+  display: none;
+}
 .advisor-processing-block > summary::after {
   transform: rotate(-45deg);
 }
 .advisor-processing-block[open] > summary::after {
   transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .advisor-processing-block > summary::after {
+    transition: transform 200ms ease;
+  }
+  .advisor-processing-block::details-content {
+    display: grid;
+    grid-template-rows: minmax(0, 0fr);
+    overflow: clip;
+    opacity: 0;
+    transition: grid-template-rows 200ms ease, opacity 200ms ease,
+      content-visibility 200ms allow-discrete;
+  }
+  .advisor-processing-block[open]::details-content {
+    grid-template-rows: minmax(0, 1fr);
+    opacity: 1;
+  }
 }
 .advisor-processing-seconds {
   font-variant-numeric: tabular-nums;

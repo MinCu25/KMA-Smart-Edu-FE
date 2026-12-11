@@ -860,7 +860,7 @@ DELETE không nhận body, trả ApiResponse<Void> HTTP 200, không có data. Ch
 
 Khi nguồn đã bị vô hiệu hóa, xóa hoặc hết hiệu lực, API lịch sử giữ nội dung và trả citation có `sourceAvailable=false` và `snippet=null`. Citation legacy thiếu ID chunk được đánh dấu tương tự. Adapter gửi các cặp hỏi–đáp mới nhất của đúng hội thoại theo thứ tự cũ đến mới, rồi gửi câu hỏi hiện tại. Số cặp mặc định tối đa là 5 và lấy theo cấu hình máy chủ. [Kiến trúc và cấu hình AI](../ARCHITECTURE.md#môi-trường-dev-và-kiểm-tra) Cặp RAG thuần có nguồn mất hiệu lực hoặc thiếu nguồn bị loại khỏi prompt. Với câu trả lời kết hợp, phần học vụ có thể dùng tiếp từ payload đã xác minh. Các ngữ cảnh GPA, tiên quyết, điểm thi, tiến độ và tốt nghiệp cũng chỉ được lấy từ các cặp đã chọn. Khi hỏi tiếp ngoài phạm vi đó, trợ lý hỏi lại đầu vào cần thiết. Phép tính mới vẫn đọc quy tắc và dữ liệu hiện hành từ tool sở hữu.
 
-Có tin nhắn khác được ghi vào phiên trong lúc chờ Agent thì kết thúc qua agent.error với code 4609; FE tải lại hội thoại trước khi gửi lại tường minh. Transaction chỉ bao quanh đọc/lưu ngắn, không giữ suốt thời gian gọi model. Lượt bị lỗi/hủy/chạm giới hạn không lưu câu trả lời dở như đã hoàn tất.
+Có tin nhắn khác được ghi vào phiên trong lúc chờ Agent thì kết thúc qua agent.error với code 4609; FE giữ phần đã hiện và thông báo để người dùng tải lại hội thoại trước khi gửi lại. Transaction chỉ bao quanh đọc/lưu ngắn, không giữ suốt thời gian gọi model. Lượt bị lỗi/hủy/chạm giới hạn không lưu câu trả lời dở như đã hoàn tất.
 
 ### Agent và SSE — hồ sơ, quy chế và công cụ học vụ
 
@@ -896,9 +896,10 @@ Mỗi frame có event name, id bằng sequence dạng chuỗi, data là AdvisorE
 
 | Event | Nội dung data | Hành vi FE |
 |---|---|---|
-| agent.started | clientRequestId | Lưu requestId, bật loading |
+| agent.started | clientRequestId | Lưu requestId, hiện “Đang phân tích yêu cầu…” |
 | agent.heartbeat | Object rỗng | Giữ kết nối, không tạo bước tool |
-| agent.intent_classified | displayMessage tiếng Việt | Cập nhật dòng đang phân tích thành “Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ…” hoặc “Đã xác định yêu cầu. Tiến hành xử lý tác vụ...” |
+| agent.intent_preview | text, replace, displayMessage tích lũy của đoạn hiện tại để tương thích | Nối văn bản model intent vào đoạn trước hoặc sau bước định tuyến. Mỗi đoạn bắt đầu lại từ đầu. Khi replace=true hoặc BE chỉ gửi displayMessage, thay cả đoạn hiện tại |
+| agent.intent_classified | displayMessage tiếng Việt do BE cung cấp | Chốt đoạn intent nếu có, đánh dấu bước phân tích đã xong và thêm bước xử lý tiếp theo. Bước phân tích vẫn hiển thị khi model bỏ qua lời mở đầu |
 | tool.started | toolCallId, toolName, displayMessage tiếng Việt | Thêm bước thực thi thật |
 | tool.completed | toolCallId, toolName | Đánh dấu bước đã lấy được kết quả |
 | tool.failed | toolCallId, toolName, code, displayMessage an toàn | Hiện lỗi tool; Agent có thể tiếp tục trong budget |
@@ -915,11 +916,11 @@ Mỗi frame có event name, id bằng sequence dạng chuỗi, data là AdvisorE
 
 Terminal là một trong agent.completed/cancelled/limit_reached/error, loại trừ nhau. Tool đã bắt đầu nhưng bị hủy có thể thiếu completed/failed. FE chốt bước đó theo terminal. Nội dung thinking, system prompt và raw arguments ở phía backend. Khi socket mất, FE dùng GET status để tra kết quả đã lưu. Chưa có replay/resume theo Last-Event-ID.
 
-BE phát `agent.intent_classified` một lần sau khi xác nhận định tuyến `RAG_ONLY` hoặc `RUN_AGENT`. Hai nhánh hỏi lại và ngoài phạm vi đi thẳng tới câu trả lời sau khi lưu.
+Với `RAG_ONLY`, `RUN_AGENT` và `HYBRID`, BE có thể phát lời mở đầu, rồi `agent.intent_classified`, rồi lời chuyển giao trước khi bắt đầu nhánh xử lý. Hai đoạn đều có thể rỗng. FE giữ các bước và đoạn văn bản theo thứ tự SSE. Người dùng có thể thu gọn nhóm bước bằng tay. Nếu lượt bị gián đoạn, FE giữ phần đã hiện, dừng hiệu ứng sinh văn bản và đánh dấu bước đang chạy chưa hoàn tất. Các đoạn intent chỉ thuộc lượt đang hiển thị. Hai nhánh hỏi lại và ngoài phạm vi đi thẳng tới câu trả lời sau khi lưu.
 
 Backend phát `agent.synthesizing` sau khi hoàn tất vòng tool và kiểm tra ngân sách cho lần gọi model tiếp theo. Một vòng có nhiều tool chỉ phát một lần. FE xếp trạng thái phân tích, từng đoạn văn bản, bước tool và nhãn tổng hợp theo thứ tự nhận. Heartbeat giữ trạng thái kết nối.
 
-Sự kiện `text.preview` mang phần văn bản Ollama vừa sinh, đã che mẫu nhạy cảm và còn chờ hậu kiểm học vụ. Khi chuyển sang tool, FE kết thúc đoạn đang sinh và thêm bước tool phía dưới. Backend kiểm tra văn bản, nguồn và lưu kết quả trước khi phát `ui.component` và `text.delta`. Khi nhận `agent.completed`, FE giữ luồng đã hiện và thêm trích dẫn, thẻ học vụ phía dưới. Kết quả xuất hiện sau khi dòng `agent.verifying` đã hiện ít nhất 3 giây. FE chỉ chờ phần thời gian còn lại nếu backend hoàn tất sớm. `ChatResponse.content` dùng khi lượt chưa có text xem trước và khi mở lịch sử đã lưu. Lỗi, hủy và chạm giới hạn kết thúc ngay và bỏ phần văn bản xem trước. Client chỉ hỗ trợ `text.delta` vẫn nhận các đoạn văn bản đã hậu kiểm như trước.
+Sự kiện `text.preview` mang phần văn bản Ollama vừa sinh, đã che mẫu nhạy cảm và còn chờ hậu kiểm học vụ. Khi chuyển sang tool, FE kết thúc đoạn đang sinh và thêm bước tool phía dưới. Backend kiểm tra văn bản, nguồn và lưu kết quả trước khi phát `ui.component` và `text.delta`. Khi nhận `agent.completed`, FE giữ luồng đã hiện và thêm trích dẫn, thẻ học vụ phía dưới. Kết quả xuất hiện sau khi dòng `agent.verifying` đã hiện ít nhất 3 giây. FE chỉ chờ phần thời gian còn lại nếu backend hoàn tất sớm. `ChatResponse.content` dùng khi lượt chưa có bản xem trước câu trả lời từ `text.preview` và khi mở lịch sử đã lưu. Khi lượt gián đoạn, FE dừng hiệu ứng stream, giữ phần văn bản xem trước đã hiện trong khung chat hiện tại và báo lượt chưa hoàn tất. Client chỉ hỗ trợ `text.delta` vẫn nhận các đoạn văn bản đã hậu kiểm như trước.
 
 Model trả nội dung cuối bằng văn bản. Backend ghép bảng và số liệu từ kết quả tool đã xác minh. Nhận xét từ văn bản model được dùng cho diễn biến học tập và mục tiêu tốt nghiệp khi qua bộ lọc định tính.
 
