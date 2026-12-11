@@ -8,6 +8,7 @@
   --pink: #faeef1;
   --green: #187849;
   --surface: #fffdfd;
+  --panel-surface: #f6f0f2;
   --soft: #f7f1f4;
   --accent: #cc5a72;
   --border: #e6dde2;
@@ -184,7 +185,11 @@ svg {
 }
 .hist-scroll {
   overflow: auto;
+  scrollbar-width: none;
   flex: 1;
+}
+.hist-scroll::-webkit-scrollbar {
+  display: none;
 }
 .group {
   font-size: 11px;
@@ -285,46 +290,13 @@ svg {
 .chat {
   flex: 1;
   min-width: 0;
-  background: var(--surface);
+  background: var(--panel-surface);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
   border-radius: 16px;
   box-shadow: var(--shadow);
   overflow: hidden;
-}
-.chathead {
-  height: 57px;
-  flex: none;
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  padding: 0 19px;
-  border-bottom: 1px solid #eee8eb;
-  background: linear-gradient(180deg, #fff 0%, #fcf8fa 100%);
-}
-.ai-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(140deg, #b22943, #74162d);
-  color: white;
-  display: grid;
-  place-items: center;
-  flex: none;
-  box-shadow: 0 3px 7px #9b1d3520;
-}
-.ai-mark svg {
-  width: 21px;
-  height: 21px;
-}
-.chathead b {
-  font-size: 14px;
-}
-.chathead small {
-  display: block;
-  font-size: 11px;
-  color: #88808a;
 }
 .dot {
   display: inline-block;
@@ -436,29 +408,28 @@ svg {
   color: #a39aa2;
   margin-bottom: 23px;
 }
-.messages:has(> .thread > .welcome) {
-  display: flex;
-  padding-block: 16px;
+.chat:has(.thread:empty) {
+  overflow-y: auto;
+}
+.chat:has(.thread:empty) .messages,
+.chat:has(.thread:not(:empty)) .welcome {
+  display: none;
+}
+.chat:has(.thread:empty) .composer {
+  flex: 1;
+  border-top-color: transparent;
+  background: none;
+}
+.chat:has(.thread:empty) .advisor-model-popover {
+  max-block-size: min(24rem, 40dvh);
 }
 .welcome {
-  text-align: center;
+  margin: 0 0 16px;
   padding-inline: 10px;
-}
-.welcome .ai-mark {
-  width: 53px;
-  height: 53px;
-  margin: 0 auto 14px;
-  border-radius: 16px;
-}
-.welcome h2 {
-  font-size: 25px;
+  font-size: clamp(20px, 4vw, 25px);
   letter-spacing: -0.8px;
-  margin: 0 0 6px;
-}
-.welcome p {
-  color: var(--muted);
-  margin: 0 auto;
-  max-width: 480px;
+  line-height: 1.25;
+  text-align: center;
 }
 .user {
   display: flex;
@@ -626,12 +597,15 @@ svg {
 }
 .composer {
   padding: 9px 20px 11px;
-  border-top: 1px solid #f0e9ed;
-  background: linear-gradient(#fff, #fcfafb);
+  border-top: 1px solid var(--border);
+  background: var(--panel-surface);
   flex: none;
+  display: flex;
+  flex-direction: column;
 }
 .composer-inner {
-  max-width: 880px;
+  width: 100%;
+  max-width: 640px;
   margin: auto;
 }
 .advisor-chat-settings {
@@ -840,7 +814,7 @@ svg {
   position: relative;
   border: 1px solid #caa5b4;
   border-radius: 18px;
-  background: white;
+  background: var(--soft);
   box-shadow: 0 3px 12px #7b21350c;
   display: flex;
   align-items: flex-end;
@@ -861,7 +835,7 @@ svg {
   padding: 7px 4px;
   max-height: 115px;
   scrollbar-width: thin;
-  background: white;
+  background: transparent;
 }
 .send {
   width: 37px;
@@ -878,9 +852,10 @@ svg {
   cursor: default;
 }
 .composer-note {
+  flex: none;
   font-size: 10px;
   text-align: center;
-  color: #988b94;
+  color: color-mix(in srgb, var(--muted), var(--ink) 15%);
   margin-top: 6px;
 }
 .side {
@@ -1291,9 +1266,6 @@ dialog::backdrop {
   .result-kpis strong {
     font-size: 18px;
   }
-  .chathead {
-    padding: 0 10px;
-  }
 }
 
 [hidden] {
@@ -1349,7 +1321,7 @@ dialog::backdrop {
 .history {
   --panel-default-width: 225px;
   width: var(--panel-width, var(--panel-default-width));
-  background: #f6f0f2;
+  background: var(--panel-surface);
 }
 .history-inner {
   width: calc(var(--panel-width, var(--panel-default-width)) - 1px);
@@ -1365,11 +1337,7 @@ dialog::backdrop {
 .chat {
   border-radius: 12px;
 }
-.chathead {
-  height: 60px;
-}
-.thread,
-.composer-inner {
+.thread {
   max-width: 1000px;
 }
 .messages {
@@ -1590,7 +1558,6 @@ html[data-theme="dark"] .modal-body input[type="number"] {
 }
 html[data-theme="dark"] .history,
 html[data-theme="dark"] .sidecard,
-html[data-theme="dark"] .chathead,
 html[data-theme="dark"] .composer,
 html[data-theme="dark"] .result td,
 html[data-theme="dark"] .result th {
@@ -1750,9 +1717,6 @@ html[data-theme="dark"] .search input {
 .result-kpis div {
   padding: 6px 8px;
 }
-.chathead {
-  height: 54px;
-}
 .messages {
   padding-top: 15px;
 }
@@ -1889,10 +1853,6 @@ html[data-theme="dark"] .chat {
   background: #3a3d44;
   border-color: #5f646c;
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.22);
-}
-html[data-theme="dark"] .chathead {
-  background: linear-gradient(180deg, #41454d 0%, #3c3f47 100%);
-  border-bottom-color: #565a61;
 }
 html[data-theme="dark"] .demo {
   background: #4a4e56;
@@ -2041,6 +2001,45 @@ html[data-theme="dark"] .toast {
   gap: 5px;
   flex-wrap: wrap;
   margin: 6px 0 8px;
+}
+.scenario-body {
+  display: grid;
+  /* Reserve room for the GPA rows while the empty state or skeleton is shown. */
+  min-block-size: 164px;
+}
+.scenario-body-demo {
+  min-block-size: 252px;
+}
+.scenario-empty {
+  place-self: center;
+  max-inline-size: 24ch;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.scenario-loading {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+}
+.side .scenario-loading .line {
+  margin: 0;
+}
+.scenario-loading .line > :first-child {
+  width: 55%;
+}
+.scenario-loading .line > :last-child {
+  width: 18%;
+}
+.scenario-loading .scenario-skeleton-tag {
+  width: 40%;
+  height: 10px;
+}
+.scenario-loading .scenario-skeleton-badge {
+  width: 54%;
+  height: 19px;
+  border-radius: 999px;
 }
 
 /* What-If v7: isolated simulator and temporary robot feedback */
@@ -3150,13 +3149,6 @@ html:not([data-theme="dark"]) :is(.modal-head, .result-head, .long) {
     padding-inline: 1rem;
   }
 }
-@media (max-width: 420px) {
-  #advisorMode {
-    max-width: 7rem;
-    text-align: center;
-    line-height: 1.25;
-  }
-}
 .answer :is(.result-head, .grade, strong, b) {
   font-weight: 600;
 }
@@ -3758,17 +3750,6 @@ html .live-advisor-result .result-body {
     animation: none;
   }
 }
-.ai-mark svg.bot-mascot {
-  display: block;
-  width: 28px;
-  height: 28px;
-  stroke: none;
-  fill: none;
-}
-.welcome .ai-mark svg.bot-mascot {
-  width: 40px;
-  height: 40px;
-}
 .history-search-dialog [hidden] {
   display: none !important;
 }
@@ -4160,9 +4141,6 @@ html[data-theme="dark"] .advisor-skeleton-bar {
 .history-collapse svg {
   width: 22px;
   height: 22px;
-}
-.chathead b {
-  font-weight: 750;
 }
 @keyframes sim-modal-in {
   0% {

@@ -6,7 +6,7 @@ import type {
   PageResponse,
 } from "../../../../docs/fe-api-contract";
 import type { AdvisorFailure } from "../../../services/api/advisorProtocol";
-import { requireElement } from "./dom";
+import { requireElement, setScenarioState } from "./dom";
 import type * as dom from "./dom";
 import {
   advisorPayload,
@@ -76,8 +76,8 @@ export function createLiveAdvisor({
   ico,
   modal,
   toast,
-  welcome,
   userNode,
+  appendSentMessage,
   aiNode,
   setBusy: setComposerBusy,
   scroll,
@@ -90,8 +90,8 @@ export function createLiveAdvisor({
   ico: typeof dom.ico;
   modal: typeof dom.modal;
   toast: typeof dom.toast;
-  welcome: () => void;
   userNode: (text: string) => void;
+  appendSentMessage: (text: string) => void;
   aiNode: () => HTMLElement;
   setBusy: (busy: boolean) => void;
   scroll: () => void;
@@ -148,8 +148,6 @@ export function createLiveAdvisor({
       .reverse()
       .find((row) => advisorPayload(row)?.gpaGoal);
     const goal = latest && advisorPayload(latest)?.gpaGoal;
-    $("#scenarioEmpty").hidden = Boolean(goal);
-    $("#scenarioData").hidden = !goal;
     $("#scenarioData").innerHTML = goal?.preview
       ? `<div class="scenario-tag">Phương án trong hội thoại</div>
         <div class="line"><span>GPA kỳ dự kiến</span><b>${formatAdvisorScore(goal.preview.semesterGpa)}</b></div>
@@ -159,6 +157,7 @@ export function createLiveAdvisor({
       : goal
         ? `<p>${esc(goal.message)}</p>`
         : "";
+    setScenarioState(goal ? "result" : "empty");
   }
 
   function updateFollowups() {
@@ -204,7 +203,6 @@ export function createLiveAdvisor({
     clearPendingSources();
     $("#thread").replaceChildren();
     $("#thread").setAttribute("aria-busy", "false");
-    if (!messages.length) welcome();
     for (const row of messages) {
       if (row.role === "USER") userNode(row.content);
       else finish(aiNode(), row);
@@ -369,6 +367,7 @@ export function createLiveAdvisor({
     }
     const version = ++selectedVersion;
     loading = true;
+    setScenarioState("loading");
     clearPendingSources();
     $("#thread").replaceChildren();
     $("#thread").setAttribute("aria-busy", "true");
@@ -378,7 +377,6 @@ export function createLiveAdvisor({
       if (version !== selectedVersion) return;
       sessionId = detail.sessionId;
       messages = detail.messages ?? [];
-      $("#prompt").value = "";
       renderHistory();
       render();
       onOpen();
@@ -400,7 +398,6 @@ export function createLiveAdvisor({
     loading = false;
     sessionId = undefined;
     messages = [];
-    $("#prompt").value = "";
     renderHistory();
     render();
     onOpen();
@@ -461,6 +458,7 @@ export function createLiveAdvisor({
         ? "Lượt trả lời đã dừng."
         : "Lượt trả lời chưa hoàn tất.";
     releaseTurn(turn);
+    updateScenario();
     if (!outcome.suppressed)
       toast(
         outcome.message || outcome.title || "Lượt trả lời chưa hoàn tất.",
@@ -544,10 +542,7 @@ export function createLiveAdvisor({
     const settings = chatSettings.getSelection();
     if (!settings) return;
     const prompt = $("#prompt");
-    prompt.value = "";
-    prompt.style.height = "";
-    document.querySelector(".welcome")?.remove();
-    userNode(question);
+    appendSentMessage(question);
     const node = aiNode();
     const clientRequestId = advisorUuid();
     node.id = `advisor-message-${clientRequestId}`;
@@ -623,6 +618,7 @@ export function createLiveAdvisor({
             turn.activity.showIntentClassified(displayMessage);
         } else if (frame.event === "tool.started") {
           const data = frame.data.data;
+          if (data.toolName === "solveGpaGoal") setScenarioState("loading");
           turn.activity.startTool(data.toolCallId, data.displayMessage);
         } else if (frame.event === "tool.completed") {
           turn.activity.finishTool(frame.data.data.toolCallId);

@@ -27,7 +27,6 @@ import "katex/dist/katex.min.css";
 import "./advisor.css";
 import {
   $,
-  advisorMascot,
   esc,
   ico,
   hydrate,
@@ -35,6 +34,7 @@ import {
   modal,
   renderStatusBadge,
   requireElement,
+  setScenarioState,
 } from "./dom";
 import { createAdvisorBridge } from "./bridge";
 import {
@@ -67,6 +67,10 @@ let current =
 const thread = $("#thread"),
   msgs = $("#messages"),
   scrollIndicator = $("#advisorScrollIndicator");
+const chatForm = $("#chatForm");
+const composerInner = $(".composer-inner");
+const demoConversationLabel =
+  '<div class="date">Cuộc trò chuyện · Dữ liệu học vụ mẫu</div>';
 const chatScroll = createAdvisorScroll(msgs, scrollIndicator);
 new ResizeObserver(() => chatScroll.scroll()).observe(thread);
 new ResizeObserver(() => chatScroll.scroll()).observe(msgs);
@@ -86,10 +90,7 @@ function sync() {
     },
     c = calc(v.g, v.grad);
   renderAcademicSummary();
-  $("#scenarioEmpty").hidden = !!s.hasScenario;
-  $("#scenarioData").hidden = !s.hasScenario;
   $("#sideTerm").textContent = fmt(c.term);
-  $("#scenarioEmpty").textContent = "Chưa có kịch bản trong hội thoại.";
   $("#scenarioData").setAttribute(
     "aria-label",
     s.preview ? "Phương án đề xuất chưa áp dụng" : "Kịch bản giả định",
@@ -117,6 +118,7 @@ function sync() {
       : "Không phát sinh chặn trong chuỗi tiên quyết mẫu.";
   $("#impact").textContent =
     v.g[0] === 0 ? "Vướng tiên quyết" : "Thỏa mãn tiên quyết";
+  setScenarioState(s.hasScenario ? "result" : "empty");
   followups();
   persist();
 }
@@ -196,13 +198,6 @@ function followups() {
 }
 const scroll = () => chatScroll.scroll();
 const scrollLiveChat = scroll;
-function welcome() {
-  thread.innerHTML = `<div class="welcome">
-    <div class="ai-mark">${ico("spark")}</div>
-    <h2>Hôm nay bạn muốn tìm hiểu gì?</h2>
-    <p>Hỏi đáp quy chế, khám phá chương trình đào tạo hoặc lập kế hoạch GPA với các công cụ học vụ.</p>
-  </div>`;
-}
 function userNode(text: string) {
   const el = document.createElement("div");
   el.className = "user";
@@ -210,6 +205,30 @@ function userNode(text: string) {
   el.setAttribute("aria-label", "Bạn");
   el.innerHTML = `<div class="bubble">${esc(text)}</div>`;
   thread.append(el);
+}
+function resetComposer() {
+  const prompt = $("#prompt");
+  prompt.value = "";
+  prompt.style.height = "";
+  for (const animation of composerInner.getAnimations()) {
+    animation.cancel();
+  }
+}
+function appendSentMessage(text: string) {
+  const animate =
+    !thread.hasChildNodes() &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const startTop = animate ? chatForm.getBoundingClientRect().top : null;
+  resetComposer();
+  userNode(text);
+  if (startTop === null) return;
+
+  // Apply the docked layout immediately, then slide from the previous position.
+  const offset = startTop - chatForm.getBoundingClientRect().top;
+  composerInner.animate(
+    [{ transform: `translateY(${offset}px)` }, { transform: "translateY(0)" }],
+    { duration: 340, easing: "cubic-bezier(0.2, 0.75, 0.25, 1)" },
+  );
 }
 function aiNode() {
   const el = document.createElement("div");
@@ -264,16 +283,11 @@ function finishNode(el: HTMLElement, m: DemoAnswer) {
     `<div class="msg-actions"><button data-copy="${esc(m.text)}" title="Sao chép">${ico("copy")}</button><button data-retry title="Tạo lại phản hồi">${ico("refresh")}</button><button data-vote="up" title="Hữu ích">${ico("up")}</button><button data-vote="down" title="Chưa hữu ích">${ico("down")}</button></div>`;
 }
 function render() {
-  thread.innerHTML = "";
-  if (!current.messages.length) welcome();
-  else {
-    thread.innerHTML =
-      '<div class="date">Cuộc trò chuyện · Dữ liệu học vụ mẫu</div>';
-    current.messages.forEach((m) => {
-      if (m.role === "user") userNode(m.text);
-      else finishNode(aiNode(), m);
-    });
-  }
+  thread.innerHTML = current.messages.length ? demoConversationLabel : "";
+  current.messages.forEach((m) => {
+    if (m.role === "user") userNode(m.text);
+    else finishNode(aiNode(), m);
+  });
   hist();
   sync();
   requestAnimationFrame(() => chatScroll.follow());
@@ -298,19 +312,22 @@ async function send(raw: string, override?: DemoOverride) {
   raw = raw.trim();
   if (!raw || busy) return;
   const session = current;
-  if (!session.messages.length) {
-    thread.innerHTML =
-      '<div class="date">Cuộc trò chuyện · Dữ liệu học vụ mẫu</div>';
-    if (!session.customTitle && session.title === "Trò chuyện mới") {
-      session.title = raw.length > 48 ? raw.slice(0, 48) + "…" : raw;
-    }
+  const firstMessage = !session.messages.length;
+  if (
+    firstMessage &&
+    !session.customTitle &&
+    session.title === "Trò chuyện mới"
+  ) {
+    session.title = raw.length > 48 ? raw.slice(0, 48) + "…" : raw;
   }
   session.messages.push({
     role: "user",
     text: raw,
     ...(override ? { override } : {}),
   });
-  userNode(raw);
+  appendSentMessage(raw);
+  if (firstMessage)
+    thread.insertAdjacentHTML("afterbegin", demoConversationLabel);
   hist();
   persist();
   const el = aiNode();
@@ -328,6 +345,13 @@ async function send(raw: string, override?: DemoOverride) {
     await delay(550);
     if (token.cancel) throw 0;
     const { result, state } = plan(raw, current, override);
+    if (
+      result.tools.some(
+        ([name]) => name === "simulate_gpa" || name === "solve_gpa_goal",
+      )
+    ) {
+      setScenarioState("loading");
+    }
     const steps = [];
     for (const [, label] of result.tools) {
       if (token.cancel) throw 0;
@@ -367,6 +391,7 @@ async function send(raw: string, override?: DemoOverride) {
     sync();
     scroll();
   } catch {
+    setScenarioState(session.state.hasScenario ? "result" : "empty");
     const partial = prose.textContent;
     const message: DemoAnswer = {
       role: "ai",
@@ -422,6 +447,7 @@ function newChat() {
   }
   const session = blankSession();
   store.sessions.unshift(session);
+  resetComposer();
   switchTo(session);
   closeMobilePanels();
   $("#prompt").focus();
@@ -464,6 +490,7 @@ $("#modal").addEventListener("click", (event) => {
 });
 const liveProfileMode =
   new URLSearchParams(window.location.search).get("profile") === "live";
+$("#sideResult").classList.toggle("scenario-body-demo", !liveProfileMode);
 let liveProfile: AdvisorProfile | null = null;
 let profileStatus: AdvisorProfileMessage["status"] = "loading";
 const profileNumber = (value: unknown): value is number =>
@@ -740,13 +767,14 @@ const liveAdvisor = advisorBridge
       ico,
       modal,
       toast,
-      welcome,
       userNode,
+      appendSentMessage,
       aiNode,
       setBusy,
       scroll: scrollLiveChat,
       onStreamingChange: (streaming) => chatScroll.setStreaming(streaming),
       onOpen() {
+        resetComposer();
         closeMobilePanels();
         chatScroll.follow();
       },
@@ -795,9 +823,6 @@ const simulator = createSimulator(
 );
 if (liveAdvisor) {
   window.addEventListener("pagehide", liveAdvisor.dispose);
-  $("#advisorMode").textContent = "TRỢ LÝ HỌC VỤ";
-  $(".composer-note").textContent =
-    "EduHub AI có thể mắc lỗi. Hãy đối chiếu thông tin quan trọng với quy chế và hồ sơ.";
   window.addEventListener(
     "message",
     (event: MessageEvent<AdvisorReadyMessage | null>) => {
@@ -877,25 +902,19 @@ document.addEventListener("click", (e) => {
     else toast("Hãy chọn văn bản để sao chép.");
   }
 });
-$("#chatForm").addEventListener("submit", (e) => {
+chatForm.addEventListener("submit", (e) => {
   e.preventDefault();
   if (busy) {
     stop();
     return;
   }
   const p = $("#prompt");
-  if (p.value.trim()) {
-    void send(p.value);
-    if (!liveAdvisor) {
-      p.value = "";
-      p.style.height = "";
-    }
-  }
+  if (p.value.trim()) void send(p.value);
 });
 $("#prompt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    if (!busy) $("#chatForm").requestSubmit();
+    if (!busy) chatForm.requestSubmit();
   }
 });
 $("#prompt").addEventListener("input", () => {
@@ -922,13 +941,22 @@ updateTips();
 if (liveAdvisor) {
   renderAcademicSummary();
   liveAdvisor.render();
-} else render();
+} else {
+  if (current.messages.length) {
+    // Open the page in a blank chat without changing the saved conversation.
+    const draft = store.sessions.find(
+      (session) =>
+        !session.messages.length &&
+        !session.customTitle &&
+        session.title === "Trò chuyện mới",
+    );
+    current = draft ?? blankSession();
+    if (!draft) store.sessions.unshift(current);
+  }
+  render();
+}
 
 (function () {
-  const updateMark = (mark: Element) => {
-    if (!mark.firstElementChild?.classList.contains("bot-mascot"))
-      mark.innerHTML = advisorMascot;
-  };
   const updateText = (node: Node) => {
     if (
       node.nodeValue?.includes("EduHub AI") &&
@@ -942,8 +970,6 @@ if (liveAdvisor) {
       return;
     }
     if (!(root instanceof Element)) return;
-    if (root.matches(".ai-mark")) updateMark(root);
-    root.querySelectorAll(".ai-mark").forEach(updateMark);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) updateText(walker.currentNode);
   };
@@ -955,11 +981,6 @@ if (liveAdvisor) {
         updateText(mutation.target);
         continue;
       }
-      if (
-        mutation.target instanceof Element &&
-        mutation.target.matches(".ai-mark")
-      )
-        updateMark(mutation.target);
       mutation.addedNodes.forEach(updateBrand);
     }
   }).observe(document.body, {

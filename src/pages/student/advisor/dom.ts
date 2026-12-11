@@ -51,6 +51,13 @@ export function renderStatusBadge(label: string, tone: StatusTone) {
   return `<span class="status-badge" data-tone="${tone}">${esc(label)}</span>`;
 }
 
+export function setScenarioState(state: "empty" | "loading" | "result") {
+  $("#sideResult").setAttribute("aria-busy", String(state === "loading"));
+  $("#scenarioEmpty").hidden = state !== "empty";
+  $("#scenarioLoading").hidden = state !== "loading";
+  $("#scenarioData").hidden = state !== "result";
+}
+
 const icons: Record<string, string> = {
   spark:
     '<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/>',

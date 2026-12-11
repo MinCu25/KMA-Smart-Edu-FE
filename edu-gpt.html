@@ -102,12 +102,6 @@
       <main class="shell">
         <div class="work">
           <section class="chat">
-            <div class="chathead">
-              <div class="ai-mark" data-i="spark"></div>
-              <div><b>EduGPT</b></div>
-              <div class="spacer"></div>
-              <span class="demo" id="advisorMode">MÔ PHỎNG AGENT</span>
-            </div>
             <div class="messages" id="messages" tabindex="0" role="region" aria-label="Nội dung hội thoại">
               <div class="thread" id="thread"></div>
               <div class="advisor-scroll-anchor">
@@ -126,6 +120,7 @@
             </div>
             <div class="composer">
               <div class="composer-inner">
+                <h2 class="welcome">Hôm nay bạn muốn tìm hiểu gì?</h2>
                 <div
                   class="suggestions"
                   id="followups"
@@ -180,10 +175,10 @@
                     data-i="send"
                   ></button>
                 </form>
-                <div class="composer-note">
-                  Demo tương tác · AI, RAG và tool calling được mô phỏng cục bộ,
-                  không kết nối máy chủ.
-                </div>
+              </div>
+              <div class="composer-note">
+                EduGPT có thể mắc lỗi. Hãy đối chiếu thông tin quan trọng với
+                quy chế và hồ sơ.
               </div>
             </div>
           </section>
@@ -262,9 +257,34 @@
                 <div class="side-title">
                   <span data-i="target"></span> Kết quả mô phỏng
                 </div>
-                <div class="pad" id="sideResult">
-                  <div class="muted" id="scenarioEmpty">
-                    Chưa có kịch bản trong hội thoại.
+                <div
+                  class="pad scenario-body"
+                  id="sideResult"
+                  aria-live="polite"
+                >
+                  <p class="scenario-empty" id="scenarioEmpty">
+                    Hỏi EduGPT cách đạt mục tiêu GPA. Phương án sẽ hiện ở đây.
+                  </p>
+                  <div
+                    class="scenario-loading"
+                    id="scenarioLoading"
+                    aria-hidden="true"
+                    hidden
+                  >
+                    <span class="advisor-skeleton-bar scenario-skeleton-tag"></span>
+                    <div class="line">
+                      <span class="advisor-skeleton-bar"></span>
+                      <span class="advisor-skeleton-bar"></span>
+                    </div>
+                    <div class="line">
+                      <span class="advisor-skeleton-bar"></span>
+                      <span class="advisor-skeleton-bar"></span>
+                    </div>
+                    <div class="line">
+                      <span class="advisor-skeleton-bar"></span>
+                      <span class="advisor-skeleton-bar"></span>
+                    </div>
+                    <span class="advisor-skeleton-bar scenario-skeleton-badge"></span>
                   </div>
                   <div id="scenarioData" hidden>
                     <div class="scenario-tag" id="scenarioTag">Giả định</div>
