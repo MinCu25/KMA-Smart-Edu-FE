@@ -58,7 +58,6 @@ const PortalShell = memo(function PortalShell({
 
 function HomeLogin({ onNavigate }: PageProps) {
   const { login } = useAuth();
-  const { notify } = useUI();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [visible, setVisible] = useState(false);
@@ -100,7 +99,6 @@ function HomeLogin({ onNavigate }: PageProps) {
           };
           setErrors(nextErrors);
           if (nextErrors.username || nextErrors.password) {
-            notify(nextErrors.username || nextErrors.password, "warning", "Hãy kiểm tra thông tin đăng nhập");
             (nextErrors.username ? usernameRef : passwordRef).current?.focus();
             return;
           }

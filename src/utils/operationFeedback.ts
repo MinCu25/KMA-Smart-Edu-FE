@@ -57,6 +57,7 @@ export function notifyOperationFailure(
     key?: string;
     details?: readonly string[];
     atomicImport?: boolean;
+    shownInline?: true | readonly ApiError["errors"][number][];
   } = {},
 ) {
   const {
@@ -73,19 +74,36 @@ export function notifyOperationFailure(
   if (error instanceof ApiError && error.context) logOperationFailure(error);
   else if (!(error instanceof ApiError || error instanceof UserActionError))
     logFrontendEvent("runtime");
+  const { shownInline } = options;
+  if (shownInline === true) {
+    options.operation?.cancel();
+    return;
+  }
+  const apiDetails =
+    error instanceof ApiError
+      ? error.errors.filter((detail) => !shownInline?.includes(detail))
+      : undefined;
+  if (
+    shownInline?.length &&
+    apiDetails?.length === 0 &&
+    error instanceof ApiError &&
+    !error.outcomeUnknown &&
+    (error.kind === "business-rule" || error.kind === "http")
+  ) {
+    options.operation?.cancel();
+    return;
+  }
   const details =
     options.details ??
-    (error instanceof ApiError
-      ? error.errors.map(({ field, message }) => {
-          const row = /^rows\[(\d+)\](?:\.(.+))?$/.exec(field);
-          if (row)
-            return `Dòng Excel ${row[1]}${row[2] ? ` · ${row[2]}` : ""}: ${message}`;
-          const student = /^students\[(\d+)\](?:\.(.+))?$/.exec(field);
-          if (student)
-            return `Mục sinh viên ${Number(student[1]) + 1}${student[2] ? ` · ${student[2]}` : ""}: ${message}`;
-          return `${field ? `${field}: ` : ""}${message}`;
-        })
-      : undefined);
+    apiDetails?.map(({ field, message }) => {
+      const row = /^rows\[(\d+)\](?:\.(.+))?$/.exec(field);
+      if (row)
+        return `Dòng Excel ${row[1]}${row[2] ? ` · ${row[2]}` : ""}: ${message}`;
+      const student = /^students\[(\d+)\](?:\.(.+))?$/.exec(field);
+      if (student)
+        return `Mục sinh viên ${Number(student[1]) + 1}${student[2] ? ` · ${student[2]}` : ""}: ${message}`;
+      return `${field ? `${field}: ` : ""}${message}`;
+    });
   const rejected =
     error instanceof ApiError &&
     error.kind === "business-rule" &&
@@ -99,7 +117,10 @@ export function notifyOperationFailure(
   const key = `${options.key ?? action}:${error instanceof ApiError ? failureKey(error) : "runtime"}`;
   const businessDetail = error instanceof ApiError ? error.businessDetail : undefined;
   const noticeDetails =
-    businessDetail && businessDetail !== reason && !details?.includes(businessDetail)
+    businessDetail &&
+    businessDetail !== reason &&
+    !details?.includes(businessDetail) &&
+    !shownInline?.some(({ message }) => message === businessDetail)
       ? [businessDetail, ...(details ?? [])]
       : details;
   const metadata = { key, details: noticeDetails?.map(redactNoticeDetail) };

@@ -61,7 +61,6 @@ function useAuthState() {
     seenExpiry.current = expiryRevision;
     if (!session) announce(sessionExpiredMessage, "warning", undefined, {
       key: "auth.sessionExpired",
-      persistent: true,
     });
   }, [session, expiryRevision]);
 

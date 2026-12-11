@@ -13,7 +13,6 @@ import { knowledgeStatusLabel } from "../../utils/statusLabels";
 import { formatDate } from "../../utils/formatDate";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { useUI } from "../../context/UIContext";
-import { useErrorToast } from "../../hooks/useErrorToast";
 import { useManagement } from "../../context/ManagementContext";
 import {
   EditForm,
@@ -363,7 +362,6 @@ function Upload({
 }) {
   const [file, setFile] = useState<File | null>(null),
     [error, setError] = useState("");
-  useErrorToast(error);
   return (
     <EditForm
       fields={[

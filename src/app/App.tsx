@@ -16,16 +16,6 @@ import type { Page } from "../types/navigation";
 import { PageSkeleton } from "../components/common/Skeleton";
 import { dismissLoadingNotifications } from "../utils/notifications";
 
-function nativeValidationMessage(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
-  const validity = field.validity;
-  if (validity.valueMissing) return "Hãy điền thông tin bắt buộc.";
-  if (validity.typeMismatch && field instanceof HTMLInputElement && field.type === "email")
-    return "Hãy kiểm tra định dạng email.";
-  if (validity.rangeOverflow || validity.rangeUnderflow || validity.stepMismatch)
-    return field.title || "Hãy nhập giá trị trong khoảng và định dạng cho phép.";
-  return field.title || "Hãy kiểm tra định dạng và độ dài của trường được đánh dấu.";
-}
-
 export default function App() {
   const readPage = (): Page => {
     const hash = window.location.hash.slice(1);
@@ -52,7 +42,6 @@ export default function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const { setDialog, notify } = useUI();
-  const invalidForms = useRef(new WeakSet<HTMLFormElement>());
   function navigate(next: Page) {
     setShowHome(false);
     if (next === "academic-dashboard") next = "admin";
@@ -135,18 +124,7 @@ export default function App() {
     </div>
   );
   return (
-    <div
-      ref={root}
-      onInvalidCapture={(event) => {
-        const field = event.target;
-        if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement ||
-          field instanceof HTMLTextAreaElement) || !field.form || invalidForms.current.has(field.form)) return;
-        const form = field.form;
-        invalidForms.current.add(form);
-        queueMicrotask(() => invalidForms.current.delete(form));
-        notify(nativeValidationMessage(field), "warning", "Hãy kiểm tra thông tin đã nhập");
-      }}
-    >
+    <div ref={root}>
       {atHome ? (
         <HomePage onNavigate={navigate} />
       ) : session?.requirePasswordChange ? (

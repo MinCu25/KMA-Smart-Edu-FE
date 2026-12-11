@@ -1,6 +1,4 @@
-import { useErrorToast } from "../../hooks/useErrorToast";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
-import { removeNotification } from "../../utils/notifications";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAcademic } from "../../context/AcademicContext";
 import { closePortalDialog } from "../../utils/closePortalDialog";
@@ -229,11 +227,9 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
   const [sel, select] = useState<Selection>(),
     [room, setRoom] = useState<Room>(),
     [detailError, setDetailError] = useState("");
-  useErrorToast(filterError);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     let active = true;
-    let toastId: string | undefined;
     setPending(true);
     setError("");
     store
@@ -254,20 +250,18 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
       .catch((e) => {
         if (active) {
           setError("Chưa tải được danh sách phòng học.");
-          toastId = notifyOperationFailure(e, "tải danh sách phòng học");
+          notifyOperationFailure(e, "tải danh sách phòng học", { shownInline: true });
           setPending(false);
         }
       });
     return () => {
       active = false;
-      if (toastId) removeNotification(toastId);
     };
   }, [store, query, page, revision]);
   useEffect(() => {
     if (!sel) return;
     dialog.current?.showModal();
     let active = true;
-    let toastId: string | undefined;
     if (sel.id !== undefined)
       store
         .get(sel.id)
@@ -281,12 +275,11 @@ function RoomsScreen({ store }: { store: RoomsStore }) {
           if (active) {
             setRoom(undefined);
             setDetailError("Chưa tải được chi tiết phòng học.");
-            toastId = notifyOperationFailure(e, "tải chi tiết phòng học");
+            notifyOperationFailure(e, "tải chi tiết phòng học", { shownInline: true });
           }
         });
     return () => {
       active = false;
-      if (toastId) removeNotification(toastId);
     };
   }, [sel, store]);
   function open(mode: Selection["mode"], id?: number) {

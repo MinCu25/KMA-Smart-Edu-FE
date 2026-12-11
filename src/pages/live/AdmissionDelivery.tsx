@@ -1,8 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { StatusBadge } from "../../components/common/StatusBadge";
-import { announce, removeNotification } from "../../utils/notifications";
-import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { announce } from "../../utils/notifications";
 import { getStatus } from "../../utils/statusLabels";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -27,7 +26,6 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
   const [filter, setFilter] = useState("");
   const [revision, refresh] = useState(0);
   const previousProgress = useRef<AdmissionNotificationProgressResponse>(undefined);
-  const readNotice = useRef<string>(undefined);
   const loadProgress = useCallback(
     () =>
       request<AdmissionNotificationProgressResponse>(
@@ -47,11 +45,11 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
 
   const progress = useLiveData(loadProgress, revision, false, {
     keepPreviousData: true,
-    notifyFailure: false,
+    action: "tải tiến độ gửi email nhập học",
   });
   const details = useLiveData(loadDetails, revision, false, {
     keepPreviousData: true,
-    notifyFailure: false,
+    action: "tải danh sách email nhập học",
   });
   const status = progress?.data;
   const sample = details?.data;
@@ -60,28 +58,10 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
   const refreshing = Boolean(progress?.pending || details?.pending);
   const canPoll = plan.canViewEmailProgress || plan.state === "CONFIRMING";
   useEffect(() => {
-    if (progress?.failure || details?.failure) {
-      if (readNotice.current) return;
-      readNotice.current = notifyOperationFailure(progress?.failure ?? details?.failure, "cập nhật tiến độ email nhập học", {
-        key: `admission.emailProgress:${plan.id}`,
-      });
-    } else if (!refreshing && status && readNotice.current) {
-      removeNotification(readNotice.current);
-      readNotice.current = undefined;
-    }
-  }, [plan.id, progress?.failure, details?.failure, status, refreshing]);
-  useEffect(() => () => {
-    if (readNotice.current) removeNotification(readNotice.current);
-  }, []);
-  useEffect(() => {
     if (!status || previousProgress.current === status) return;
     const previous = previousProgress.current;
     previousProgress.current = status;
-    if (!status.dispatchEnabled && !status.isComplete &&
-        (!previous || previous.dispatchEnabled)) {
-      announce("Email còn chờ sẽ được xử lý khi hệ thống bật gửi trở lại.", "warning",
-        "Hệ thống đang tạm ngừng gửi email nhập học", { key: `admission.emailPaused:${plan.id}` });
-    } else if (previous && !previous.isComplete && status.isComplete && status.totalNotifications > 0) {
+    if (previous && !previous.isComplete && status.isComplete && status.totalNotifications > 0) {
       const warning = status.permanentlyFailedCount > 0 || status.skippedCount > 0;
       announce(`${status.sentCount} đã gửi, ${status.permanentlyFailedCount} thất bại, ${status.skippedCount} bỏ qua.`,
         warning ? "warning" : "success", "Đã kết thúc xử lý email nhập học",
@@ -104,6 +84,9 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
 
   return (
     <>
+      {progress?.error && (
+        <p className="admission-note" role="alert">{progress.error}</p>
+      )}
       {status ? (
         <>
           <p className="admission-note">
@@ -136,13 +119,11 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
           </dl>
           {!status.dispatchEnabled && !status.isComplete && (
             <p className="admission-note">
-              Hệ thống đang tạm ngừng gửi email nhập học.
+              Hệ thống đang tạm ngừng gửi email nhập học. Email còn chờ sẽ được xử lý khi hệ thống bật gửi trở lại.
             </p>
           )}
         </>
-      ) : progress?.error ? (
-        <p className="admission-note" role="status">{progress.error}</p>
-      ) : (
+      ) : !progress?.error && (
         <div className="admission-progress-skeleton" role="status" aria-label="Đang tải tiến độ gửi thông báo">
           <Skeleton width="min(16rem, 80%)" height={14} />
           <Skeleton height="0.6rem" />
@@ -184,6 +165,9 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
           <RefreshCw size={15} aria-hidden="true" /> Làm mới
         </button>
       </div>
+      {details?.error && (
+        <p className="admission-note" role="alert">{details.error}</p>
+      )}
       {rows ? (
         <>
           {details?.error && <small>Dữ liệu lần đọc trước</small>}
@@ -238,9 +222,7 @@ export function AdmissionDelivery({ plan }: { plan: AdmissionPlanResponse }) {
             </nav>
           )}
         </>
-      ) : details?.error ? (
-        <p className="admission-note" role="status">{details.error}</p>
-      ) : (
+      ) : !details?.error && (
         <TableSkeleton rows={5} columns={5} />
       )}
     </>

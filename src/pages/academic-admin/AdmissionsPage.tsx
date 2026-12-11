@@ -76,7 +76,7 @@ export default function AdmissionsPage() {
     auth = useAuth(),
     d = useDemoData(),
     { log } = useManagement(),
-    { notify, notifyError, setDialog } = useUI();
+    { notifyError, setDialog } = useUI();
   const [file, setFile] = useState<File | null>(null),
     [reuseExisting, setReuseExisting] = useState(false),
     [cohort, setCohort] = useState(1),
@@ -127,8 +127,7 @@ export default function AdmissionsPage() {
     if (!Number.isInteger(max) || max < min)
       errors.max = "Sĩ số tối đa phải là số nguyên và không nhỏ hơn tối thiểu.";
     setError(errors);
-    const firstError = Object.values(errors)[0];
-    if (firstError) return notify(firstError, "warning", "Hãy kiểm tra thông tin phân lớp");
+    if (Object.keys(errors).length) return;
     const operation = beginOperation("Đang đọc danh sách nhập học…");
     setBusy(true);
     setResult([]);
@@ -268,8 +267,12 @@ export default function AdmissionsPage() {
       operation.finish(`Đã đọc ${parsed.length} hồ sơ. ${invalidCount} hồ sơ cần kiểm tra.`,
         invalidCount ? "warning" : "success");
     } catch (e) {
-      if (e instanceof UserActionError) setError({ file: e.message });
-      notifyOperationFailure(e, "đọc danh sách nhập học", { operation });
+      const shownInline = e instanceof UserActionError;
+      if (shownInline) setError({ file: e.message });
+      notifyOperationFailure(e, "đọc danh sách nhập học", {
+        operation,
+        shownInline: shownInline ? true : undefined,
+      });
     } finally {
       setBusy(false);
     }

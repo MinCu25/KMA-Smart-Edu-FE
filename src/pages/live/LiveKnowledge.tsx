@@ -346,7 +346,11 @@ export function LiveKnowledge() {
                 if (!data.get("expiryDate")) data.delete("expiryDate");
                 const file = data.get("file");
                 if (!(file instanceof File) || !file.size || !/\.(pdf|docx|txt)$/i.test(file.name)) {
-                  announce("Hãy chọn tệp PDF, DOCX hoặc TXT có nội dung.", "warning", "Tệp tài liệu chưa hợp lệ");
+                  const input = e.currentTarget.elements.namedItem("file");
+                  if (input instanceof HTMLInputElement) {
+                    input.setCustomValidity("Hãy chọn tệp PDF, DOCX hoặc TXT có nội dung.");
+                    input.reportValidity();
+                  }
                   return;
                 }
                 submitUpload({ form: data, file });
@@ -381,6 +385,7 @@ export function LiveKnowledge() {
                       name="file"
                       accept=".pdf,.docx,.txt"
                       required
+                      onChange={(event) => event.currentTarget.setCustomValidity("")}
                     />
                   </label>
                   <button className="btn primary">Tải tài liệu lên</button>
@@ -657,7 +662,9 @@ export function LiveKnowledge() {
             })}
           />}
         </div>
-        {documents && readError && <small>Dữ liệu lần đọc trước</small>}
+        {documents && readError && (
+          <p role="alert">{readError} Dữ liệu đang hiển thị chưa được cập nhật.</p>
+        )}
         <nav className="knowledge-pagination" aria-label="Phân trang tài liệu">
           <button
             className="btn"

@@ -90,7 +90,7 @@ export default function GradesPage() {
         ),
       )
     )
-      return announce("Điểm phải là số từ 0 đến 10.", "warning", "Hãy kiểm tra điểm quá trình");
+      return;
     const moduleClassId = academicData.classes.find(
       (c) => c.moduleClassCode === selected,
     )?.id;

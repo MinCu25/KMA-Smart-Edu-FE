@@ -54,7 +54,7 @@ export function PasswordForm({ onLogout }: { onLogout?: () => void }) {
         if (firstLogin) {
           operation.finish("Hãy kiểm tra lại thông tin đổi mật khẩu.", "warning", "Chưa thể đổi mật khẩu");
         } else {
-          operation.finish("Mật khẩu hiện tại không đúng.", "warning", "Chưa thể đổi mật khẩu");
+          operation.cancel();
           form.setErrors((errors) => ({
             ...errors,
             currentPassword: ["Mật khẩu hiện tại không đúng."],

@@ -545,7 +545,7 @@ export function StudentRegistration() {
       {result?.error && (
         <div className="registration-refresh">
           <p role="alert">
-            {result.error}. Dữ liệu đang hiển thị chưa được cập nhật.
+            {result.error} Dữ liệu đang hiển thị chưa được cập nhật.
           </p>
           <button
             type="button"

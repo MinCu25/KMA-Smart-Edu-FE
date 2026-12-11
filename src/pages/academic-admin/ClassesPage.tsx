@@ -49,7 +49,7 @@ function Opening({
 }) {
   const a = useAcademic(),
     { log } = useManagement(),
-    { notify, notifyError } = useUI();
+    { notify } = useUI();
   const [subject, setSubject] = useState(""),
     [count, setCount] = useState(1),
     [draft, setDraft] = useState<
@@ -113,8 +113,7 @@ function Opening({
           errors.list =
             "Đã có học phần mở trong kỳ. Vui lòng xác nhận mở thêm lớp song song.";
         setError(errors);
-        const firstError = Object.values(errors)[0];
-        if (firstError) return notifyError(firstError);
+        if (Object.keys(errors).length) return;
         setBusy(true);
         let nextId = Math.max(0, ...a.data.classes.map((c) => c.id));
         const created: ModuleClassResponse[] = [],
@@ -331,7 +330,6 @@ function Opening({
                   : "",
             };
             setError(errors);
-            notifyError(errors.subject || errors.count);
             return;
           }
           setDraft((old) => [

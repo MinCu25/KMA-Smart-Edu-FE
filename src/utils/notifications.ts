@@ -3,7 +3,6 @@ export type NotificationTone =
 
 export type NotificationOptions = {
   key?: string;
-  persistent?: boolean;
   details?: readonly string[];
 };
 
@@ -17,13 +16,11 @@ export type Notification = NotificationOptions & {
 export type NotificationEvent =
   { notice: Notification } | { remove: string } | { clearLoading: true };
 
-export const SUCCESS_NOTICE_MS = 5000;
-export function notificationDuration(
-  tone: NotificationTone,
-  persistent = false,
-): number | null {
-  if (persistent || tone === "error" || tone === "loading") return null;
-  return tone === "warning" ? 8000 : SUCCESS_NOTICE_MS;
+export const NOTICE_DURATION_MS = 3000;
+export const NOTICE_EXIT_MS = 180;
+
+export function notificationDuration(tone: NotificationTone): number | null {
+  return tone === "loading" ? null : NOTICE_DURATION_MS;
 }
 
 let nextId = 0;
@@ -60,7 +57,6 @@ export function updateNotifications(
     previous.tone === notice.tone &&
     previous.title === notice.title &&
     previous.message === notice.message &&
-    previous.persistent === notice.persistent &&
     sameDetails;
   if (sameContent && (idIndex === -1 || idIndex === index)) return current;
   return current.flatMap((item, position) => {

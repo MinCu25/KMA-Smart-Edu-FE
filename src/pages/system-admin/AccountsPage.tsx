@@ -1,4 +1,4 @@
-import { removeNotification, beginOperation } from "../../utils/notifications";
+import { beginOperation } from "../../utils/notifications";
 import { notifyOperationFailure } from "../../utils/operationFeedback";
 import { readAllPages, useLiveRequest } from "../live/client";
 import { Users, GraduationCap, BookOpen, UserCog, Shield } from "lucide-react";
@@ -130,7 +130,6 @@ function AccountScreen({
   useEffect(() => {
     if (!live) return;
     let active = true;
-    let toastId: string | undefined;
     setRemote(undefined);
     setError("");
     const timer = setTimeout(() => {
@@ -143,13 +142,12 @@ function AccountScreen({
         .catch((e) => {
           if (!active) return;
           setError("Chưa tải được danh sách tài khoản.");
-          toastId = notifyOperationFailure(e, "tải danh sách tài khoản");
+          notifyOperationFailure(e, "tải danh sách tài khoản", { shownInline: true });
         });
     }, 150);
     return () => {
       active = false;
       clearTimeout(timer);
-      if (toastId) removeNotification(toastId);
     };
   }, [live, request, query, revision]);
   const source: AccountRow[] = live ? (remote ?? []) : users;

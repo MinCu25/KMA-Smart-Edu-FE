@@ -120,18 +120,15 @@ console.log(
 
 import {
   notificationDuration,
-  SUCCESS_NOTICE_MS,
   updateNotifications,
   visibleNotifications,
   type Notification,
 } from "../src/utils/notifications";
-assert.equal(SUCCESS_NOTICE_MS, 5000);
-assert.equal(notificationDuration("success"), 5000);
-assert.equal(notificationDuration("info"), 5000);
-assert.equal(notificationDuration("error"), null);
+assert.equal(notificationDuration("success"), 3000);
+assert.equal(notificationDuration("info"), 3000);
+assert.equal(notificationDuration("error"), 3000);
 assert.equal(notificationDuration("loading"), null);
-assert.equal(notificationDuration("warning"), 8000);
-assert.equal(notificationDuration("warning", true), null);
+assert.equal(notificationDuration("warning"), 3000);
 
 const pendingNotice: Notification = { id: "1", message: "Đang lưu", tone: "loading" };
 const completedNotice: Notification = { id: "1", message: "Đã lưu", tone: "success" };

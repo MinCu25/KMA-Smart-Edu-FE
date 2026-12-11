@@ -396,8 +396,9 @@ function ProcessScoreDialog({
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
+                const input = form.elements.namedItem("file");
+                if (needsVerification || !(input instanceof HTMLInputElement) || !checkGradeFile(input)) return;
                 const data = new FormData(form);
-                if (needsVerification || !checkGradeFile(data.get("file"))) return;
                 void run("nhập điểm quá trình từ Excel", async () => {
                   setSavedRoster(
                     await request<ProcessScoreRosterResponse>(
@@ -433,18 +434,19 @@ function ProcessScoreDialog({
                 </button>
                 <label>
                   Tệp điểm Excel
-                  <input name="file" type="file" accept=".xlsx" required />
+                  <input
+                    name="file"
+                    type="file"
+                    accept=".xlsx"
+                    required
+                    disabled={!roster.students.length}
+                    onChange={(event) => event.currentTarget.setCustomValidity("")}
+                  />
                 </label>
                 <button
                   className="btn primary"
-                  disabled={needsVerification}
-                  type={roster.students.length ? "submit" : "button"}
-                  onClick={roster.students.length ? undefined : () => announce(
-                    "Không có lượt học đang đăng ký đủ điều kiện nhập điểm quá trình trong lớp này.",
-                    "info",
-                    moduleClass.moduleClassCode,
-                    { key: `processScores.noEligibleEnrollments:${classId}` },
-                  )}
+                  disabled={needsVerification || !roster.students.length}
+                  type="submit"
                 >
                   Nhập điểm Excel
                 </button>

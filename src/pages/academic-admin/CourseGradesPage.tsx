@@ -13,7 +13,7 @@ export default function CourseGradesPage() {
   const { data, terms } = useAcademic();
   const { registrations, studentData } = useDemoData();
   const { grades, log } = useManagement();
-  const { notify, notifyError } = useUI();
+  const { notify } = useUI();
   const [semesterId, setSemesterId] = useState(String(terms[0]?.id ?? ""));
   const [classId, setClassId] = useState("");
   const [examGrades, setExamGrades] = usePersistentState<
@@ -142,24 +142,20 @@ export default function CourseGradesPage() {
                             className="course-grade-edit"
                             onSubmit={(event) => {
                               event.preventDefault();
-                              const value = String(
-                                new FormData(event.currentTarget).get(
-                                  "score",
-                                ) ?? "",
-                              ).trim();
+                              const input = event.currentTarget.elements.namedItem("score");
+                              if (!(input instanceof HTMLInputElement)) return;
+                              const value = input.value.trim();
                               if (
                                 !/^(?:10(?:\.0{1,3})?|\d(?:\.\d{1,3})?)$/.test(
                                   value,
                                 )
                               ) {
-                                notifyError(
-                                  "Điểm thi phải từ 0 đến 10, tối đa 3 chữ số thập phân.",
-                                );
+                                input.setCustomValidity("Điểm thi phải từ 0 đến 10, tối đa 3 chữ số thập phân.");
+                                input.reportValidity();
                                 return;
                               }
                               const score = Number(value);
-                              const input = event.currentTarget.elements.namedItem("score");
-                              if (input instanceof HTMLInputElement) input.value = formatScore(score);
+                              input.value = formatScore(score);
                               setExamGrades((previous) => ({
                                 ...previous,
                                 [classCode]: {
@@ -188,8 +184,9 @@ export default function CourseGradesPage() {
                               title={
                                 !hasProcessScores
                                   ? "Giảng viên cần lưu TP1 và TP2 trước."
-                                  : undefined
+                                  : "Điểm thi phải từ 0 đến 10, tối đa 3 chữ số thập phân."
                               }
+                              onChange={(event) => event.currentTarget.setCustomValidity("")}
                               required
                             />
                             <button

@@ -11,7 +11,7 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { useUI } from "../../context/UIContext";
 import { beginOperation } from "../../utils/notifications";
-import { notifyOperationFailure } from "../../utils/operationFeedback";
+import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
 import { admissionConfirmationNotice } from "./admissionFeedback";
 import {
   API_URLS,
@@ -51,7 +51,7 @@ export function Admission() {
   const [panel, setPanel] = useState<Panel>();
   const [busy, setBusy] = useState(false);
   const [planStale, setPlanStale] = useState(false);
-  const [error, setError] = useState<unknown>();
+  const [error, setError] = useState<{ cause: ApiError; action: string }>();
 
   const cohorts = useLiveData(
     useCallback(() => request<CohortResponse[]>("cohortOptions"), [request]),
@@ -70,6 +70,7 @@ export function Admission() {
       () => request<AdmissionCapacity>("admissionConfiguration"),
       [request],
     ),
+    catalogRevision,
   );
   const cohortsList = cohorts?.data ?? [];
   const cohortOptions =
@@ -110,8 +111,10 @@ export function Admission() {
   const scopeLabel = [cohort?.cohortCode, major?.majorName]
     .filter(Boolean)
     .join(" · ");
-  const outdated =
-    error instanceof ApiError && (error.code === 4132 || error.code === 4141);
+  const outdated = error?.cause.code === 4132 || error?.cause.code === 4141;
+  const inlineFailure = error && failureNotice(error.cause, error.action);
+  const errorDetails = Object.entries(errorMap(error?.cause))
+    .filter(([, detail]) => detail !== inlineFailure?.message);
 
   function open(next?: Panel) {
     setError(undefined);
@@ -145,8 +148,14 @@ export function Admission() {
       await work(operation);
       operation.cancel();
     } catch (failure) {
-      setError(failure);
-      notifyOperationFailure(failure, context, { operation });
+      const shownInline = panel && failure instanceof ApiError &&
+        (failure.errors.length > 0 || failure.code === 4132 || failure.code === 4141) &&
+        !failureNotice(failure, context).suppressed;
+      if (shownInline) setError({ cause: failure, action: context });
+      notifyOperationFailure(failure, context, {
+        operation,
+        shownInline: shownInline ? true : undefined,
+      });
     } finally {
       setBusy(false);
     }
@@ -210,7 +219,7 @@ export function Admission() {
             học.
           </p>
         </div>
-        {shownCapacity && (
+        {shownCapacity ? (
           <div
             className="admission-capacity"
             aria-label="Quy tắc sĩ số phân lớp"
@@ -227,6 +236,13 @@ export function Admission() {
               <small>Suất dự bị mỗi lớp</small>
               <strong>{shownCapacity.reserve} suất</strong>
             </span>
+          </div>
+        ) : capacity?.error && (!hasScope || plan === null) && (
+          <div className="admission-note">
+            <DataStatus error={capacity.error} />
+            <button type="button" className="btn" onClick={() => refreshCatalog((n) => n + 1)}>
+              Thử lại
+            </button>
           </div>
         )}
       </header>
@@ -441,11 +457,16 @@ export function Admission() {
           className={panel === "applicants" || panel === "delivery" ? "admission-data-dialog" : ""}
         >
           <fieldset className="admission-dialog-fields" disabled={busy}>
-            {Object.keys(errorMap(error)).length > 0 && (
+            {inlineFailure && (
+              <p className="admission-note" role="alert">
+                {inlineFailure.title}. {inlineFailure.message}
+              </p>
+            )}
+            {errorDetails.length > 0 && (
               <details>
                 <summary>Chi tiết dữ liệu cần kiểm tra</summary>
                 <ul>
-                  {Object.entries(errorMap(error)).map(([field, detail]) => (
+                  {errorDetails.map(([field, detail]) => (
                     <li key={field}>{detail}</li>
                   ))}
                 </ul>

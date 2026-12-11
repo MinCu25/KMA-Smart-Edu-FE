@@ -10,6 +10,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   notificationDuration,
+  NOTICE_EXIT_MS,
   removeNotification,
   subscribeNotifications,
   updateNotifications,
@@ -33,67 +34,29 @@ function ToastMessage({
   notice: Notification;
   onDismiss: (id: string) => void;
 }) {
-  const { id, message, tone, title, details, persistent } = notice;
+  const { id, message, tone, title, details } = notice;
   const detailId = useId();
-  const card = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const remaining = useRef<number | null>(null);
+  const [expandedNotice, setExpandedNotice] = useState<Notification>();
+  const [closingNotice, setClosingNotice] = useState<Notification>();
+  const expanded = expandedNotice === notice;
+  const closing = closingNotice === notice;
+
   useEffect(() => {
-    const syncFocus = () =>
-      setFocused(card.current?.contains(document.activeElement) ?? false);
-    document.addEventListener("focusin", syncFocus);
-    return () => document.removeEventListener("focusin", syncFocus);
-  }, []);
-  useEffect(() => {
-    remaining.current = notificationDuration(
-      tone,
-      persistent || !!details?.length,
+    const duration = closing ? NOTICE_EXIT_MS : expanded ? null : notificationDuration(tone);
+    if (duration === null) return;
+    const timer = window.setTimeout(
+      () => closing ? onDismiss(id) : setClosingNotice(notice),
+      duration,
     );
-  }, [tone, persistent, details]);
-  useEffect(() => {
-    if (remaining.current === null || hovered || focused) return;
-    let timer: number | undefined;
-    let startedAt = 0;
-    function pause() {
-      if (timer === undefined) return;
-      window.clearTimeout(timer);
-      remaining.current = Math.max(
-        0,
-        (remaining.current ?? 0) - (performance.now() - startedAt),
-      );
-      timer = undefined;
-    }
-    function sync() {
-      if (document.hidden) pause();
-      else if (timer === undefined && remaining.current !== null) {
-        startedAt = performance.now();
-        timer = window.setTimeout(() => onDismiss(id), remaining.current);
-      }
-    }
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      pause();
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [id, onDismiss, tone, persistent, details, hovered, focused]);
+    return () => window.clearTimeout(timer);
+  }, [closing, expanded, id, notice, onDismiss, tone]);
 
   const Icon = icons[tone];
   return (
     <div
-      ref={card}
       className={`portal-toast portal-toast-${tone}`}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") setHovered(true);
-      }}
-      onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
-          setFocused(false);
-      }}
+      data-closing={closing || undefined}
+      inert={closing}
     >
       <Icon className="portal-toast-icon" size={20} aria-hidden="true" />
       <div className="portal-toast-content">
@@ -108,7 +71,7 @@ function ToastMessage({
               type="button"
               aria-expanded={expanded}
               aria-controls={detailId}
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => setExpandedNotice(expanded ? undefined : notice)}
             >
               {expanded ? "Ẩn chi tiết" : "Xem chi tiết"}
             </button>
@@ -123,7 +86,7 @@ function ToastMessage({
       <button
         className="portal-toast-close"
         type="button"
-        onClick={() => onDismiss(id)}
+        onClick={() => setClosingNotice(notice)}
         aria-label={`Đóng thông báo: ${title || message}`}
       >
         <X size={18} aria-hidden="true" />

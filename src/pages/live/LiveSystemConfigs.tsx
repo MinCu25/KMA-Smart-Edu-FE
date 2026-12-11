@@ -150,7 +150,7 @@ function ConfigForm({
   }
   async function save() {
     if (!editing || !changedRows.length || busy || stale) return;
-    const configurations = [];
+    const configurations: UpdateSystemConfigsRequest["configurations"] = [];
     for (const row of changedRows) {
       const value =
         row.dataType === "DURATION"
@@ -160,7 +160,7 @@ function ConfigForm({
         const message =
           "Nhập thời hạn theo thứ tự ngày, giờ, phút, giây. Ví dụ 1 giờ 30 phút.";
         setFieldErrors({ [row.key]: message });
-        announce(message, "warning", `Hãy kiểm tra ${row.label}`);
+        document.getElementById(`system-config-${row.key}`)?.focus();
         return;
       }
       configurations.push({
@@ -183,19 +183,23 @@ function ConfigForm({
       endEditing();
       operation.finish("Đã lưu cấu hình hệ thống.");
     } catch (error) {
+      let shownInline: ApiError["errors"] | undefined;
       if (error instanceof ApiError) {
-        setStale(error.code === 4701 || error.outcomeUnknown);
+        const stale = error.code === 4701 || error.outcomeUnknown;
+        setStale(stale);
         const next: Record<string, string> = {};
-        for (const detail of error.errors) {
-          const match = /^configurations\[(\d+)\]/.exec(detail.field);
-          const key = match
-            ? configurations[Number(match[1])]?.key
-            : detail.field;
-          if (key) next[key] = detail.message;
+        if (!stale) {
+          shownInline = error.errors.filter(({ field, message }) => {
+            const match = /^configurations\[(\d+)\](?:\.value)?$/.exec(field);
+            const key = match ? configurations[Number(match[1])]?.key : field;
+            if (!key || !changedRows.some((row) => row.key === key)) return false;
+            next[key] = [next[key], message].filter(Boolean).join(" ");
+            return true;
+          });
         }
         setFieldErrors(next);
       }
-      notifyOperationFailure(error, "lưu cấu hình hệ thống", { operation });
+      notifyOperationFailure(error, "lưu cấu hình hệ thống", { operation, shownInline });
     } finally {
       setBusyAction(null);
     }

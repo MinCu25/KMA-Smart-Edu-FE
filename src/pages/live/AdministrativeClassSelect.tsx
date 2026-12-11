@@ -1,5 +1,4 @@
 import { notifyOperationFailure } from "../../utils/operationFeedback";
-import { removeNotification } from "../../utils/notifications";
 import { useCallback, useEffect, useState } from "react";
 import { useLiveRequest } from "./client";
 import { useLiveData } from "./LiveData";
@@ -62,7 +61,6 @@ export function AdministrativeClassSelect({
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    let toastId: string | undefined;
     setItems(undefined);
     setError("");
     const timer = setTimeout(() => {
@@ -78,13 +76,12 @@ export function AdministrativeClassSelect({
         .catch((e) => {
           if (!active) return;
           setError("Chưa tải được danh sách lớp hành chính.");
-          toastId = notifyOperationFailure(e, "tải danh sách lớp hành chính của ngành và khóa đã chọn");
+          notifyOperationFailure(e, "tải danh sách lớp hành chính của ngành và khóa đã chọn", { shownInline: true });
         });
     }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
-      if (toastId) removeNotification(toastId);
     };
   }, [request, majorId, cohortId, ready, retry]);
   const hint = !ready

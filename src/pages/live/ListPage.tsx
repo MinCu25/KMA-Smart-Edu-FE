@@ -2,7 +2,6 @@ import {
   failureNotice,
   notifyOperationFailure,
 } from "../../utils/operationFeedback";
-import { removeNotification } from "../../utils/notifications";
 import type { PageProps } from "../../types/navigation";
 import { useUI } from "../../context/UIContext";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -237,7 +236,6 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
   }
   useEffect(() => {
     let active = true;
-    let toastId: string | undefined;
     setResult(undefined);
     setError("");
     fetchList()
@@ -250,18 +248,17 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
       })
       .catch((e) => {
         if (!active) return;
-        setError(failureNotice(e, listAction).title);
-        toastId = notifyOperationFailure(e, listAction);
+        const { title, message } = failureNotice(e, listAction);
+        setError(`${title}. ${message}`);
+        notifyOperationFailure(e, listAction, { shownInline: true });
       });
     return () => {
       active = false;
-      if (toastId) removeNotification(toastId);
     };
   }, [request, s, index, query, revision]);
   useEffect(() => {
     if (!id || !s.detail) return;
     let active = true;
-    let toastId: string | undefined;
     setDetailError("");
     const detail =
       page === "teachers"
@@ -275,12 +272,13 @@ export function ListPage({ page, onNavigate }: { page: string } & PageProps) {
       })
       .catch((e) => {
         if (!active) return;
-        setDetailError("Chưa tải được chi tiết.");
-        toastId = notifyOperationFailure(e, "tải chi tiết bản ghi");
+        const action = "tải chi tiết bản ghi";
+        const { title, message } = failureNotice(e, action);
+        setDetailError(`${title}. ${message}`);
+        notifyOperationFailure(e, action, { shownInline: true });
       });
     return () => {
       active = false;
-      if (toastId) removeNotification(toastId);
     };
   }, [request, s, id, page, detailRevision]);
   function open(r: Row, a?: Action) {

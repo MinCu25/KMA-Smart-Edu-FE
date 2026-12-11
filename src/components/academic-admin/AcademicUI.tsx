@@ -235,7 +235,7 @@ export function EditForm({
       ))}
       {children}
       {form.errors._form?.length ? (
-        <div className="form-error-summary" role="group">
+        <div className="form-error-summary" role="alert">
           <strong>{form.errors._form[0]}</strong>
           {form.errors._form.length > 1 && (
             <ul>

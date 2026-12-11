@@ -1,5 +1,5 @@
 import type { AdvisorNoticeMessage } from "../../../services/api/advisorProtocol";
-import type { NotificationTone } from "../../../utils/notifications";
+import { notificationDuration, NOTICE_EXIT_MS, type NotificationTone } from "../../../utils/notifications";
 import type { StatusTone } from "../../../utils/statusLabels";
 
 type AdvisorElements = {
@@ -126,17 +126,21 @@ export function toast(
   }
   const e = $("#toast");
   e.textContent = [title, text].filter(Boolean).join(" ");
-  e.style.display = "block";
+  e.hidden = false;
+  e.removeAttribute("data-closing");
   clearTimeout(toastTimer);
-  if (tone !== "error")
-    toastTimer = window.setTimeout(
-      () => (e.style.display = "none"),
-      tone === "warning" ? 8000 : 5000,
-    );
-  e.onclick = () => {
-    e.style.display = "none";
+  const dismiss = () => {
+    if (e.hasAttribute("data-closing")) return;
     clearTimeout(toastTimer);
+    e.dataset.closing = "";
+    toastTimer = window.setTimeout(() => {
+      e.hidden = true;
+      e.removeAttribute("data-closing");
+    }, NOTICE_EXIT_MS);
   };
+  const duration = notificationDuration(tone);
+  if (duration !== null) toastTimer = window.setTimeout(dismiss, duration);
+  e.onclick = dismiss;
 }
 export function modal(title: string, body: string, foot = "") {
   $("#modal").removeAttribute("data-closing");

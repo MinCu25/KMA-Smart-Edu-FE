@@ -206,12 +206,10 @@ export function CourseGrades() {
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
+                const input = form.elements.namedItem("file");
+                if (!canEnterScores(selectedClass.status) ||
+                    !(input instanceof HTMLInputElement) || !checkGradeFile(input)) return;
                 const data = new FormData(form);
-                if (!checkGradeFile(data.get("file"))) return;
-                if (!canEnterScores(selectedClass.status)) {
-                  announce("Chỉ lớp đã chốt đăng ký hoặc đã hoàn thành mới được nhập điểm thi.", "warning");
-                  return;
-                }
                 void run("nhập điểm thi từ Excel", async () => {
                   const changed = await request<CourseGradeResponse[]>("courseGradeImport", selectedClass.id, data);
                   form.reset();
@@ -225,8 +223,10 @@ export function CourseGrades() {
                 type="file"
                 accept=".xlsx"
                 required
+                disabled={!canEnterScores(selectedClass.status)}
+                onChange={(event) => event.currentTarget.setCustomValidity("")}
               />
-              <button className="btn primary" disabled={verification}>Nhập điểm Excel</button>
+              <button className="btn primary" disabled={verification || !canEnterScores(selectedClass.status)}>Nhập điểm Excel</button>
             </form>
             <button
               className="btn"
@@ -284,15 +284,16 @@ export function CourseGrades() {
                           className="course-grade-edit"
                           onSubmit={(event) => {
                             event.preventDefault();
-                            const score = Number(
-                              new FormData(event.currentTarget).get("score"),
-                            );
+                            const input = event.currentTarget.elements.namedItem("score");
+                            if (!(input instanceof HTMLInputElement)) return;
+                            const score = Number(input.value);
                             if (
                               !Number.isFinite(score) ||
                               score < 0 ||
                               score > 10
                             ) {
-                              announce("Điểm thi phải từ 0 đến 10.", "warning", "Hãy kiểm tra điểm thi đã nhập");
+                              input.setCustomValidity("Điểm thi phải từ 0 đến 10.");
+                              input.reportValidity();
                               return;
                             }
                             void run(
@@ -315,6 +316,7 @@ export function CourseGrades() {
                             placeholder="Ví dụ 7.5"
                             title="Nhập điểm từ 0 đến 10 với tối đa 3 chữ số thập phân, ví dụ 7.5."
                             onChange={({ currentTarget }) => {
+                              currentTarget.setCustomValidity("");
                               if (currentTarget.value.includes(",")) {
                                 const caret = currentTarget.selectionStart;
                                 currentTarget.value =

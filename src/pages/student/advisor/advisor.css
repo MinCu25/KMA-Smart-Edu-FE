@@ -1095,15 +1095,43 @@ svg {
 }
 .toast {
   position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  left: calc(16px + env(safe-area-inset-left));
+  inset: auto 0 calc(16px + env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: calc(100% - 2 * (16px + max(env(safe-area-inset-left), env(safe-area-inset-right))));
+  margin: 0 auto;
   z-index: 10;
   background: #792037;
   color: white;
   padding: 10px 18px;
   border-radius: 9px;
   box-shadow: 0 4px 16px #42142633;
-  display: none;
+  overflow-wrap: anywhere;
+  animation: advisor-toast-enter 180ms ease-out both;
+}
+.toast[data-closing] {
+  pointer-events: none;
+  animation: advisor-toast-exit 180ms ease-in both;
+}
+@keyframes advisor-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes advisor-toast-exit {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast[data-closing] {
+    animation: none;
+  }
+  .toast[data-closing] {
+    visibility: hidden;
+  }
 }
 dialog {
   border: 1px solid #dfd3da;

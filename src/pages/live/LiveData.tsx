@@ -1,31 +1,27 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ApiError } from "../../services/api/httpClient";
 import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
-import { removeNotification } from "../../utils/notifications";
 import type { SemesterResponse } from "../../services/api/backendContract";
 import { readAllPages, useLiveRequest } from "./client";
 import { ChatSkeleton, FormSkeleton, ListSkeleton, LoadingStatus, MetricsSkeleton, TableSkeleton } from "../../components/common/Skeleton";
 
-type LiveDataResult<T> = { data?: T; error?: string; failure?: unknown; pending?: boolean };
+type LiveDataResult<T> = { data?: T; error?: string; pending?: boolean };
 
 export function useLiveData<T>(
   load: ((active: () => boolean) => Promise<T>) | undefined,
   revision = 0,
   keepWhenDisabled = false,
-  { keepPreviousData = false, notifyFailure = true, action }: {
+  { keepPreviousData = false, action }: {
     keepPreviousData?: boolean;
-    notifyFailure?: boolean;
     action?: string;
   } = {},
 ): LiveDataResult<T> | undefined {
-  const scope = useId();
   const [result, setResult] = useState<
     LiveDataResult<T> & { load: typeof load; revision: number }
   >();
   useEffect(() => {
     if (!load) return;
     let active = true;
-    let toastId: string | undefined;
     load(() => active)
       .then((data) => {
         if (active) setResult({ load, revision, data });
@@ -36,17 +32,15 @@ export function useLiveData<T>(
         const notice = failureNotice(error, operation);
         setResult((previous) => ({
           load, revision,
-          error: notice.title,
-          failure: error,
+          error: `${notice.title}. ${notice.message}`,
           data: keepPreviousData && previous?.load === load ? previous.data : undefined,
         }));
-        if (notifyFailure) toastId = notifyOperationFailure(error, operation, { key: `read:${scope}` });
+        notifyOperationFailure(error, operation, { shownInline: true });
       });
     return () => {
       active = false;
-      if (toastId) removeNotification(toastId);
     };
-  }, [load, revision, scope, notifyFailure, action, keepPreviousData]);
+  }, [load, revision, action, keepPreviousData]);
   if (!load && keepWhenDisabled) return result;
   if (result?.load === load && result?.revision === revision) return result;
   if (load && keepPreviousData) return { data: result?.load === load ? result.data : undefined, pending: true };
