@@ -34,7 +34,9 @@ import {
   modal,
   renderStatusBadge,
   requireElement,
+  setChatSessionTitle,
   setScenarioState,
+  updateSendButtonAvailability,
 } from "./dom";
 import { createAdvisorBridge } from "./bridge";
 import {
@@ -59,6 +61,7 @@ import {
 } from "./simulator-api";
 import { createSimulator } from "./simulator";
 import { openExamGuide } from "./exam-guide";
+import { openAdvisorResultDetail } from "./result-details";
 hydrate();
 let current =
     store.sessions.find((s) => s.id === store.current) || store.sessions[0],
@@ -123,7 +126,8 @@ function sync() {
   persist();
 }
 
-function hist() {
+function renderDemoSessions() {
+  setChatSessionTitle(current.messages.length ? current.title : "");
   const rows = store.sessions.map((session) => ({
     id: session.id,
     title: session.title,
@@ -141,7 +145,7 @@ function hist() {
       if (!session) return;
       session.pin = !row.pinned;
       persist();
-      hist();
+      renderDemoSessions();
       toast(
         session.pin ? "Đã ghim hội thoại." : "Đã bỏ ghim hội thoại.",
         "success",
@@ -161,7 +165,7 @@ function hist() {
           session.title = title;
           session.customTitle = true;
           persist();
-          hist();
+          renderDemoSessions();
           toast("Đã đổi tên hội thoại.", "success");
         },
         onDelete: () => deleteSession(row.id),
@@ -209,6 +213,7 @@ function userNode(text: string) {
 function resetComposer() {
   const prompt = $("#prompt");
   prompt.value = "";
+  prompt.dispatchEvent(new Event("input"));
   prompt.style.height = "";
   for (const animation of composerInner.getAnimations()) {
     animation.cancel();
@@ -288,7 +293,7 @@ function render() {
     if (m.role === "user") userNode(m.text);
     else finishNode(aiNode(), m);
   });
-  hist();
+  renderDemoSessions();
   sync();
   requestAnimationFrame(() => chatScroll.follow());
 }
@@ -299,6 +304,7 @@ function setBusy(b: boolean) {
   $("#send").innerHTML = ico(b ? "stop" : "send");
   $("#send").title = b ? "Dừng phản hồi" : "Gửi";
   $("#send").setAttribute("aria-label", b ? "Dừng phản hồi" : "Gửi");
+  if (!liveProfileMode) updateSendButtonAvailability(b);
   $("#prompt").placeholder = b
     ? "EduGPT đang phản hồi…"
     : "Hỏi EduGPT về học vụ…";
@@ -328,7 +334,7 @@ async function send(raw: string, override?: DemoOverride) {
   appendSentMessage(raw);
   if (firstMessage)
     thread.insertAdjacentHTML("afterbegin", demoConversationLabel);
-  hist();
+  renderDemoSessions();
   persist();
   const el = aiNode();
   const trace = requireElement(el, ".trace");
@@ -417,7 +423,7 @@ async function send(raw: string, override?: DemoOverride) {
     controller = null;
     setBusy(false);
     persist();
-    hist();
+    renderDemoSessions();
   }
 }
 function switchTo(s: DemoSession) {
@@ -467,7 +473,7 @@ function deleteSession(sessionId: string) {
     current = store.sessions[Math.min(index, store.sessions.length - 1)];
     render();
   } else {
-    hist();
+    renderDemoSessions();
     persist();
   }
   toast("Đã xóa hội thoại.", "success");
@@ -638,9 +644,11 @@ window.addEventListener(
 );
 const mobilePanels = matchMedia("(max-width: 850px)");
 const updateSidebarWidths = createSidebarResize(mobilePanels);
+let reopenHistoryWhenDashboardCloses = false;
 function resetResponsivePanels() {
+  reopenHistoryWhenDashboardCloses = false;
   $("#history").classList.toggle("closed", mobilePanels.matches);
-  $("#side").classList.toggle("closed", mobilePanels.matches);
+  $("#side").classList.add("closed");
   updateSidebarWidths();
   updateTips();
 }
@@ -648,7 +656,19 @@ function closeMobilePanels() {
   if (mobilePanels.matches) resetResponsivePanels();
 }
 function setPanel(id: "#history" | "#side", open: boolean) {
-  if (open && mobilePanels.matches) closeMobilePanels();
+  if (id === "#side") {
+    const history = $("#history");
+    if (open) {
+      reopenHistoryWhenDashboardCloses = !history.classList.contains("closed");
+      history.classList.add("closed");
+    } else if (reopenHistoryWhenDashboardCloses) {
+      history.classList.remove("closed");
+      reopenHistoryWhenDashboardCloses = false;
+    }
+  } else {
+    reopenHistoryWhenDashboardCloses = false;
+    if (open && mobilePanels.matches) $("#side").classList.add("closed");
+  }
   $(id).classList.toggle("closed", !open);
   updateSidebarWidths();
   updateTips();
@@ -656,16 +676,19 @@ function setPanel(id: "#history" | "#side", open: boolean) {
 function updateTips() {
   for (const [panelId, buttonId, label] of [
     ["#history", "#railHistory", "lịch sử hội thoại"],
-    ["#side", "#railSide", "tổng quan học vụ"],
+    ["#side", "#dashboardToggle", "bảng điều khiển"],
   ]) {
     const panel = $(panelId);
     const closed = panel.classList.contains("closed");
     const button = $(buttonId);
     panel.inert = closed;
-    button.dataset.tip = (closed ? "Mở " : "Thu gọn ") + label;
-    button.setAttribute("aria-label", button.dataset.tip);
+    const tip = (closed ? "Mở " : "Thu gọn ") + label;
+    if (button.hasAttribute("data-tip")) button.dataset.tip = tip;
+    else button.title = tip;
+    button.setAttribute("aria-label", tip);
     button.setAttribute("aria-expanded", String(!closed));
   }
+  $("#dashboardTitle").hidden = $("#side").inert;
   const dark = document.documentElement.dataset.theme === "dark";
   const themeButton = $("#themeBtn");
   themeButton.innerHTML = ico(dark ? "sun" : "moon");
@@ -703,7 +726,7 @@ function act(action: string) {
       break;
     case "side":
       setPanel("#side", $("#side").classList.contains("closed"));
-      $("#railSide").focus({ preventScroll: true });
+      $("#dashboardToggle").focus({ preventScroll: true });
       break;
     case "search":
       if (liveAdvisor) liveAdvisor.search();
@@ -842,10 +865,11 @@ if (liveAdvisor) {
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element)) return;
   const b = e.target.closest<HTMLElement>(
-    "[data-act],[data-prompt],[data-apply],[data-copy],[data-draft],[data-goal-draft],[data-retry],[data-vote]",
+    "[data-act],[data-prompt],[data-apply],[data-copy],[data-draft],[data-goal-draft],[data-retry],[data-vote],[data-advisor-result-detail]",
   );
   if (!b) return;
   if (b.dataset.act) act(b.dataset.act);
+  else if (b.hasAttribute("data-advisor-result-detail")) openAdvisorResultDetail(b);
   else if (b.hasAttribute("data-goal-draft")) {
     draftQuestion(
       liveProfileMode
@@ -917,7 +941,7 @@ chatForm.addEventListener("submit", (e) => {
 $("#prompt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    if (!busy) chatForm.requestSubmit();
+    if (!busy && !$("#send").disabled) chatForm.requestSubmit();
   }
 });
 $("#prompt").addEventListener("input", () => {
@@ -925,6 +949,7 @@ $("#prompt").addEventListener("input", () => {
   prompt.style.height = "auto";
   // Dư một pixel cho line-height lẻ để tránh hiện thanh cuộn khi vừa đủ chỗ.
   prompt.style.height = Math.min(115, prompt.scrollHeight + 1) + "px";
+  if (!liveProfileMode) updateSendButtonAvailability(busy);
 });
 document.addEventListener("input", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.matches("[data-range]"))

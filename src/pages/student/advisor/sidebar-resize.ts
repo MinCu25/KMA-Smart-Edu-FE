@@ -9,7 +9,13 @@ export function createSidebarResize(mobilePanels: MediaQueryList) {
   const work = $(".work");
   const panels = [
     { element: $("#history"), direction: 1, min: 176, max: 420 },
-    { element: $("#side"), direction: -1, min: 232, max: 480 },
+    {
+      element: $("#side"),
+      widthTarget: $(".shell"),
+      direction: -1,
+      min: 232,
+      max: 480,
+    },
   ].map((panel) => ({
     ...panel,
     handle: requireElement(panel.element, ".sidebar-resize"),
@@ -24,7 +30,10 @@ export function createSidebarResize(mobilePanels: MediaQueryList) {
   function setWidth(panel: Panel, width: number, limit: number) {
     const max = Math.min(panel.max, limit);
     panel.width = Math.max(Math.min(panel.min, max), Math.min(width, max));
-    panel.element.style.setProperty("--panel-width", `${panel.width}px`);
+    (panel.widthTarget ?? panel.element).style.setProperty(
+      "--panel-width",
+      `${panel.width}px`,
+    );
   }
 
   function defaultWidth(panel: Panel) {

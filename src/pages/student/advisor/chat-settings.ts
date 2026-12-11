@@ -1,6 +1,6 @@
 import type { AdvisorChatConfigResponse } from "../../../services/api/apiContract";
 import type { AdvisorBridge } from "./bridge";
-import { $, ico } from "./dom";
+import { $, ico, updateSendButtonAvailability } from "./dom";
 import { getAdvisorFailure } from "./feedback";
 
 export function createAdvisorChatSettings(bridge: AdvisorBridge) {
@@ -12,7 +12,6 @@ export function createAdvisorChatSettings(bridge: AdvisorBridge) {
   const think = $("#advisorThink");
   const reload = $("#advisorModelReload");
   const status = $("#advisorModelStatus");
-  const send = $("#send");
   let config: AdvisorChatConfigResponse | undefined;
   let selection = "";
   let loading = false;
@@ -22,6 +21,19 @@ export function createAdvisorChatSettings(bridge: AdvisorBridge) {
 
   const selectedModel = () =>
     config?.models.find(({ name }) => name === selection);
+
+  function getSelection() {
+    const selected = selectedModel();
+    if (busy || loading || loadError || !selected) return;
+    return {
+      model: selected.name,
+      think: selected.supportsThinking && think.checked,
+    };
+  }
+
+  function updateSend() {
+    updateSendButtonAvailability(busy, Boolean(getSelection()));
+  }
 
   function setOpen(open: boolean) {
     popover.hidden = !open;
@@ -70,7 +82,7 @@ export function createAdvisorChatSettings(bridge: AdvisorBridge) {
         : "",
     );
     reload.disabled = busy || loading || (!config && !loadError);
-    send.disabled = !busy && (unavailable || !selected);
+    updateSend();
 
     let caption = selected?.name ?? "Chọn mô hình";
     let message = loadError;
@@ -140,6 +152,7 @@ export function createAdvisorChatSettings(bridge: AdvisorBridge) {
   think.addEventListener("change", () => {
     thinkPreference = think.checked;
   });
+  $("#prompt").addEventListener("input", updateSend);
   reload.addEventListener("click", () => void load());
   render();
   settings.hidden = false;
@@ -151,13 +164,6 @@ export function createAdvisorChatSettings(bridge: AdvisorBridge) {
       if (busy) setOpen(false);
       render();
     },
-    getSelection() {
-      const selected = selectedModel();
-      if (busy || loading || loadError || !selected) return;
-      return {
-        model: selected.name,
-        think: selected.supportsThinking && think.checked,
-      };
-    },
+    getSelection,
   };
 }

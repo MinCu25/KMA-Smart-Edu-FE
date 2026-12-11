@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" spellcheck="false">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -31,20 +31,11 @@
           data-act="overview"
           data-tip="Hồ sơ học vụ"
           data-i="cap"
-        ></button
-        ><button
+        ></button>
+        <button
           data-act="edit"
           data-tip="What-If Simulator"
           data-i="sliders"
-        ></button
-        ><button
-          type="button"
-          id="railSide"
-          data-act="side"
-          data-tip="Thu gọn tổng quan học vụ"
-          data-i="right"
-          aria-controls="side"
-          aria-expanded="true"
         ></button>
         <div class="spacer"></div>
         <button
@@ -100,6 +91,23 @@
         </div>
       </aside>
       <main class="shell">
+        <header class="chat-header">
+          <h1 class="chat-session-title" id="chatSessionTitle" hidden></h1>
+          <div class="dashboard-heading">
+            <h2 class="dashboard-title" id="dashboardTitle" hidden>Bảng điều khiển</h2>
+            <button
+              type="button"
+              class="dashboard-toggle"
+              id="dashboardToggle"
+              data-act="side"
+              data-i="right"
+              aria-controls="side"
+              aria-expanded="false"
+              aria-label="Mở bảng điều khiển"
+              title="Mở bảng điều khiển"
+            ></button>
+          </div>
+        </header>
         <div class="work">
           <section class="chat">
             <div class="messages" id="messages" tabindex="0" role="region" aria-label="Nội dung hội thoại">
@@ -172,7 +180,9 @@
                     class="send"
                     id="send"
                     title="Gửi"
+                    aria-label="Gửi"
                     data-i="send"
+                    disabled
                   ></button>
                 </form>
               </div>
@@ -182,29 +192,16 @@
               </div>
             </div>
           </section>
-          <aside class="side" id="side">
+          <aside class="side closed" id="side" aria-labelledby="dashboardTitle" inert>
             <div
               class="sidebar-resize"
               role="separator"
               tabindex="0"
               aria-orientation="vertical"
-              aria-label="Chiều rộng tổng quan học vụ"
+              aria-label="Chiều rộng bảng điều khiển"
               aria-controls="side"
             ></div>
             <div class="side-inner">
-              <div class="side-panel-head">
-                <b>Tổng quan học vụ</b
-                ><button
-                  type="button"
-                  id="sideCollapse"
-                  data-act="side"
-                  title="Thu gọn tổng quan học vụ"
-                  aria-label="Thu gọn tổng quan học vụ"
-                  aria-controls="side"
-                >
-                  <span data-i="chevright"></span>
-                </button>
-              </div>
               <section class="sidecard">
                 <div class="side-title">
                   <span data-i="grid"></span> Tổng quan

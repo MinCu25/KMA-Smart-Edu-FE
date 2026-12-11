@@ -16,7 +16,7 @@ export type Notification = NotificationOptions & {
 export type NotificationEvent =
   { notice: Notification } | { remove: string } | { clearLoading: true };
 
-export const NOTICE_DURATION_MS = 3000;
+export const NOTICE_DURATION_MS = 2000;
 export const NOTICE_EXIT_MS = 180;
 
 export function notificationDuration(tone: NotificationTone): number | null {

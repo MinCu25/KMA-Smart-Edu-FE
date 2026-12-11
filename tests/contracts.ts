@@ -124,11 +124,11 @@ import {
   visibleNotifications,
   type Notification,
 } from "../src/utils/notifications";
-assert.equal(notificationDuration("success"), 3000);
-assert.equal(notificationDuration("info"), 3000);
-assert.equal(notificationDuration("error"), 3000);
+assert.equal(notificationDuration("success"), 2000);
+assert.equal(notificationDuration("info"), 2000);
+assert.equal(notificationDuration("error"), 2000);
 assert.equal(notificationDuration("loading"), null);
-assert.equal(notificationDuration("warning"), 3000);
+assert.equal(notificationDuration("warning"), 2000);
 
 const pendingNotice: Notification = { id: "1", message: "Đang lưu", tone: "loading" };
 const completedNotice: Notification = { id: "1", message: "Đã lưu", tone: "success" };

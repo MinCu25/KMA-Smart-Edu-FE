@@ -37,6 +37,17 @@ export function $<Selector extends string>(selector: Selector) {
   >(document, selector);
 }
 
+export function setChatSessionTitle(title: string) {
+  const heading = $("#chatSessionTitle");
+  heading.textContent = title;
+  heading.title = title;
+  heading.hidden = !title;
+}
+
+export function updateSendButtonAvailability(busy: boolean, modelReady = true) {
+  $("#send").disabled = !busy && (!modelReady || !$("#prompt").value.trim());
+}
+
 const entities: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -107,7 +118,7 @@ const icons: Record<string, string> = {
     '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5H5v5m7-5h7v5"/>',
   settings:
     '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/>',
-  send: '<path d="m3 11 18-8-8 18-3-7-7-3zM10 14 21 3"/>',
+  send: '<path d="m9 10-5 5 5 5M20 4v7a4 4 0 0 1-4 4H4"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
   book: '<path d="M12 5C9 2 5 3 2 4v16c4-2 7-2 10 0 3-2 6-2 10 0V4c-3-1-7-2-10 1zm0 0v15"/>',
@@ -181,12 +192,15 @@ export function toast(
   if (duration !== null) toastTimer = window.setTimeout(dismiss, duration);
   e.onclick = dismiss;
 }
-export function modal(title: string, body: string, foot = "") {
-  $("#modal").removeAttribute("data-closing");
-  $("#modal").classList.remove("whatif", "academic-profile-dialog");
+export function modal(title: string, body: string | DocumentFragment, foot = "") {
+  const dialog = $("#modal");
+  dialog.removeAttribute("data-closing");
+  dialog.classList.remove("whatif", "academic-profile-dialog", "advisor-result-dialog");
   $("#modalTitle").textContent = title;
-  $("#modalBody").innerHTML = body;
+  const modalBody = $("#modalBody");
+  if (typeof body === "string") modalBody.innerHTML = body;
+  else modalBody.replaceChildren(body);
   $("#modalFoot").innerHTML =
     foot || '<button class="btn" data-act="close">Đóng</button>';
-  if (!$("#modal").open) $("#modal").showModal();
+  if (!dialog.open) dialog.showModal();
 }

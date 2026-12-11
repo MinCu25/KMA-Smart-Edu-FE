@@ -786,9 +786,31 @@ assert.equal(historyExtras.lastElementChild?.textContent, warningText);
 assert.equal(historyExtras.lastElementChild?.firstElementChild?.localName, "em");
 
 const citedAnswer = sourceTurn();
-citedAnswer.sources.complete(citations, undefined, { content: "Theo quy chế [K21]." });
+const citedContent = "Theo quy chế [K21].";
+citedAnswer.sources.complete(citations, undefined, { content: citedContent });
 citedAnswer.unit.advanceTo(3260);
-assert.match(citedAnswer.footer.lastElementChild?.innerHTML ?? "", /\[K21\]/);
+const liveCitationList = citedAnswer.footer.lastElementChild;
+assert.ok(liveCitationList);
+assert.match(liveCitationList.innerHTML, /\[K21\]/);
+
+const savedCitationExtras = new TestElement("div");
+const savedCitationProse = new TestElement("div");
+citedAnswer.unit.finish({
+  querySelector: (selector: string) => selector === ".extras" ? savedCitationExtras : savedCitationProse,
+} as unknown as HTMLElement, { content: citedContent, citations });
+const savedCitationList = savedCitationExtras.lastElementChild;
+assert.ok(savedCitationList);
+assert.equal(savedCitationList.className, "advisor-source-list");
+assert.match(liveCitationList.className, /\badvisor-source-list\b/);
+const withoutPreviewIds = (html: string) =>
+  html.replace(/advisor-quick-view-\d+/g, "preview-id");
+assert.equal(
+  withoutPreviewIds(savedCitationList.innerHTML),
+  withoutPreviewIds(liveCitationList.innerHTML),
+);
+assert.match(savedCitationList.innerHTML, /popover="auto"/);
+assert.match(savedCitationList.innerHTML, /Quy chế &lt;học vụ&gt; · Trang 4/);
+assert.match(savedCitationList.innerHTML, /Đoạn trích từ tài liệu/);
 
 const invalid = sourceTurn();
 invalid.sources.beginVerification();

@@ -35,9 +35,16 @@ function placeQuickView(panel: HTMLElement, trigger: HTMLElement) {
   const gap = 5;
   const below = viewport.clientHeight - anchor.bottom - gap - margin;
   const above = anchor.top - gap - margin;
-  const panelHeight = panel.scrollHeight + 2;
-  const opensAbove = above >= panelHeight || (below < panelHeight && above > below);
-  panel.style.maxHeight = `${Math.max(0, opensAbove ? above : below)}px`;
+  let opensAbove = false;
+  if (!trigger.closest(".advisor-source-list")) {
+    panel.style.removeProperty("--advisor-quick-view-space");
+    const panelHeight = panel.offsetHeight;
+    opensAbove = above >= panelHeight || (below < panelHeight && above > below);
+  }
+  panel.style.setProperty(
+    "--advisor-quick-view-space",
+    `${Math.max(0, opensAbove ? above : below)}px`,
+  );
   panel.style.left = `${Math.max(margin, Math.min(anchor.left, viewport.clientWidth - panel.offsetWidth - margin))}px`;
   panel.style.top = `${opensAbove ? anchor.top - panel.offsetHeight - gap : anchor.bottom + gap}px`;
 }

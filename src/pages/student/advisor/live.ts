@@ -6,7 +6,7 @@ import type {
   PageResponse,
 } from "../../../../docs/fe-api-contract";
 import type { AdvisorFailure } from "../../../services/api/advisorProtocol";
-import { requireElement, setScenarioState } from "./dom";
+import { requireElement, setChatSessionTitle, setScenarioState } from "./dom";
 import type * as dom from "./dom";
 import {
   advisorPayload,
@@ -101,6 +101,7 @@ export function createLiveAdvisor({
   const request = bridge.request;
   const chatSettings = createAdvisorChatSettings(bridge);
   let sessionId: string | undefined;
+  let sessionTitle = "";
   let messages: (AdvisorAnswer & { role: "USER" | "ASSISTANT" })[] = [];
   let active: Turn | undefined;
   const pendingSources = new Set<ReturnType<typeof createAdvisorSources>>();
@@ -200,6 +201,7 @@ export function createLiveAdvisor({
   }
 
   function render() {
+    setChatSessionTitle(messages.length ? sessionTitle : "");
     clearPendingSources();
     $("#thread").replaceChildren();
     $("#thread").setAttribute("aria-busy", "false");
@@ -210,6 +212,12 @@ export function createLiveAdvisor({
     updateScenario();
     updateFollowups();
     requestAnimationFrame(scroll);
+  }
+
+  function syncSessionTitle(summary: ChatSessionSummaryResponse) {
+    if (summary.sessionId !== sessionId) return;
+    sessionTitle = summary.title || "Cuộc trò chuyện";
+    if (!loading && messages.length) setChatSessionTitle(sessionTitle);
   }
 
   function renderHistory() {
@@ -284,8 +292,10 @@ export function createLiveAdvisor({
         ...changes,
       });
       if (operation === "deleteSession") forgetSession(session.id);
-      else if (summary && sessions.has(session.id))
-        sessions.set(session.id, summary);
+      else if (summary) {
+        if (sessions.has(session.id)) sessions.set(session.id, summary);
+        syncSessionTitle(summary);
+      }
       // Đọc lại từ trang đầu để thứ tự ghim và ranh giới phân trang luôn do BE quyết định.
       const refreshed = await loadSessions(0, false);
       if (refreshed === false) {
@@ -340,7 +350,10 @@ export function createLiveAdvisor({
       const result = await historyRequest.promise;
       if (version !== listVersion) return;
       if (page === 0) sessions = new Map();
-      for (const row of result.content ?? []) sessions.set(row.sessionId, row);
+      for (const row of result.content ?? []) {
+        sessions.set(row.sessionId, row);
+        syncSessionTitle(row);
+      }
       historyPage = page;
       historyLast = result.last;
       historyHasLoaded = true;
@@ -367,6 +380,8 @@ export function createLiveAdvisor({
     }
     const version = ++selectedVersion;
     loading = true;
+    const preview = sessions.get(id);
+    setChatSessionTitle(preview?.lastMessageAt ? preview.title : "");
     setScenarioState("loading");
     clearPendingSources();
     $("#thread").replaceChildren();
@@ -376,6 +391,7 @@ export function createLiveAdvisor({
       const detail = await request("session", { sessionId: id });
       if (version !== selectedVersion) return;
       sessionId = detail.sessionId;
+      sessionTitle = detail.title || "Cuộc trò chuyện";
       messages = detail.messages ?? [];
       renderHistory();
       render();
@@ -397,6 +413,7 @@ export function createLiveAdvisor({
     selectedVersion++;
     loading = false;
     sessionId = undefined;
+    sessionTitle = "";
     messages = [];
     renderHistory();
     render();
@@ -543,6 +560,9 @@ export function createLiveAdvisor({
     if (!settings) return;
     const prompt = $("#prompt");
     appendSentMessage(question);
+    // Tạo tên tạm từ 120 ký tự Unicode đầu, giống tên mặc định của BE.
+    if (!sessionId) sessionTitle = Array.from(question).slice(0, 120).join("");
+    setChatSessionTitle(sessionTitle);
     const node = aiNode();
     const clientRequestId = advisorUuid();
     node.id = `advisor-message-${clientRequestId}`;
