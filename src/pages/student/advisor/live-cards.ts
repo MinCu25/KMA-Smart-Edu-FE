@@ -18,6 +18,7 @@ import { formatAdvisorScore } from "./feedback";
 
 import { createAdvisorStreamingDots, renderAdvisorText } from "./response";
 import { revealAdvisorResults } from "./reveal";
+import { advisorQuickView, enableAdvisorQuickViews } from "./quick-view";
 
 export type AdvisorAnswer = {
   content: string;
@@ -225,7 +226,7 @@ function prerequisiteCard(result: PrerequisiteImpactResponse) {
   );
 }
 
-function examCard(exam: MinimumExamScoreResponse) {
+function examCard(exam: MinimumExamScoreResponse, isLiveAnswer: boolean) {
   const { gradeThresholds } = exam;
   if (Array.isArray(gradeThresholds) && gradeThresholds.length) {
     const rows = [...gradeThresholds]
@@ -266,6 +267,10 @@ function examCard(exam: MinimumExamScoreResponse) {
         <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
       </div>`
     : "";
+  const detailsTitle = "Chi tiết điểm và cách nhập";
+  const details = `<p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>
+    ${solved && exam.minimumExamScoreTwoDecimals != null ? `<p>Nếu nhập 2 chữ số thập phân: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}</p>` : ""}
+    ${solved && exam.achievedCourseScore10 != null ? `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>` : ""}`;
   return resultCard(
     "Điểm thi tối thiểu",
     "calc",
@@ -273,11 +278,10 @@ function examCard(exam: MinimumExamScoreResponse) {
       ${exam.subjectName ? `<p data-advisor-reveal><strong>${esc(exam.subjectName)}</strong></p>` : ""}
       <p data-advisor-reveal>${esc(exam.message)}</p>
       ${summary}
-      <details class="live-result-details" data-advisor-reveal><summary>Chi tiết điểm và cách nhập</summary>
-        <p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>
-        ${solved && exam.minimumExamScoreTwoDecimals != null ? `<p>Nếu nhập 2 chữ số thập phân: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}</p>` : ""}
-        ${solved && exam.achievedCourseScore10 != null ? `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>` : ""}
-      </details></div>`,
+      ${isLiveAnswer
+        ? `<div class="advisor-exam-quick-view" data-advisor-reveal>${advisorQuickView("Chi tiết điểm", detailsTitle, details, true)}</div>`
+        : `<details class="live-result-details" data-advisor-reveal><summary>${detailsTitle}</summary>${details}</details>`}
+      </div>`,
   );
 }
 
@@ -413,13 +417,13 @@ export function advisorPayload(row: AdvisorAnswer) {
     return payload;
 }
 
-function academicArtifacts(payload: AdvisorAnswer["payload"]) {
+function academicArtifacts(payload: AdvisorAnswer["payload"], isLiveAnswer: boolean) {
   return payload
     ? [
         payload.gpaGoal && gpaCard(payload.gpaGoal),
         payload.prerequisiteImpact &&
           prerequisiteCard(payload.prerequisiteImpact),
-        payload.examScore && examCard(payload.examScore),
+        payload.examScore && examCard(payload.examScore, isLiveAnswer),
         payload.academicProgress &&
           academicProgressCard(payload.academicProgress),
         payload.graduationGoal && graduationGoalCard(payload.graduationGoal),
@@ -484,6 +488,7 @@ export function createAdvisorSources(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let loading: HTMLElement | undefined;
   let loadingDots: HTMLElement | undefined;
+  let loadingSkeleton: HTMLElement | undefined;
   let isSettled = false;
   let completed = false;
   let revealing = false;
@@ -491,11 +496,26 @@ export function createAdvisorSources(
   let results: HTMLElement | undefined;
   let cancelReveal: (() => void) | undefined;
 
+  function showLoadingIndicators(status: HTMLElement) {
+    loadingDots = createAdvisorStreamingDots();
+    loadingSkeleton = document.createElement("span");
+    loadingSkeleton.className = "advisor-source-skeleton";
+    loadingSkeleton.setAttribute("aria-hidden", "true");
+    for (let index = 0; index < 2; index++) {
+      const bar = document.createElement("span");
+      bar.className = "advisor-skeleton-bar";
+      loadingSkeleton.append(bar);
+    }
+    status.append(loadingDots, loadingSkeleton);
+  }
+
   function stopLoading() {
     clearTimeout(timer);
     timer = undefined;
     loadingDots?.remove();
     loadingDots = undefined;
+    loadingSkeleton?.remove();
+    loadingSkeleton = undefined;
   }
 
   function settle() {
@@ -521,6 +541,8 @@ export function createAdvisorSources(
     }
 
     revealing = true;
+    loadingSkeleton?.remove();
+    loadingSkeleton = undefined;
     results = renderResults?.();
     results?.setAttribute("aria-busy", "true");
     const roots = results ? Array.from(results.children) as HTMLElement[] : [];
@@ -532,17 +554,22 @@ export function createAdvisorSources(
       error.textContent = "Không thể hiển thị nguồn tham chiếu.";
       sources = error;
     } else if (citations.length) {
-      sources = document.createElement("details");
+      sources = document.createElement("div");
       sources.className = "advisor-source-list";
-      sources.innerHTML = `<summary>Nguồn tham chiếu <span>${citations.length}</span></summary>
-        <ul>${citations.map((citation) => `<li><details class="advisor-source-entry">
-          <summary>${esc(citationTitle(citation))}</summary>${citationSnippet(citation)}
-        </details></li>`).join("")}</ul>`;
+      sources.setAttribute("role", "group");
+      sources.setAttribute("aria-label", "Nguồn tham chiếu");
+      sources.innerHTML = `<span class="advisor-source-label">Nguồn tham chiếu</span>
+        ${citations.map((citation) => {
+          const label = [citation.referenceCode && `[${citation.referenceCode}]`, citation.sourceTitle]
+            .filter(Boolean).join(" ");
+          return advisorQuickView(label, citationTitle(citation), citationSnippet(citation));
+        }).join("")}`;
     }
     if (sources) {
       (results ?? container).append(sources);
       roots.push(sources);
     }
+    enableAdvisorQuickViews(results ?? container);
     cancelReveal = revealAdvisorResults(roots, onUpdate, () => {
       settle();
       onUpdate();
@@ -555,8 +582,7 @@ export function createAdvisorSources(
     loading.className = "advisor-stream-status";
     loading.setAttribute("role", "status");
     loading.textContent = "Đang tổng hợp các nguồn thông tin";
-    loadingDots = createAdvisorStreamingDots();
-    loading.append(loadingDots);
+    showLoadingIndicators(loading);
     container.append(loading);
     container.setAttribute("aria-busy", "true");
     startedAt = performance.now();
@@ -579,10 +605,8 @@ export function createAdvisorSources(
       if (startedAt === undefined) beginVerification();
       else {
         // A stop request can race with an already-saved result; resume its presentation.
-        if (loading && !loadingDots && !isSettled) {
-          loadingDots = createAdvisorStreamingDots();
-          loading.append(loadingDots);
-        }
+        if (loading && !loadingDots && !isSettled && !revealing)
+          showLoadingIndicators(loading);
         showSourcesIfReady();
       }
       return citations ?? [];
@@ -604,7 +628,7 @@ export function finish(
   const payload = advisorPayload(row);
   const extras = requireElement(node, ".extras");
   const isLiveAnswer = streamedText !== undefined;
-  extras.innerHTML = academicArtifacts(payload)
+  extras.innerHTML = academicArtifacts(payload, isLiveAnswer)
     + (isLiveAnswer ? "" : historySources(row.citations ?? []));
   if (payload?.gpaGoal) {
     if (!isLiveAnswer) requireElement(node, ".prose").hidden = true;
