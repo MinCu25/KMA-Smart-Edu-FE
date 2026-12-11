@@ -632,7 +632,8 @@ for (const arrivalMs of [1000, 3000, 5000]) {
     unit.advanceTo(3000);
   }
   assert.match(footer.lastElementChild?.innerHTML ?? "", /Quy chế &lt;học vụ&gt; · Trang 4/);
-  assert.doesNotMatch(footer.lastElementChild?.innerHTML ?? "", /Nội dung trả lời/);
+  assert.match(footer.lastElementChild?.innerHTML ?? "", /Nguồn:/);
+  assert.doesNotMatch(footer.lastElementChild?.innerHTML ?? "", /K21|Nội dung trả lời/);
   assert.equal(footer.firstElementChild.textContent, "Đang tổng hợp các nguồn thông tin...");
   unit.advanceTo(Math.max(3000, arrivalMs) + 259);
   assert.equal(footer.children.length, 2, "Keep the loading line through the last animation frame");
@@ -705,6 +706,41 @@ empty.unit.advanceTo(3000);
 assert.equal(empty.footer.textContent, "");
 assert.equal(empty.footer.innerHTML, "");
 assert.equal(empty.settled, 1);
+
+const withWarning = sourceTurn();
+const warningText = "Không tìm thấy tài liệu học vụ để đối chiếu phần giải thích quy chế.";
+const warningResults = new TestElement("div");
+const warningResultCard = new TestElement("section");
+warningResultCard.textContent = "Kết quả học vụ";
+warningResults.append(warningResultCard);
+const warningPayload = {
+  type: "eduhub.advisor.message",
+  schemaVersion: 3,
+  sourceWarning: warningText,
+} as const;
+withWarning.sources.complete([], () => warningResults as unknown as HTMLElement, {
+  content: "Giải thích quy chế.",
+  payload: warningPayload,
+});
+withWarning.unit.advanceTo(2999);
+assert.equal(warningResults.children.length, 1);
+withWarning.unit.advanceTo(3360);
+assert.equal(warningResults.firstElementChild, warningResultCard);
+assert.equal(warningResults.lastElementChild?.textContent, warningText);
+assert.equal(warningResults.lastElementChild?.firstElementChild?.localName, "em");
+
+const historyExtras = new TestElement("div");
+const historyProse = new TestElement("div");
+withWarning.unit.finish({
+  querySelector: (selector: string) => selector === ".extras" ? historyExtras : historyProse,
+} as unknown as HTMLElement, { content: "Giải thích đã lưu.", payload: warningPayload });
+assert.equal(historyExtras.lastElementChild?.textContent, warningText);
+assert.equal(historyExtras.lastElementChild?.firstElementChild?.localName, "em");
+
+const citedAnswer = sourceTurn();
+citedAnswer.sources.complete(citations, undefined, { content: "Theo quy chế [K21]." });
+citedAnswer.unit.advanceTo(3260);
+assert.match(citedAnswer.footer.lastElementChild?.innerHTML ?? "", /\[K21\]/);
 
 const invalid = sourceTurn();
 invalid.sources.beginVerification();

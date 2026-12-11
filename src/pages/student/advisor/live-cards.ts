@@ -436,9 +436,15 @@ function academicArtifacts(payload: AdvisorAnswer["payload"], isLiveAnswer: bool
     : "";
 }
 
-function citationTitle(citation: CitationResponse) {
+function inlineReferenceLabel(citation: CitationResponse, content: string) {
+  if (!citation.referenceCode) return "";
+  const label = `[${citation.referenceCode}]`;
+  return content.includes(label) ? label : "";
+}
+
+function citationTitle(citation: CitationResponse, content: string) {
   return [
-    citation.referenceCode && `[${citation.referenceCode}]`,
+    inlineReferenceLabel(citation, content),
     citation.sourceTitle,
     citation.pageNumber != null && `Trang ${citation.pageNumber}`,
     !citation.sourceAvailable && "Nguồn không còn khả dụng",
@@ -451,13 +457,24 @@ function citationSnippet(citation: CitationResponse) {
     : "";
 }
 
-function historySources(citations: CitationResponse[] = []) {
-  return citations
-    .map(
-      (citation) => `<details class="source"><summary>${esc(citationTitle(citation))}</summary>
-        ${citationSnippet(citation)}</details>`,
-    )
-    .join("");
+function historySources(citations: CitationResponse[], content: string) {
+  if (!citations.length) return "";
+  return `<div class="advisor-history-sources" role="group" aria-label="Nguồn">
+    <span class="advisor-source-label">Nguồn:</span>
+    ${citations.map((citation) => `<details class="source"><summary>${esc(citationTitle(citation, content))}</summary>
+      ${citationSnippet(citation)}</details>`).join("")}
+    </div>`;
+}
+
+function appendSourceWarning(container: HTMLElement, sourceWarning?: string | null) {
+  if (typeof sourceWarning !== "string" || !sourceWarning.trim()) return;
+  const warning = document.createElement("p");
+  warning.className = "advisor-source-warning";
+  const emphasis = document.createElement("em");
+  emphasis.textContent = sourceWarning;
+  warning.append(emphasis);
+  container.append(warning);
+  return warning;
 }
 
 function readCitations(citations: unknown): CitationResponse[] | undefined {
@@ -493,6 +510,7 @@ export function createAdvisorSources(
   let completed = false;
   let revealing = false;
   let renderResults: (() => HTMLElement) | undefined;
+  let confirmedAnswer: AdvisorAnswer | undefined;
   let results: HTMLElement | undefined;
   let cancelReveal: (() => void) | undefined;
 
@@ -557,18 +575,20 @@ export function createAdvisorSources(
       sources = document.createElement("div");
       sources.className = "advisor-source-list";
       sources.setAttribute("role", "group");
-      sources.setAttribute("aria-label", "Nguồn tham chiếu");
-      sources.innerHTML = `<span class="advisor-source-label">Nguồn tham chiếu</span>
+      sources.setAttribute("aria-label", "Nguồn");
+      const content = confirmedAnswer?.content ?? "";
+      sources.innerHTML = `<span class="advisor-source-label">Nguồn:</span>
         ${citations.map((citation) => {
-          const label = [citation.referenceCode && `[${citation.referenceCode}]`, citation.sourceTitle]
-            .filter(Boolean).join(" ");
-          return advisorQuickView(label, citationTitle(citation), citationSnippet(citation));
+          const label = [inlineReferenceLabel(citation, content), citation.sourceTitle].filter(Boolean).join(" ");
+          return advisorQuickView(label, citationTitle(citation, content), citationSnippet(citation));
         }).join("")}`;
     }
     if (sources) {
       (results ?? container).append(sources);
       roots.push(sources);
     }
+    const warning = appendSourceWarning(results ?? container, confirmedAnswer?.payload?.sourceWarning);
+    if (warning) roots.push(warning);
     enableAdvisorQuickViews(results ?? container);
     cancelReveal = revealAdvisorResults(roots, onUpdate, () => {
       settle();
@@ -597,10 +617,15 @@ export function createAdvisorSources(
       citations ??= readCitations(componentCitations);
       showSourcesIfReady();
     },
-    complete(confirmedCitations: unknown, prepareResults?: () => HTMLElement) {
+    complete(
+      confirmedCitations: unknown,
+      prepareResults?: () => HTMLElement,
+      answer?: AdvisorAnswer,
+    ) {
       citations = readCitations(confirmedCitations) ?? citations ?? null;
       completed = true;
       renderResults = prepareResults;
+      confirmedAnswer = answer;
       // Phản hồi đã lưu xác nhận Ollama sinh xong nếu SSE ngắt hoặc không gửi agent.verifying.
       if (startedAt === undefined) beginVerification();
       else {
@@ -629,7 +654,7 @@ export function finish(
   const extras = requireElement(node, ".extras");
   const isLiveAnswer = streamedText !== undefined;
   extras.innerHTML = academicArtifacts(payload, isLiveAnswer)
-    + (isLiveAnswer ? "" : historySources(row.citations ?? []));
+    + (isLiveAnswer ? "" : historySources(row.citations ?? [], row.content));
   if (payload?.gpaGoal) {
     if (!isLiveAnswer) requireElement(node, ".prose").hidden = true;
     if (row.content && row.content !== streamedText) {
@@ -652,4 +677,5 @@ export function finish(
       "beforeend",
       `<div class="msg-actions"><button type="button" data-copy="${esc(copyText)}" title="Sao chép câu trả lời" aria-label="Sao chép câu trả lời">${ico("copy")}</button></div>`,
     );
+  if (!isLiveAnswer) appendSourceWarning(extras, payload?.sourceWarning);
 }

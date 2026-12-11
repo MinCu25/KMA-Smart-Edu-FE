@@ -3357,6 +3357,12 @@ html .live-advisor-result .result-body {
   color: var(--muted);
   font-size: 12px;
 }
+.advisor-source-warning {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .advisor-exam-quick-view {
   margin-top: 5px;
 }

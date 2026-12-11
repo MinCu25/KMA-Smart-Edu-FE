@@ -427,10 +427,14 @@ export function createLiveAdvisor({
         : payload
           ? { ...savedResponse, payload: { ...turn.payload, ...payload } }
           : savedResponse;
-    const citations = turn.sources.complete(response.citations, () => {
-      finish(turn.node, fromEvent, { streamedText: turn.activity.streamedText });
-      return requireElement(turn.node, ".extras");
-    });
+    const citations = turn.sources.complete(
+      response.citations,
+      () => {
+        finish(turn.node, fromEvent, { streamedText: turn.activity.streamedText });
+        return requireElement(turn.node, ".extras");
+      },
+      fromEvent,
+    );
     messages.push(
       { role: "USER", content: turn.question },
       { role: "ASSISTANT", ...fromEvent, citations },

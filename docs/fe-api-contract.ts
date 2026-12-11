@@ -1359,6 +1359,7 @@ export interface AdvisorMessagePayloadResponse {
   examScore?: Nullable<MinimumExamScoreResponse>;
   academicProgress?: Nullable<AcademicProgressResponse>;
   graduationGoal?: Nullable<GraduationGoalResponse>;
+  sourceWarning?: Nullable<string>; // BE trả khi lượt tra cứu không còn nguồn khả dụng.
 }
 // Hai tool này vẫn đi qua streamChat và nhận điều kiện học vụ từ message.
 export interface AcademicProgressResponse {
