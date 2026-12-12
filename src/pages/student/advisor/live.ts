@@ -33,6 +33,7 @@ import {
   renderAdvisorHistory,
 } from "./history";
 import { createAdvisorActivity } from "./response";
+import { createAdvisorProgressQueue } from "./reveal";
 
 const componentFields = {
   academic_profile: "academicProfile",
@@ -56,6 +57,7 @@ type Turn = {
   clientRequestId: string;
   sequence: number;
   activity: ReturnType<typeof createAdvisorActivity>;
+  progress: ReturnType<typeof createAdvisorProgressQueue>;
   sources: ReturnType<typeof createAdvisorSources>;
   payload: TurnPayload;
   requestId?: string;
@@ -63,6 +65,7 @@ type Turn = {
   stream?: AdvisorPending<void>;
   statusTimer?: ReturnType<typeof setTimeout>;
   stopInitiated?: boolean;
+  completionQueued?: boolean;
 };
 type SessionChange =
   | { operation: "renameSession"; title: string }
@@ -462,6 +465,7 @@ export function createLiveAdvisor({
 
   function releaseTurn(turn: Turn) {
     clearTimeout(turn.statusTimer);
+    turn.progress.cancel();
     active = undefined;
     setBusy(false);
   }
@@ -497,9 +501,11 @@ export function createLiveAdvisor({
     code?: number | null,
     response?: ChatResponse | null,
   ) {
-    if (active !== turn) return;
+    if (active !== turn || turn.completionQueued) return;
     if (state === "COMPLETED" && response) {
-      accept(turn, response);
+      // Lượt đã được BE lưu; chỉ đợi các bước hiển thị, không tra lại trạng thái khi SSE đóng.
+      turn.completionQueued = true;
+      turn.progress.enqueue(() => accept(turn, response));
       return;
     }
     if (state === "FAILED")
@@ -582,6 +588,7 @@ export function createLiveAdvisor({
       clientRequestId,
       sequence: 0,
       activity: createAdvisorActivity(requireElement(node, ".trace"), node.id, scroll, onStreamingChange),
+      progress: createAdvisorProgressQueue(),
       sources,
       payload: {},
       requestId: undefined,
@@ -590,6 +597,7 @@ export function createLiveAdvisor({
     active = turn;
     setBusy(true);
     scroll();
+    const { activity, progress } = turn;
     let authInterrupted = false;
     turn.stream = bridge.start(
       "stream",
@@ -601,7 +609,7 @@ export function createLiveAdvisor({
       },
       (frame) => {
         const envelope = frame.data;
-        if (active !== turn) return;
+        if (active !== turn || turn.completionQueued) return;
         if (frame.event === "agent.error" && frame.data.data.code === 4000) {
           authInterrupted = true;
           conclude(turn, { suppressed: true });
@@ -625,41 +633,41 @@ export function createLiveAdvisor({
           return;
         turn.sequence = envelope.sequence;
         if (frame.event === "agent.started") {
-          turn.activity.startAnalysis();
+          progress.enqueue(activity.startAnalysis);
         } else if (frame.event === "agent.intent_preview") {
           const { text, replace, displayMessage } = frame.data.data;
           if (typeof text === "string" && typeof replace === "boolean")
-            turn.activity.showIntentPreview(text, replace);
+            progress.enqueue(() => activity.showIntentPreview(text, replace));
           else if (typeof displayMessage === "string")
-            turn.activity.showIntentPreview(displayMessage, true);
+            progress.enqueue(() => activity.showIntentPreview(displayMessage, true));
         } else if (frame.event === "agent.intent_classified") {
           const { displayMessage } = frame.data.data;
           if (typeof displayMessage === "string")
-            turn.activity.showIntentClassified(displayMessage);
+            progress.enqueue(() => activity.showIntentClassified(displayMessage));
         } else if (frame.event === "tool.started") {
           const data = frame.data.data;
           if (data.toolName === "solveGpaGoal") setScenarioState("loading");
-          turn.activity.startTool(data.toolCallId, data.displayMessage);
+          progress.enqueue(() => activity.startTool(data.toolCallId, data.displayMessage));
         } else if (frame.event === "tool.completed") {
-          turn.activity.finishTool(frame.data.data.toolCallId);
+          progress.enqueue(() => activity.finishTool(frame.data.data.toolCallId));
         } else if (frame.event === "tool.failed") {
           const data = frame.data.data;
-          turn.activity.finishTool(
-            data.toolCallId,
-            data.displayMessage || "Gặp lỗi",
-          );
+          progress.enqueue(() => activity.finishTool(data.toolCallId, data.displayMessage || "Gặp lỗi"));
         } else if (frame.event === "agent.synthesizing") {
-          turn.activity.showSynthesis(frame.data.data.displayMessage);
+          progress.enqueue(() => activity.showSynthesis(frame.data.data.displayMessage));
         } else if (frame.event === "text.preview") {
           const { text, replace } = frame.data.data;
           if (typeof text !== "string" || typeof replace !== "boolean") return;
-          turn.activity.showPreview(text, replace);
+          progress.enqueue(() => activity.showPreview(text, replace));
         } else if (frame.event === "agent.verifying") {
-          turn.activity.beginVerification();
-          turn.sources.beginVerification();
+          progress.enqueue(() => {
+            activity.beginVerification();
+            turn.sources.beginVerification();
+          });
         } else if (frame.event === "text.delta") {
           const { delta } = frame.data.data;
-          if (typeof delta === "string") turn.activity.appendVerifiedText(delta);
+          if (typeof delta === "string")
+            progress.enqueue(() => activity.appendVerifiedText(delta));
         } else if (
           frame.event === "ui.component" &&
           frame.data.data.schemaVersion === 1
@@ -691,7 +699,7 @@ export function createLiveAdvisor({
     );
     try {
       await turn.stream.promise;
-      if (active !== turn || turn.stopInitiated) return;
+      if (active !== turn || turn.stopInitiated || turn.completionQueued) return;
       if (!(await recover(turn, turn.requestId))) {
         reportAdvisorDiagnostic("stream");
         conclude(turn, unknownTurn);
@@ -702,7 +710,7 @@ export function createLiveAdvisor({
         advisorFailureToast(toast, error);
         return;
       }
-      if (active !== turn || turn.stopInitiated) return;
+      if (active !== turn || turn.stopInitiated || turn.completionQueued) return;
       if (error.suppressed) {
         conclude(turn, error);
         return;
@@ -749,6 +757,9 @@ export function createLiveAdvisor({
   async function stop() {
     const turn = active;
     if (!turn || turn.stopping) return;
+    // Khi bấm dừng, chốt ngay khung hiển thị theo các event đã nhận thay vì chờ hiệu ứng.
+    turn.progress.flush();
+    if (turn.completionQueued) return;
     turn.stopping = true;
     turn.stopInitiated = true;
     turn.activity.interrupt();

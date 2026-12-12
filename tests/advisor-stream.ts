@@ -16,6 +16,7 @@ type AdvisorExports = Pick<
     typeof import("../src/pages/student/advisor/live-cards"),
     "createAdvisorSources" | "finish"
   > & Pick<typeof import("../src/pages/student/advisor/scroll"), "createAdvisorScroll">
+    & Pick<typeof import("../src/pages/student/advisor/reveal"), "createAdvisorProgressQueue">
     & Pick<typeof import("../src/pages/student/advisor/bridge"), "createAdvisorBridge">;
 
 const {
@@ -25,6 +26,7 @@ const {
     contents:
       'export { createAdvisorActivity } from "./src/pages/student/advisor/response.ts";' +
       'export { createAdvisorSources, finish } from "./src/pages/student/advisor/live-cards.ts";' +
+      'export { createAdvisorProgressQueue } from "./src/pages/student/advisor/reveal.ts";' +
       'export { createAdvisorScroll } from "./src/pages/student/advisor/scroll.ts";' +
       'export { createAdvisorBridge } from "./src/pages/student/advisor/bridge.ts";',
     resolveDir: process.cwd(),
@@ -261,6 +263,7 @@ function setup() {
         settled,
       ),
     createActivity,
+    createProgressQueue: advisor.createAdvisorProgressQueue,
     createScroll: (messages: TestElement, button: TestElement) =>
       advisor.createAdvisorScroll(messages as unknown as HTMLElement, button as unknown as HTMLElement),
     createBridge: advisor.createAdvisorBridge,
@@ -296,6 +299,54 @@ function setup() {
 
 const stepsOf = (group: TestElement) =>
   group.children[1].firstElementChild.children;
+
+// Các frame cùng đến không được làm xuất hiện cùng lúc hai dòng hoặc thu gọn nhóm quá sớm.
+const burst = setup();
+const progress = burst.createProgressQueue();
+const burstGroup = burst.container.firstElementChild;
+progress.enqueue(burst.activity.startAnalysis);
+progress.enqueue(() => burst.activity.showIntentClassified("Đang xử lý tác vụ học vụ"));
+progress.enqueue(() => burst.activity.startTool("exam", "Đang tính điểm thi"));
+progress.enqueue(() => burst.activity.finishTool("exam"));
+progress.enqueue(() => burst.activity.showPreview("Điểm thi tối thiểu", false));
+progress.enqueue(() => burst.activity.showPreview(" là 7.", false));
+progress.enqueue(burst.activity.beginVerification);
+progress.enqueue(() => burst.activity.complete("Điểm thi tối thiểu là 7."));
+burst.advanceTo(599);
+assert.deepEqual(stepsOf(burstGroup).map((step) => step.textContent), ["Đang phân tích yêu cầu..."]);
+burst.advanceTo(600);
+assert.deepEqual(stepsOf(burstGroup).map((step) => step.textContent), [
+  "Đang phân tích yêu cầu.",
+  "Đang xử lý tác vụ học vụ...",
+]);
+burst.advanceTo(1199);
+assert.equal(stepsOf(burstGroup).length, 2);
+burst.advanceTo(1200);
+assert.equal(stepsOf(burstGroup)[2].textContent, "Đang tính điểm thi...");
+assert.match(stepsOf(burstGroup)[2].className, /advisor-reveal-item/);
+burst.advanceTo(1799);
+assert.equal(burstGroup.open, true);
+assert.equal(burst.container.children.length, 1);
+burst.advanceTo(1800);
+assert.equal(stepsOf(burstGroup)[2].textContent, "Đang tính điểm thi.");
+assert.equal(burstGroup.open, false);
+assert.equal(burst.container.lastElementChild?.textContent, "Điểm thi tối thiểu là 7.");
+assert.equal(burst.timerCount, 0);
+
+const stopped = setup();
+const stoppedProgress = stopped.createProgressQueue();
+const stoppedGroup = stopped.container.firstElementChild;
+stoppedProgress.enqueue(stopped.activity.startAnalysis);
+stopped.advanceTo(850);
+stoppedProgress.enqueue(() => stopped.activity.showIntentClassified("Đang xử lý tác vụ học vụ"));
+assert.equal(stepsOf(stoppedGroup).length, 2, "Không thêm độ trễ nếu bước trước đã hiện đủ lâu");
+stoppedProgress.enqueue(() => stopped.activity.startTool("discarded", "Đang tra cứu"));
+stoppedProgress.cancel();
+stopped.activity.interrupt();
+stopped.advanceTo(2000);
+assert.equal(stepsOf(stoppedGroup).length, 2);
+assert.equal(stopped.timerCount, 0);
+
 const streamedIntent = setup();
 streamedIntent.activity.startAnalysis();
 const intentGroup = streamedIntent.container.firstElementChild;

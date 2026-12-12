@@ -450,6 +450,10 @@ export function createAdvisorActivity(
     const labelText = document.createTextNode(normalizeStepLabel(label));
     const dots = createAdvisorStreamingDots();
     item.append(labelText, dots);
+    if (group.details.open) {
+      item.classList.add("advisor-reveal-item");
+      item.addEventListener("animationend", () => item.classList.remove("advisor-reveal-item"), { once: true });
+    }
     group.steps.append(item);
     group.runningSteps++;
     return { group, item, label: labelText, dots };
@@ -565,7 +569,9 @@ export function createAdvisorActivity(
         .join("\n\n");
     },
     startAnalysis() {
-      if (modelStep) modelStep.label.data = INTENT_PENDING_LABEL;
+      if (!modelStep || modelStep.label.data === INTENT_PENDING_LABEL) return;
+      modelStep.label.data = INTENT_PENDING_LABEL;
+      return true;
     },
     showIntentPreview(text: string, replace: boolean) {
       showText(text, replace, "intent");
@@ -577,12 +583,14 @@ export function createAdvisorActivity(
       finishModelStep();
       modelStep = addStep(progressLabel);
       onUpdate();
+      return true;
     },
     showSynthesis(label: string) {
       closeTextBlock();
       finishModelStep();
       modelStep = addStep(label);
       onUpdate();
+      return true;
     },
     startTool(toolCallId: string, label: string) {
       if (runningTools.has(toolCallId)) return;
@@ -590,6 +598,7 @@ export function createAdvisorActivity(
       finishModelStep();
       runningTools.set(toolCallId, addStep(label));
       onUpdate();
+      return true;
     },
     finishTool(toolCallId: string, failureMessage?: string) {
       const step = runningTools.get(toolCallId);

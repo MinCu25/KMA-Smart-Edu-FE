@@ -1,4 +1,48 @@
 export const ADVISOR_REVEAL_DURATION_MS = 260;
+const PROGRESS_STEP_INTERVAL_MS = 600;
+
+export function createAdvisorProgressQueue() {
+  const pending: (() => boolean | void)[] = [];
+  let nextUpdateAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function drain(paced = true) {
+    while (pending.length) {
+      const remainingMs = nextUpdateAt - performance.now();
+      if (paced && remainingMs > 0) {
+        timer = setTimeout(() => {
+          timer = undefined;
+          drain();
+        }, Math.ceil(remainingMs));
+        return;
+      }
+      // Chỉ một dòng tiến độ mới mở khoảng chờ; các đoạn text không có nhịp chờ riêng.
+      if (pending.shift()?.() && paced)
+        nextUpdateAt = performance.now() + PROGRESS_STEP_INTERVAL_MS;
+    }
+  }
+
+  function resetTiming() {
+    clearTimeout(timer);
+    timer = undefined;
+    nextUpdateAt = 0;
+  }
+
+  return {
+    enqueue(render: () => boolean | void) {
+      pending.push(render);
+      if (timer === undefined) drain();
+    },
+    cancel() {
+      resetTiming();
+      pending.length = 0;
+    },
+    flush() {
+      resetTiming();
+      drain(false);
+    },
+  };
+}
 
 /** Reveal semantic blocks in reading order without replaying existing chat content. */
 export function revealAdvisorResults(
