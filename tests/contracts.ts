@@ -119,6 +119,7 @@ console.log(
 );
 
 import {
+  ADVISOR_NOTICE_DURATION_MS,
   notificationDuration,
   updateNotifications,
   visibleNotifications,
@@ -129,6 +130,10 @@ assert.equal(notificationDuration("info"), 2000);
 assert.equal(notificationDuration("error"), 2000);
 assert.equal(notificationDuration("loading"), null);
 assert.equal(notificationDuration("warning"), 2000);
+for (const tone of ["success", "info", "error", "warning"] as const) {
+  assert.equal(notificationDuration(tone, ADVISOR_NOTICE_DURATION_MS), 1000);
+}
+assert.equal(notificationDuration("loading", ADVISOR_NOTICE_DURATION_MS), null);
 
 const pendingNotice: Notification = { id: "1", message: "Đang lưu", tone: "loading" };
 const completedNotice: Notification = { id: "1", message: "Đã lưu", tone: "success" };
@@ -143,6 +148,8 @@ let queue = updateNotifications([], { notice: distinctScopes[0] });
 queue = updateNotifications(queue, { notice: distinctScopes[1] });
 assert.strictEqual(updateNotifications(queue, { notice: { ...distinctScopes[0], id: "3" } }), queue);
 assert.equal(queue.length, 2);
+const shortNotice = { ...distinctScopes[0], durationMs: ADVISOR_NOTICE_DURATION_MS };
+assert.deepEqual(updateNotifications(queue, { notice: shortNotice }), [shortNotice, distinctScopes[1]]);
 const retryQueue = updateNotifications([...queue, { ...pendingNotice, id: "retry" }], {
   notice: { ...distinctScopes[0], id: "retry" },
 });

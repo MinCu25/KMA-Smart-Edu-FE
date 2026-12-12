@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { runInNewContext } from "node:vm";
-import type { MinimumExamScoreResponse } from "../docs/fe-api-contract";
+import type { MinimumExamScoreResponse, PrerequisiteImpactResponse } from "../docs/fe-api-contract";
 import type {
   AdvisorAbortMessage,
   AdvisorRequestMessage,
@@ -679,7 +679,7 @@ for (const arrivalMs of [1000, 3000, 5000]) {
     assert.equal(footer.innerHTML, "");
     unit.advanceTo(3000);
   }
-  assert.match(footer.lastElementChild?.innerHTML ?? "", /Quy chế &lt;học vụ&gt; · Trang 4/);
+  assert.match(footer.lastElementChild?.innerHTML ?? "", /data-advisor-result-detail="Quy chế &lt;học vụ&gt;" data-advisor-result-page="4"/);
   assert.match(footer.lastElementChild?.innerHTML ?? "", /Nguồn:/);
   assert.doesNotMatch(footer.lastElementChild?.innerHTML ?? "", /K21|Nội dung trả lời/);
   assert.equal(footer.firstElementChild.textContent, "Đang tổng hợp các nguồn thông tin...");
@@ -791,7 +791,7 @@ citedAnswer.sources.complete(citations, undefined, { content: citedContent });
 citedAnswer.unit.advanceTo(3260);
 const liveCitationList = citedAnswer.footer.lastElementChild;
 assert.ok(liveCitationList);
-assert.match(liveCitationList.innerHTML, /\[K21\]/);
+assert.doesNotMatch(liveCitationList.innerHTML, /\[K21\]/);
 
 const savedCitationExtras = new TestElement("div");
 const savedCitationProse = new TestElement("div");
@@ -807,8 +807,52 @@ assert.match(savedCitationList.innerHTML, /data-advisor-result-detail=/);
 assert.match(savedCitationList.innerHTML, /aria-haspopup="dialog"/);
 assert.match(savedCitationList.innerHTML, /<template><p class="advisor-source-excerpt">/);
 assert.doesNotMatch(savedCitationList.innerHTML, /popovertarget=|advisor-quick-view/);
-assert.match(savedCitationList.innerHTML, /Quy chế &lt;học vụ&gt; · Trang 4/);
+assert.match(savedCitationList.innerHTML, /data-advisor-result-detail="Quy chế &lt;học vụ&gt;" data-advisor-result-page="4"/);
 assert.match(savedCitationList.innerHTML, /Đoạn trích từ tài liệu/);
+
+function renderCitationExcerpt(content: string, snippet: string, pageNumber: number | null) {
+  const turn = sourceTurn();
+  turn.sources.complete([{ ...citations[0], snippet, pageNumber }], undefined, { content });
+  turn.unit.advanceTo(3260);
+  return turn.footer.lastElementChild?.innerHTML ?? "";
+}
+
+const pdfSnippet = "15\n\nĐiều 17. Tổ chức đánh giá\nKế hoạch khảo thí.\n"
+  + "Điều 18. Xử lý kết quả học tập\n1. Cuối mỗi học kỳ chính, sinh viên\nđược thông báo.\nTrang 16";
+const allArticlesExcerpt = renderCitationExcerpt("Tra quy chế học vụ.", pdfSnippet, 16);
+assert.match(allArticlesExcerpt, /Điều 17\. Tổ chức đánh giá/);
+assert.match(allArticlesExcerpt, /sinh viên được thông báo/);
+assert.doesNotMatch(allArticlesExcerpt, /\b15\b|Trang 16|Đoạn trích đầy đủ|<details/);
+
+const citedArticleMarkup = renderCitationExcerpt("Theo Điều 18 của quy chế.", pdfSnippet, 16);
+assert.doesNotMatch(citedArticleMarkup, /Điều 17|<details/);
+assert.match(citedArticleMarkup, /Điều 18\. Xử lý kết quả học tập/);
+const rangeExcerpt = renderCitationExcerpt("Xem Điều 17–18.", pdfSnippet, 16);
+assert.match(rangeExcerpt, /Điều 17/);
+assert.match(rangeExcerpt, /Điều 18/);
+
+const looseEdges = renderCitationExcerpt(
+  "Theo Điều 11.",
+  "ọc kỳ mới.\n5. Nội dung kỳ trước.\nĐiều 11. Khối lượng học tập\nQuyết định 1194 · Trang gốc 65–66.\n1. Đăng ký học tập.\n1.\nTrang 2",
+  2,
+);
+assert.doesNotMatch(looseEdges, /ọc kỳ mới|Nội dung kỳ trước|Trang 2|\n1\.<\/p>/);
+assert.match(looseEdges, /Trang gốc 65–66/);
+
+const clippedHeadingSnippet = "Ế CỦA BỘ GIÁO DỤC VÀ ĐÀO TẠO\nThông tư 08/2021/TT-BGDĐT\n"
+  + "Điều 11. Xử lý kết quả học tập\n1. Nội dung quy định.\n"
+  + "Điều 12. Xử lý kết quả theo niên chế\nThông tư 08/2021/TT-BGDĐT · Trang gốc 49–50.\n1.";
+const clippedHeadingExcerpt = renderCitationExcerpt("Tra quy chế học vụ.", clippedHeadingSnippet, null);
+assert.doesNotMatch(clippedHeadingExcerpt, /Ế CỦA BỘ|Điều 12|Trang gốc 49–50|<details/);
+assert.match(clippedHeadingExcerpt, /Thông tư 08\/2021\/TT-BGDĐT/);
+assert.match(clippedHeadingExcerpt, /Điều 11\. Xử lý kết quả học tập/);
+assert.match(clippedHeadingExcerpt, /1\. Nội dung quy định\./);
+assert.match(
+  renderCitationExcerpt("Tra quy chế học vụ.", clippedHeadingSnippet.replace(/^Ế/u, "QUY CHẾ"), null),
+  /QUY CHẾ CỦA BỘ GIÁO DỤC VÀ ĐÀO TẠO/,
+);
+const unpagedExcerpt = renderCitationExcerpt("Tra quy chế.", "Điều 11. Quy định\n1. Đăng ký học.", null);
+assert.doesNotMatch(unpagedExcerpt, /data-advisor-result-page/);
 
 const invalid = sourceTurn();
 invalid.sources.beginVerification();
@@ -1012,14 +1056,21 @@ const singleExam = {
   targetMinimumScore10: 8.5,
   minimumExamScore: 8.943,
   minimumExamScoreTwoDecimals: 8.95,
+  achievedCourseScore10: 8.5,
+  achievedGradeLetter: "A",
 };
 const singleExamMarkup = renderExam(singleExam);
 assert.equal(renderExam(singleExam, true), singleExamMarkup);
 assert.match(singleExamMarkup, /Toán &lt;rời rạc&gt;/);
 assert.match(singleExamMarkup, /<small>Thi tối thiểu<\/small><strong>8\.943<\/strong>/);
 assert.match(singleExamMarkup, /data-advisor-result-detail="Chi tiết điểm và cách nhập"/);
-assert.match(singleExamMarkup, /aria-haspopup="dialog" aria-controls="modal">Chi tiết điểm<\/button><template><p>TP1: 8\.00 · TP2: 7\.00<\/p>/);
-assert.match(singleExamMarkup, /Nếu nhập 2 chữ số thập phân: 8\.95/);
+assert.match(singleExamMarkup, /aria-haspopup="dialog" aria-controls="modal">Chi tiết điểm<\/button><template><div class="advisor-exam-detail-panel">/);
+assert.match(singleExamMarkup, /<strong>8\.95<\/strong>/);
+assert.match(singleExamMarkup, /Khi ô điểm nhận 2 chữ số thập phân/);
+assert.match(singleExamMarkup, /Tổng kết khi thi 8\.943/);
+assert.match(singleExamMarkup, /<span class="advisor-detail-badge">A<\/span>/);
+assert.match(singleExamMarkup, /<dt>TP1<\/dt><dd>8\.00<\/dd>/);
+assert.match(singleExamMarkup, /<dt>TP2<\/dt><dd>7\.00<\/dd>/);
 assert.doesNotMatch(singleExamMarkup, /<table>/);
 assert.match(
   renderExam({ ...exam, status: "UNREACHABLE", targetGradeLetter: "A+", targetMinimumScore10: 9.5 }),
@@ -1029,6 +1080,74 @@ assert.match(
   renderExam({ ...exam, status: "NEEDS_CLARIFICATION", maximumCourseScore10: null, message: "Hãy điền đủ điểm TP1 và TP2." }),
   /Hãy điền đủ điểm TP1 và TP2\./,
 );
+
+const foundation = { subjectId: 1, subjectCode: "CSDL0004", subjectName: "Cơ sở dữ liệu" };
+const web = { subjectId: 2, subjectCode: "LTW0005", subjectName: "Lập trình Web" };
+const databaseProject = { subjectId: 3, subjectCode: "DACS0011", subjectName: "Đồ án cơ sở" };
+const webService = { subjectId: 4, subjectCode: "PTDVW0033", subjectName: "Phát triển dịch vụ Web" };
+const prerequisiteCourse = {
+  enrollmentId: null,
+  subject: foundation,
+  registeredInCurrentSemester: true,
+  hasPublishedGrade: false,
+  hasPassingResult: false,
+  prerequisiteStatus: "SATISFIED",
+  prerequisites: [],
+  failureAssumptionApplicable: true,
+  impactStatus: "BLOCKED",
+  directImpacts: [
+    { subject: web, path: [foundation, web], status: "BLOCKED" },
+    { subject: databaseProject, path: [foundation, databaseProject], status: "BLOCKED" },
+  ],
+  indirectImpacts: [
+    { subject: webService, path: [foundation, web, webService], status: "BLOCKED" },
+    { subject: webService, path: [foundation, databaseProject, webService], status: "INSUFFICIENT_DATA" },
+  ],
+} satisfies PrerequisiteImpactResponse["courses"][number];
+const prerequisiteResult = {
+  status: "COMPLETED",
+  scope: "SEMESTER_OVERVIEW",
+  semester: null,
+  historyComplete: true,
+  graphComplete: true,
+  prerequisiteStatus: "SATISFIED",
+  impactStatus: "BLOCKED",
+  courseReferences: [],
+  pendingCourseReferences: [],
+  courses: [
+    prerequisiteCourse,
+    { ...prerequisiteCourse, subject: web, hasPublishedGrade: true, hasPassingResult: true, failureAssumptionApplicable: false },
+  ],
+  calculatedAt: exam.calculatedAt,
+  scopeNotice: null,
+  message: "Kết quả tiên quyết.",
+} satisfies PrerequisiteImpactResponse;
+
+function renderPrerequisiteDetails(live = false) {
+  const extras = new TestElement("div");
+  const prose = new TestElement("div");
+  ordered.finish(
+    { querySelector: (selector: string) => selector === ".extras" ? extras : prose } as unknown as HTMLElement,
+    {
+      content: prerequisiteResult.message,
+      payload: { type: "eduhub.advisor.message", schemaVersion: 3, prerequisiteImpact: prerequisiteResult },
+    },
+    live ? { streamedText: prerequisiteResult.message } : {},
+  );
+  return extras.innerHTML;
+}
+const prerequisiteMarkup = renderPrerequisiteDetails();
+assert.equal(renderPrerequisiteDetails(true), prerequisiteMarkup);
+assert.equal(prerequisiteMarkup.match(/class="advisor-course-toggle" aria-expanded="true"/g)?.length, 1);
+assert.equal(prerequisiteMarkup.match(/class="advisor-course-toggle" aria-expanded="false"/g)?.length, 1);
+assert.match(prerequisiteMarkup, /id="advisor-course-panel-1" inert/);
+assert.match(prerequisiteMarkup, /2 trực tiếp · 2 gián tiếp/);
+const dependencyMarkup = prerequisiteMarkup.split('class="advisor-impact-tree"')[1];
+assert.equal(dependencyMarkup.match(/<strong>Cơ sở dữ liệu<\/strong>/g)?.length, 1);
+assert.equal(dependencyMarkup.match(/<strong>Phát triển dịch vụ Web<\/strong>/g)?.length, 2);
+assert.match(dependencyMarkup, /<strong>Lập trình Web<\/strong>[\s\S]+?<ul><li>[\s\S]+?<strong>Phát triển dịch vụ Web<\/strong>/);
+assert.match(prerequisiteMarkup, /<span class="status-badge" data-tone="success">Đã đạt<\/span>/);
+assert.match(prerequisiteMarkup, /Đã có kết quả đạt; không áp dụng giả định trượt/);
 
 const bridgeUnit = setup();
 bridgeUnit.activity.complete("");

@@ -1150,7 +1150,7 @@ export interface RoomResponse {
 // AI — Agent SSE có tool GPA kỳ, tiên quyết, điểm thi, diễn biến học tập và mục tiêu tốt nghiệp; popup độc lập.
 export type KnowledgeSourceStatus = "PROCESSING" | "ACTIVE" | "INACTIVE" | "FAILED" | "DELETED";
 export interface CitationResponse {
-  referenceCode: Nullable<string>; // Ví dụ K123 tương ứng [K123] trong content; legacy có thể null.
+  referenceCode: Nullable<string>; // Mã tham chiếu nội bộ, có thể null với nguồn cũ.
   chunkId: Nullable<ID>;
   sourceId: Nullable<ID>;
   sourceTitle: string;

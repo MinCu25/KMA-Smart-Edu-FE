@@ -23,6 +23,7 @@ import { useUI } from "../../context/UIContext";
 import { useLiveRequest } from "../live/client";
 import { useLiveData } from "../live/LiveData";
 import { logFrontendEvent } from "../../utils/logger";
+import { ADVISOR_NOTICE_DURATION_MS } from "../../utils/notifications";
 import "./advisor-page.css";
 
 export default function AdvisorPage({ onNavigate }: PageProps) {
@@ -71,7 +72,9 @@ export default function AdvisorPage({ onNavigate }: PageProps) {
       }
       if (data?.type === "eduhub:advisor-notification" && typeof data.message === "string") {
         const tone = data.tone === "error" || data.tone === "success" || data.tone === "warning" ? data.tone : "info";
-        notify(data.message, tone, typeof data.title === "string" ? data.title : undefined);
+        notify(data.message, tone, typeof data.title === "string" ? data.title : undefined, {
+          durationMs: ADVISOR_NOTICE_DURATION_MS,
+        });
       }
       if (data?.type === "eduhub:advisor-theme") {
         document.documentElement.dataset.toastTheme = data.theme === "dark" ? "dark" : "light";

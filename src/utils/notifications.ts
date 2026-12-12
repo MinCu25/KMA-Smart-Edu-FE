@@ -4,6 +4,7 @@ export type NotificationTone =
 export type NotificationOptions = {
   key?: string;
   details?: readonly string[];
+  durationMs?: number;
 };
 
 export type Notification = NotificationOptions & {
@@ -17,10 +18,14 @@ export type NotificationEvent =
   { notice: Notification } | { remove: string } | { clearLoading: true };
 
 export const NOTICE_DURATION_MS = 2000;
+export const ADVISOR_NOTICE_DURATION_MS = 1000;
 export const NOTICE_EXIT_MS = 180;
 
-export function notificationDuration(tone: NotificationTone): number | null {
-  return tone === "loading" ? null : NOTICE_DURATION_MS;
+export function notificationDuration(
+  tone: NotificationTone,
+  durationMs = NOTICE_DURATION_MS,
+): number | null {
+  return tone === "loading" ? null : durationMs;
 }
 
 let nextId = 0;
@@ -57,6 +62,7 @@ export function updateNotifications(
     previous.tone === notice.tone &&
     previous.title === notice.title &&
     previous.message === notice.message &&
+    previous.durationMs === notice.durationMs &&
     sameDetails;
   if (sameContent && (idIndex === -1 || idIndex === index)) return current;
   return current.flatMap((item, position) => {

@@ -1,5 +1,5 @@
 import type { AdvisorNoticeMessage } from "../../../services/api/advisorProtocol";
-import { notificationDuration, NOTICE_EXIT_MS, type NotificationTone } from "../../../utils/notifications";
+import { ADVISOR_NOTICE_DURATION_MS, notificationDuration, NOTICE_EXIT_MS, type NotificationTone } from "../../../utils/notifications";
 import type { StatusTone } from "../../../utils/statusLabels";
 
 type AdvisorElements = {
@@ -189,7 +189,7 @@ export function toast(
       e.removeAttribute("data-closing");
     }, NOTICE_EXIT_MS);
   };
-  const duration = notificationDuration(tone);
+  const duration = notificationDuration(tone, ADVISOR_NOTICE_DURATION_MS);
   if (duration !== null) toastTimer = window.setTimeout(dismiss, duration);
   e.onclick = dismiss;
 }

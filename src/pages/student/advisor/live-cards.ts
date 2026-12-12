@@ -9,6 +9,7 @@ import type {
   MinimumExamScoreResponse,
   PrerequisiteDependencyImpactResponse,
   PrerequisiteImpactResponse,
+  PrerequisiteSubjectReferenceResponse,
 } from "../../../../docs/fe-api-contract";
 
 import { esc, ico, renderStatusBadge, requireElement } from "./dom";
@@ -78,18 +79,59 @@ function resultLinks(...items: string[]) {
   return links ? `<div class="advisor-result-links" data-advisor-reveal>${links}</div>` : "";
 }
 
-function flowPath(
-  nodes: { subjectCode: string | null; subjectName: string | null }[],
-  status: keyof typeof label,
-  caption: string,
+type PrerequisiteTreeNode = {
+  subject: PrerequisiteSubjectReferenceResponse;
+  children: Map<number, PrerequisiteTreeNode>;
+  impact?: {
+    relationship: "Trực tiếp" | "Gián tiếp";
+    status: PrerequisiteDependencyImpactResponse["status"];
+  };
+};
+
+function prerequisiteImpactTree(
+  course: PrerequisiteImpactResponse["courses"][number],
+  directImpacts: PrerequisiteDependencyImpactResponse[],
+  indirectImpacts: PrerequisiteDependencyImpactResponse[],
 ) {
-  return `<div class="advisor-flow" data-advisor-reveal>
-    <span class="advisor-flow-caption">${esc(caption)} · ${esc(label[status])}</span>
-    <ol class="advisor-flow-path" aria-label="${esc(caption)}">${nodes.map((node) => `<li>
-      <span class="advisor-flow-node" data-tone="${status === "BLOCKED" ? "warning" : "neutral"}" title="${esc(subject(node))}">
-        <strong>${esc(node.subjectCode || node.subjectName || "Học phần")}</strong>
-        ${node.subjectCode && node.subjectName ? `<small>${esc(node.subjectName)}</small>` : ""}
-      </span></li>`).join("")}</ol></div>`;
+  const roots = new Map<number, PrerequisiteTreeNode>();
+  let maximumDepth = 0;
+  for (const [relationship, impacts] of [
+    ["Trực tiếp", directImpacts],
+    ["Gián tiếp", indirectImpacts],
+  ] as const) {
+    for (const impact of impacts) {
+      // Chỉ gộp những môn cùng nhánh. Một môn có thể xuất hiện ở nhiều đường khác nhau.
+      const path = impact.path?.length ? impact.path
+        : relationship === "Trực tiếp" ? [course.subject, impact.subject] : [impact.subject];
+      let siblings = roots;
+      for (const [index, courseReference] of path.entries()) {
+        let node = siblings.get(courseReference.subjectId);
+        if (!node) {
+          node = { subject: courseReference, children: new Map() };
+          siblings.set(courseReference.subjectId, node);
+        }
+        if (index === path.length - 1) node.impact = { relationship, status: impact.status };
+        siblings = node.children;
+      }
+      maximumDepth = Math.max(maximumDepth, path.length - 1);
+    }
+  }
+  return { roots, maximumDepth };
+}
+
+function renderPrerequisiteTree(nodes: Map<number, PrerequisiteTreeNode>): string {
+  return `<ul>${Array.from(nodes.values(), ({ subject: course, children, impact }) => `<li>
+    <div class="advisor-impact-node">
+      <span class="advisor-impact-subject">
+        <strong>${esc(course.subjectName || course.subjectCode || "Học phần")}</strong>
+        ${course.subjectName && course.subjectCode ? `<small class="advisor-impact-code">${esc(course.subjectCode)}</small>` : ""}
+      </span>
+      ${impact ? `<span class="advisor-impact-status"><small>${impact.relationship}</small>${renderStatusBadge(
+        label[impact.status], impact.status === "SATISFIED" ? "success" : "warning",
+      )}</span>` : ""}
+    </div>
+    ${children.size ? renderPrerequisiteTree(children) : ""}
+  </li>`).join("")}</ul>`;
 }
 
 function goalStatus(goal: GpaGoalResponse) {
@@ -192,26 +234,47 @@ function gpaCard(goal: GpaGoalResponse, explanation: string) {
 }
 
 function prerequisiteCard(result: PrerequisiteImpactResponse) {
-  const courses = (result.courses ?? []).map((row) => {
-    const effects = (impacts: PrerequisiteDependencyImpactResponse[], caption: string) =>
-      impacts.map((impact) => flowPath(
-        impact.path?.length ? impact.path : [row.subject, impact.subject],
-        impact.status,
-        caption,
-      ));
-    const paths = row.failureAssumptionApplicable ? [
-      ...effects(row.directImpacts ?? [], "Trực tiếp"),
-      ...effects(row.indirectImpacts ?? [], "Gián tiếp"),
-    ] : [];
+  const courses = (result.courses ?? []).map((row, index) => {
+    const directImpacts = row.directImpacts ?? [];
+    const indirectImpacts = row.indirectImpacts ?? [];
+    const currentResult = row.hasPassingResult
+      ? renderStatusBadge("Đã đạt", "success")
+      : row.hasPublishedGrade ? renderStatusBadge("Chưa đạt", "warning") : "";
     const inputs = (row.prerequisites ?? []).map(({ subject: course, passedBeforeSemester }) =>
       `<li><span>${esc(subject(course))}</span><small>${passedBeforeSemester === true ? "Đã đạt" : passedBeforeSemester === false ? "Chưa đạt" : "Chưa đủ dữ liệu"}</small></li>`).join("");
+    const inputStatus = renderStatusBadge(
+      label[row.prerequisiteStatus], row.prerequisiteStatus === "SATISFIED" ? "success" : "warning",
+    );
+    let impactContent = "<p>Đã có kết quả đạt; không áp dụng giả định trượt.</p>";
+    if (row.failureAssumptionApplicable) {
+      const { roots, maximumDepth } = prerequisiteImpactTree(row, directImpacts, indirectImpacts);
+      impactContent = `<div class="advisor-impact-heading">
+        <strong>Nếu không đạt học phần này</strong>
+        ${roots.size ? `<span>${directImpacts.length} trực tiếp · ${indirectImpacts.length} gián tiếp</span>` : ""}
+      </div>
+      ${roots.size ? `<div class="advisor-impact-tree" style="--advisor-tree-depth: ${maximumDepth}">${renderPrerequisiteTree(roots)}</div>`
+        : "<p>Không ghi nhận học phần bị ảnh hưởng.</p>"}`;
+    }
+    const isExpanded = index === 0;
+    const panelId = `advisor-course-panel-${index}`;
     return `<section class="advisor-course-branch">
-      <h3><span>${esc(subject(row.subject))}</span><small>${esc(label[row.prerequisiteStatus])}</small></h3>
-      <div class="advisor-course-body">
-        ${inputs ? `<p class="muted">Đầu vào trước kỳ</p><ul class="advisor-inputs">${inputs}</ul>` : '<p class="muted">Không có điều kiện đầu vào được ghi nhận.</p>'}
-        ${!row.failureAssumptionApplicable ? "<p>Đã có kết quả đạt; không áp dụng giả định trượt.</p>"
-          : `<p class="muted">Giả định riêng: nếu không đạt học phần này</p>${paths.join("") || "<p>Không ghi nhận học phần bị ảnh hưởng.</p>"}`}
-      </div></section>`;
+      <button type="button" class="advisor-course-toggle" aria-expanded="${isExpanded}" aria-controls="${panelId}">
+        <span class="advisor-impact-subject">
+          <strong>${esc(row.subject.subjectName || row.subject.subjectCode || "Học phần")}</strong>
+          ${row.subject.subjectName && row.subject.subjectCode ? `<small class="advisor-impact-code">${esc(row.subject.subjectCode)}</small>` : ""}
+        </span>
+        ${currentResult}
+      </button>
+      <div class="advisor-course-panel" id="${panelId}"${isExpanded ? "" : " inert"}>
+        <div class="advisor-course-panel-content">
+          <div class="advisor-course-body">
+            <div class="advisor-course-input-heading"><strong>Điều kiện đầu vào</strong>${inputStatus}</div>
+            ${inputs ? `<ul class="advisor-inputs">${inputs}</ul>` : '<p class="muted">Không có điều kiện đầu vào được ghi nhận.</p>'}
+            ${impactContent}
+          </div>
+        </div>
+      </div>
+    </section>`;
   });
   return resultCard(
     "Phân tích tiên quyết",
@@ -224,6 +287,37 @@ function prerequisiteCard(result: PrerequisiteImpactResponse) {
     )) : ""}
     </div>`,
   );
+}
+
+function examScoreDetails(exam: MinimumExamScoreResponse) {
+  const safeScore = exam.minimumExamScoreTwoDecimals;
+  const achievedScore = exam.achievedCourseScore10;
+  const grade = (letter: string | null) => letter ? `<span class="advisor-detail-badge">${esc(letter)}</span>` : "";
+  const solved = exam.minimumExamScore != null;
+  const summary = solved
+    ? `<div class="advisor-exam-primary">
+        <span>${safeScore != null ? "Điểm thi cần nhập" : "Điểm thi tối thiểu"}</span>
+        <strong>${formatAdvisorScore(safeScore ?? exam.minimumExamScore)}</strong>
+        ${safeScore != null ? "<small>Khi ô điểm nhận 2 chữ số thập phân</small>" : ""}
+      </div>
+      ${achievedScore != null ? `<div class="advisor-exam-outcome">
+        <span>${safeScore == null || safeScore === exam.minimumExamScore
+          ? "Tổng kết dự kiến" : `Tổng kết khi thi ${formatAdvisorScore(exam.minimumExamScore)}`}</span>
+        <strong>${formatAdvisorScore(achievedScore)}</strong>${grade(exam.achievedGradeLetter)}
+      </div>` : ""}`
+    : exam.status === "UNREACHABLE" && exam.maximumCourseScore10 != null
+      ? `<div class="advisor-exam-outcome">
+          <span>Tổng kết cao nhất khi thi 10</span>
+          <strong>${formatAdvisorScore(exam.maximumCourseScore10)}</strong>${grade(exam.maximumGradeLetter)}
+        </div>`
+      : "";
+  return `<div class="advisor-exam-detail-panel">
+    ${summary}
+    <dl class="advisor-exam-inputs">
+      <div><dt>TP1</dt><dd>${formatAdvisorScore(exam.componentScore1)}</dd></div>
+      <div><dt>TP2</dt><dd>${formatAdvisorScore(exam.componentScore2)}</dd></div>
+    </dl>
+  </div>`;
 }
 
 function examCard(exam: MinimumExamScoreResponse) {
@@ -267,9 +361,6 @@ function examCard(exam: MinimumExamScoreResponse) {
         <div><small>Mục tiêu</small><strong>${esc(exam.targetGradeLetter ?? "—")}</strong><small>≥ ${formatAdvisorScore(exam.targetMinimumScore10)} hệ 10</small></div>
       </div>`
     : "";
-  const details = `<p>TP1: ${formatAdvisorScore(exam.componentScore1)} · TP2: ${formatAdvisorScore(exam.componentScore2)}</p>
-    ${solved && exam.minimumExamScoreTwoDecimals != null ? `<p>Nếu nhập 2 chữ số thập phân: ${formatAdvisorScore(exam.minimumExamScoreTwoDecimals)}</p>` : ""}
-    ${solved && exam.achievedCourseScore10 != null ? `<p>Tổng kết tại mức thi này: ${esc(courseResult(exam.achievedCourseScore10, exam.achievedGradeLetter))}</p>` : ""}`;
   return resultCard(
     "Điểm thi tối thiểu",
     "calc",
@@ -278,7 +369,7 @@ function examCard(exam: MinimumExamScoreResponse) {
       <p data-advisor-reveal>${esc(exam.message)}</p>
       ${summary}
       <div class="advisor-exam-details" data-advisor-reveal>
-        ${advisorResultLink("Chi tiết điểm", details, "Chi tiết điểm và cách nhập")}
+        ${advisorResultLink("Chi tiết điểm", examScoreDetails(exam), "Chi tiết điểm và cách nhập")}
       </div>
       </div>`,
   );
@@ -441,25 +532,115 @@ function academicArtifacts(payload: AdvisorAnswer["payload"], gpaExplanation: st
     : "";
 }
 
-function inlineReferenceLabel(citation: CitationResponse, content: string) {
-  if (!citation.referenceCode) return "";
-  const label = `[${citation.referenceCode}]`;
-  return content.includes(label) ? label : "";
+const citationArticleHeading = /^Điều\s+(\d+[a-z]?)\s*[.):–—-]\s+\S/iu;
+const citationDocumentReference = /^(?:Quyết định|Thông tư|Nghị định|Luật)\s+(?:số\s+)?\d/iu;
+
+function citationDocumentHeading(line: string) {
+  return /\p{L}/u.test(line) && line === line.toLocaleUpperCase("vi");
 }
 
-function citationTitle(citation: CitationResponse, content: string) {
-  return [
-    inlineReferenceLabel(citation, content),
-    citation.sourceTitle,
-    citation.pageNumber != null && `Trang ${citation.pageNumber}`,
-  ].filter(Boolean).join(" · ");
+function citationStandaloneLine(line: string) {
+  return /^(?:Điều|Chương|Mục|Phần)\s+\S/iu.test(line)
+    || citationDocumentReference.test(line) || citationDocumentHeading(line);
 }
 
-function citationSnippet(citation: CitationResponse) {
-  const snippet = citation.snippet?.trim() ? citation.snippet : "";
-  const excerpt = citation.sourceAvailable
-    ? snippet || "Nguồn này không có đoạn trích để hiển thị."
-    : "Nguồn này không còn khả dụng.";
+function citationBlockStart(line: string) {
+  return citationStandaloneLine(line) || /^(?:\d+[.)]|[a-zđ]\)|[-–—•])\s+/iu.test(line);
+}
+
+function cleanCitationLines(originalLines: string[], pageNumber: number | null) {
+  const lines = [...originalLines];
+  const pageLabel = `Trang ${pageNumber}`.toLocaleLowerCase("vi");
+  const trimBlankEdges = () => {
+    while (lines[0] === "") lines.shift();
+    while (lines.at(-1) === "") lines.pop();
+  };
+  trimBlankEdges();
+  if (pageNumber != null && lines.length > 1) {
+    if (lines[0].toLocaleLowerCase("vi") === pageLabel) lines.shift();
+    const firstLine = lines[0];
+    const nextBlock = lines.find((line, index) => index > 0 && line) ?? "";
+    // Số đứng riêng trước một tiêu đề có thể là số trang in, lệch một trang so với PDF.
+    if (/^\d+$/u.test(firstLine) && lines[1] === "" && citationStandaloneLine(nextBlock)
+      && (Number(firstLine) === pageNumber || Number(firstLine) === pageNumber - 1)) lines.shift();
+    if (lines.at(-1)?.toLocaleLowerCase("vi") === pageLabel) lines.pop();
+    trimBlankEdges();
+  }
+  const firstLine = lines[0] ?? "";
+  const nextBlock = lines.find((line, index) => index > 0 && line) ?? "";
+  // Chỉ gỡ phần đuôi của tiêu đề viết hoa khi ngay sau nó là dòng số hiệu văn bản.
+  const clippedHeading = citationDocumentHeading(firstLine)
+    && /^(?:\p{Lu}\p{M}*\s+)?CỦA\s+\p{Lu}/u.test(firstLine)
+    && citationDocumentReference.test(nextBlock);
+  const clippedSentence = /^\p{Ll}[\p{L}\p{M} ]{0,47}\.$/u.test(firstLine)
+    && citationBlockStart(nextBlock);
+  if (clippedHeading || clippedSentence) lines.shift();
+  if (lines.length > 1 && /^(?:\d+[.)]|[a-zđ]\))$/iu.test(lines.at(-1) ?? "")) lines.pop();
+  trimBlankEdges();
+
+  const lastLine = lines.at(-1) ?? "";
+  const endsWithArticleReference = citationDocumentReference.test(lastLine) && /·\s*Trang gốc\s+\d/iu.test(lastLine);
+  let lastHeadingIndex = lines.length - 1;
+  if (endsWithArticleReference) {
+    lastHeadingIndex--;
+    while (lines[lastHeadingIndex] === "") lastHeadingIndex--;
+  }
+  // Tiêu đề điều kế tiếp có thể còn sót ở cuối đoạn dù thân điều đã bị cắt.
+  if (lastHeadingIndex > 0 && citationArticleHeading.test(lines[lastHeadingIndex])
+    && lines.slice(0, lastHeadingIndex).some((line) => line && !citationStandaloneLine(line))) {
+    lines.splice(lastHeadingIndex);
+    trimBlankEdges();
+  }
+  return lines;
+}
+
+function focusCitationArticle(lines: string[], content: string, citation: CitationResponse, isOnlySource: boolean) {
+  const answer = content.toLocaleLowerCase("vi");
+  const title = citation.sourceTitle.trim().toLocaleLowerCase("vi");
+  if (!isOnlySource && (!title || !answer.includes(title))) return null;
+  const references = [...answer.matchAll(/(?<![\p{L}\p{N}])điều\s+(\d+[a-z]?)(?![\p{L}\p{N}])(\s*(?:[-–—]|đến|và|,)\s*\d+)?/gu)];
+  const articleNumbers = new Set(references.map((match) => match[1]));
+  if (articleNumbers.size !== 1 || references.some((match) => match[2])) return null;
+  const headings = lines.flatMap((line, index) => {
+    const article = line.match(citationArticleHeading)?.[1];
+    return article ? [{ article: article.toLowerCase(), index }] : [];
+  });
+  const matchingHeadings = headings.filter(({ article }) => articleNumbers.has(article));
+  if (matchingHeadings.length !== 1) return null;
+  const start = matchingHeadings[0].index;
+  let end = headings.find(({ index }) => index > start)?.index ?? lines.length;
+  // Dòng tên văn bản ngay trước điều tiếp theo thuộc về điều đó.
+  if (end < lines.length && end - 2 > start && citationDocumentHeading(lines[end - 2])
+    && citationDocumentReference.test(lines[end - 1])) end -= 2;
+  return end - start > 1 && (start > 0 || end < lines.length) ? lines.slice(start, end) : null;
+}
+
+function formatCitationExcerpt(lines: string[]) {
+  const paragraphs: string[] = [];
+  let previousLine = "";
+  for (const line of lines) {
+    if (!line && !previousLine) continue;
+    if (!line || !previousLine || citationBlockStart(line) || citationStandaloneLine(previousLine)
+      || /[.!?;:]$/u.test(previousLine)) {
+      paragraphs.push(line);
+    } else {
+      paragraphs[paragraphs.length - 1] += ` ${line}`;
+    }
+    previousLine = line;
+  }
+  return paragraphs.join("\n").trim();
+}
+
+function citationSnippet(citation: CitationResponse, content: string, isOnlySource: boolean) {
+  const original = citation.sourceAvailable ? citation.snippet?.trim() : "";
+  if (!original) {
+    return `<p class="advisor-source-excerpt">${citation.sourceAvailable
+      ? "Nguồn này không có đoạn trích để hiển thị." : "Nguồn này không còn khả dụng."}</p>`;
+  }
+  const originalLines = original.split(/\r\n?|\n/u).map((line) => line.trim());
+  const cleanedLines = cleanCitationLines(originalLines, citation.pageNumber);
+  const focusedLines = focusCitationArticle(cleanedLines, content, citation, isOnlySource);
+  const excerpt = formatCitationExcerpt(focusedLines ?? cleanedLines) || original;
   return `<p class="advisor-source-excerpt">${esc(excerpt)}</p>`;
 }
 
@@ -470,11 +651,10 @@ function createCitationList(citations: CitationResponse[], content: string) {
   list.setAttribute("role", "group");
   list.setAttribute("aria-label", "Nguồn");
   list.innerHTML = `<span class="advisor-source-label">Nguồn:</span>
-    ${citations.map((citation) => {
-      const label = [inlineReferenceLabel(citation, content), citation.sourceTitle]
-        .filter(Boolean).join(" ");
-      return advisorResultLink(label, citationSnippet(citation), citationTitle(citation, content));
-    }).join("")}`;
+    ${citations.map((citation) =>
+      advisorResultLink(citation.sourceTitle, citationSnippet(citation, content, citations.length === 1),
+        citation.sourceTitle, citation.pageNumber),
+    ).join("")}`;
   return list;
 }
 

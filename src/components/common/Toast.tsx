@@ -42,7 +42,7 @@ function ToastMessage({
   const closing = closingNotice === notice;
 
   useEffect(() => {
-    const duration = closing ? NOTICE_EXIT_MS : expanded ? null : notificationDuration(tone);
+    const duration = closing ? NOTICE_EXIT_MS : expanded ? null : notificationDuration(tone, notice.durationMs);
     if (duration === null) return;
     const timer = window.setTimeout(
       () => closing ? onDismiss(id) : setClosingNotice(notice),

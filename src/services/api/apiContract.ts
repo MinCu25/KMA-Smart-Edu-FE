@@ -1048,7 +1048,7 @@ export interface ChatRequest {
   sessionId?: Nullable<string>; // Chuỗi Long; bỏ/null/blank để bắt đầu hội thoại mới.
 }
 export interface CitationResponse {
-  referenceCode: Nullable<string>; // Ví dụ K123 tương ứng [K123] trong content; legacy có thể null.
+  referenceCode: Nullable<string>; // Mã tham chiếu nội bộ, có thể null với nguồn cũ.
   chunkId: Nullable<ID>;
   sourceId: Nullable<ID>;
   sourceTitle: string;
