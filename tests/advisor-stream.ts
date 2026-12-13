@@ -305,7 +305,7 @@ const burst = setup();
 const progress = burst.createProgressQueue();
 const burstGroup = burst.container.firstElementChild;
 progress.enqueue(burst.activity.startAnalysis);
-progress.enqueue(() => burst.activity.showIntentClassified("Đang xử lý tác vụ học vụ"));
+progress.enqueue(() => burst.activity.showIntentClassified("Đã xác định yêu cầu"));
 progress.enqueue(() => burst.activity.startTool("exam", "Đang tính điểm thi"));
 progress.enqueue(() => burst.activity.finishTool("exam"));
 progress.enqueue(() => burst.activity.showPreview("Điểm thi tối thiểu", false));
@@ -317,18 +317,21 @@ assert.deepEqual(stepsOf(burstGroup).map((step) => step.textContent), ["Đang ph
 burst.advanceTo(600);
 assert.deepEqual(stepsOf(burstGroup).map((step) => step.textContent), [
   "Đang phân tích yêu cầu.",
-  "Đang xử lý tác vụ học vụ...",
+  "Đã xác định yêu cầu.",
 ]);
+assert.equal(stepsOf(burstGroup)[1].getAttribute("data-running"), undefined);
 burst.advanceTo(1199);
 assert.equal(stepsOf(burstGroup).length, 2);
 burst.advanceTo(1200);
 assert.equal(stepsOf(burstGroup)[2].textContent, "Đang tính điểm thi...");
+assert.equal(stepsOf(burstGroup)[2].getAttribute("data-running"), "");
 assert.match(stepsOf(burstGroup)[2].className, /advisor-reveal-item/);
 burst.advanceTo(1799);
 assert.equal(burstGroup.open, true);
 assert.equal(burst.container.children.length, 1);
 burst.advanceTo(1800);
-assert.equal(stepsOf(burstGroup)[2].textContent, "Đang tính điểm thi.");
+assert.equal(stepsOf(burstGroup)[2].textContent, "Đã tính điểm thi.");
+assert.equal(stepsOf(burstGroup)[2].getAttribute("data-running"), undefined);
 assert.equal(burstGroup.open, false);
 assert.equal(burst.container.lastElementChild?.textContent, "Điểm thi tối thiểu là 7.");
 assert.equal(burst.timerCount, 0);
@@ -338,7 +341,7 @@ const stoppedProgress = stopped.createProgressQueue();
 const stoppedGroup = stopped.container.firstElementChild;
 stoppedProgress.enqueue(stopped.activity.startAnalysis);
 stopped.advanceTo(850);
-stoppedProgress.enqueue(() => stopped.activity.showIntentClassified("Đang xử lý tác vụ học vụ"));
+stoppedProgress.enqueue(() => stopped.activity.showIntentClassified("Đã xác định yêu cầu"));
 assert.equal(stepsOf(stoppedGroup).length, 2, "Không thêm độ trễ nếu bước trước đã hiện đủ lâu");
 stoppedProgress.enqueue(() => stopped.activity.startTool("discarded", "Đang tra cứu"));
 stoppedProgress.cancel();
@@ -361,13 +364,14 @@ assert.equal(streamedIntent.container.children[1], intentText);
 assert.equal(intentText.textContent, "Mình sẽ xem điều kiện tiên quyết....");
 assert.equal(streamedIntent.activity.streamedText, "");
 
-streamedIntent.activity.showIntentClassified("Đang xử lý tác vụ học vụ…");
+streamedIntent.activity.showIntentClassified("Đã xác định yêu cầu");
 const classifiedGroup = streamedIntent.container.children[2];
 assert.equal(intentStep.textContent, "Đang phân tích yêu cầu.");
 assert.equal(intentGroup.open, false);
 assert.equal(intentText.textContent, "Mình sẽ xem điều kiện tiên quyết.");
 assert.equal(intentText.getAttribute("data-streaming"), undefined);
-assert.equal(stepsOf(classifiedGroup)[0].textContent, "Đang xử lý tác vụ học vụ...");
+assert.equal(stepsOf(classifiedGroup)[0].textContent, "Đã xác định yêu cầu.");
+assert.equal(stepsOf(classifiedGroup)[0].getAttribute("data-running"), undefined);
 streamedIntent.activity.showIntentPreview("Mình sẽ", false);
 streamedIntent.activity.showIntentPreview(" đối chiếu từng môn.", false);
 const handoffText = streamedIntent.container.children[3];
@@ -436,12 +440,12 @@ assert.equal(firstStep.lastElementChild?.getAttribute("aria-hidden"), "true");
 activity.startAnalysis();
 assert.equal(stepsOf(firstGroup)[0], firstStep);
 assert.equal(firstStep.textContent, "Đang phân tích yêu cầu...");
-activity.showIntentClassified("Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
+activity.showIntentClassified("Đã xác định yêu cầu");
 assert.equal(stepsOf(firstGroup)[0], firstStep);
 assert.equal(stepsOf(firstGroup).length, 2);
 assert.equal(firstStep.textContent, "Đang phân tích yêu cầu.");
 const classifiedStep = stepsOf(firstGroup)[1];
-assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ...");
+assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu.");
 firstGroup.open = false;
 ordered.advanceTo(2100);
 assert.equal(firstGroup.firstElementChild.textContent, "Đang xử lý 2s");
@@ -465,17 +469,24 @@ assert.equal(firstGroup.open, false);
 assert.equal(firstGroup.firstElementChild.textContent, "Xử lý hoàn tất");
 assert.equal(firstGroup.firstElementChild.getAttribute("aria-expanded"), "false");
 assert.equal(firstStep.textContent, "Đang phân tích yêu cầu.");
-assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu. Tiến hành xử lý tác vụ.");
+assert.equal(classifiedStep.textContent, "Đã xác định yêu cầu.");
 assert.equal(ordered.timerCount, 0);
 activity.showPreview("", true);
 assert.equal(intro.textContent, "Mình sẽ kiểm tra 📚!");
 
 activity.startTool("knowledge-1", "Đang tra cứu tài liệu học vụ… ");
 const tools = ordered.container.children[2];
+assert.equal(stepsOf(tools)[0].textContent, "Đang tra cứu tài liệu học vụ...");
+assert.equal(stepsOf(tools)[0].lastElementChild?.children.length, 3);
 activity.finishTool("knowledge-1");
-assert.equal(stepsOf(tools)[0].textContent, "Đang tra cứu tài liệu học vụ.");
+assert.equal(stepsOf(tools)[0].textContent, "Đã tra cứu tài liệu học vụ.");
 assert.equal(tools.open, true);
+// Bộ đếm nhóm tiếp tục chạy trong lúc chờ phản hồi sau khi tra cứu xong.
+ordered.advanceTo(17100);
+assert.equal(tools.firstElementChild.textContent, "Đang xử lý 15s");
 activity.startTool("knowledge-2", "Đang kiểm tra nguồn...");
+assert.equal(tools.firstElementChild.textContent, "Đang xử lý 15s");
+assert.equal(stepsOf(tools)[1].textContent, "Đang kiểm tra nguồn...");
 activity.finishTool("knowledge-2", "Nguồn tạm thời không khả dụng");
 assert.equal(
   stepsOf(tools)[1].textContent,
@@ -483,7 +494,9 @@ assert.equal(
 );
 assert.equal(ordered.container.children.length, 3);
 
+assert.equal(stepsOf(tools)[1].getAttribute("data-running"), undefined);
 activity.showPreview("Điều kiện ban đầu", false);
+assert.equal(tools.firstElementChild.textContent, "Xử lý hoàn tất");
 const clarification = ordered.container.children[3];
 activity.showPreview("*", true);
 activity.showPreview("*Điều kiện", false);
@@ -565,11 +578,11 @@ assert.equal(overlapping.timerCount, 0);
 // Nếu không có bản xem trước hoặc tool, dùng văn bản đã hậu kiểm ngay khi nhận.
 const confirmed = setup();
 confirmed.activity.startAnalysis();
-confirmed.activity.showIntentClassified("Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ…");
+confirmed.activity.showIntentClassified("Đã xác định yêu cầu");
 const confirmedSteps = stepsOf(confirmed.container.firstElementChild);
 assert.deepEqual(confirmedSteps.map((step) => step.textContent), [
   "Đang phân tích yêu cầu.",
-  "Đã xác định yêu cầu. Đang tra cứu tài liệu học vụ...",
+  "Đã xác định yêu cầu.",
 ]);
 confirmed.activity.showPreview("", true);
 confirmed.activity.showPreview(" ", false);
@@ -1116,8 +1129,9 @@ assert.match(singleExamMarkup, /Toán &lt;rời rạc&gt;/);
 assert.match(singleExamMarkup, /<small>Thi tối thiểu<\/small><strong>8\.943<\/strong>/);
 assert.match(singleExamMarkup, /data-advisor-result-detail="Chi tiết điểm và cách nhập"/);
 assert.match(singleExamMarkup, /aria-haspopup="dialog" aria-controls="modal">Chi tiết điểm<\/button><template><div class="advisor-exam-detail-panel">/);
+assert.match(singleExamMarkup, /<span>Điểm thi KTHP cần đạt<\/span>/);
 assert.match(singleExamMarkup, /<strong>8\.95<\/strong>/);
-assert.match(singleExamMarkup, /Khi ô điểm nhận 2 chữ số thập phân/);
+assert.doesNotMatch(singleExamMarkup, /Khi ô điểm nhận 2 chữ số thập phân/);
 assert.match(singleExamMarkup, /Tổng kết khi thi 8\.943/);
 assert.match(singleExamMarkup, /<span class="advisor-detail-badge">A<\/span>/);
 assert.match(singleExamMarkup, /<dt>TP1<\/dt><dd>8\.00<\/dd>/);

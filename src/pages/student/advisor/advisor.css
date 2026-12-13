@@ -3376,7 +3376,6 @@ html .live-advisor-result .result-body {
   font-size: 2.15rem;
   line-height: 1.1;
 }
-.advisor-exam-primary > small,
 .advisor-exam-inputs dt {
   color: var(--muted);
 }
@@ -3805,6 +3804,11 @@ html .live-advisor-result .result-body {
 .advisor-text-block[data-streaming],
 .advisor-stream-dots {
   animation: advisor-dot-cycle 1.5s steps(1, end) infinite;
+}
+/* Hiện đủ ba dấu chấm trong khoảng 600 ms khi các event tiến độ đến sát nhau. */
+.advisor-progress-steps > [data-running] > .advisor-stream-dots {
+  animation-duration: 800ms;
+  animation-delay: -160ms;
 }
 .advisor-text-block .advisor-stream-dots {
   animation: none;

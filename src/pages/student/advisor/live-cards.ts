@@ -296,9 +296,8 @@ function examScoreDetails(exam: MinimumExamScoreResponse) {
   const solved = exam.minimumExamScore != null;
   const summary = solved
     ? `<div class="advisor-exam-primary">
-        <span>${safeScore != null ? "Điểm thi cần nhập" : "Điểm thi tối thiểu"}</span>
+        <span>${safeScore != null ? "Điểm thi KTHP cần đạt" : "Điểm thi tối thiểu"}</span>
         <strong>${formatAdvisorScore(safeScore ?? exam.minimumExamScore)}</strong>
-        ${safeScore != null ? "<small>Khi ô điểm nhận 2 chữ số thập phân</small>" : ""}
       </div>
       ${achievedScore != null ? `<div class="advisor-exam-outcome">
         <span>${safeScore == null || safeScore === exam.minimumExamScore

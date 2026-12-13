@@ -581,7 +581,7 @@ export function createAdvisorActivity(
       if (!modelStep || !progressLabel) return;
       closeTextBlock();
       finishModelStep();
-      modelStep = addStep(progressLabel);
+      finishStep(addStep(progressLabel));
       onUpdate();
       return true;
     },
@@ -604,6 +604,7 @@ export function createAdvisorActivity(
       const step = runningTools.get(toolCallId);
       if (!step) return;
       runningTools.delete(toolCallId);
+      if (!failureMessage) step.label.data = step.label.data.replace(/^Đang\s+/u, "Đã ");
       finishStep(step, failureMessage);
       onUpdate();
     },
