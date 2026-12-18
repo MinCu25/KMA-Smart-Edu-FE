@@ -7,6 +7,7 @@ export const ENDPOINTS = {
   facultyOptions: { method: "GET", url: API_URLS.faculties.list },
   majorOptions: { method: "GET", url: API_URLS.majors.list },
   cohortCreate: { method: "POST", url: API_URLS.cohorts.create },
+  cohortUpdateEndYear: { method: "PATCH", url: API_URLS.cohorts.updateEndYear },
   trainingTypeOptions: { method: "GET", url: API_URLS.trainingTypes.list },
   cohortOptions: { method: "GET", url: API_URLS.cohorts.list },
   createTimetablePlan: { method: "POST", url: API_URLS.timetables.createPlan },

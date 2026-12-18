@@ -122,6 +122,8 @@ const businessMessages: Record<number, string> = {
   4123: "Học phần còn được sử dụng trong phân công giảng dạy.",
   4124: "Năm tuyển sinh hoặc mã khóa đã được sử dụng.",
   4125: "Đã hết dải mã khóa tuyển sinh khả dụng.",
+  4126: "Không tìm thấy khóa tuyển sinh.",
+  4127: "Khóa đã có lớp nhập học nên không thể sửa năm kết thúc.",
   4130: "Không tìm thấy phương án nhập học.",
   4131: "Cấu hình sĩ số nhập học chưa hợp lệ.",
   4132: "Phương án nhập học đã thay đổi. Hãy tải lại và đối chiếu dữ liệu trước khi thực hiện lại.",

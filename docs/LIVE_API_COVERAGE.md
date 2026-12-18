@@ -9,7 +9,7 @@ Nguồn chuẩn: [API_SPECIFICATION.md](./API_SPECIFICATION.md) và [fe-api-cont
 | Phiên và hồ sơ | [AuthContext.tsx](../src/context/AuthContext.tsx): login, refresh, logout, đổi mật khẩu; [LiveAccountPage.tsx](../src/pages/auth/LiveAccountPage.tsx): GET/PATCH hồ sơ SV |
 | Tài khoản | [AccountsPage.tsx](../src/pages/system-admin/AccountsPage.tsx): danh sách, GET detail trước thao tác, lock/unlock/reset |
 | Sinh viên/GV/học phần/kỳ/lớp | [ListPage.tsx](../src/pages/live/ListPage.tsx), [catalog.ts](../src/pages/live/catalog.ts), [ActionForm.tsx](../src/pages/live/ActionForm.tsx); [Opening.tsx](../src/pages/live/Opening.tsx) mở lớp |
-| Danh mục và nhập học | [Admission.tsx](../src/pages/live/Admission.tsx), [AdministrativeClassSelect.tsx](../src/pages/live/AdministrativeClassSelect.tsx), [AdmissionDelivery.tsx](../src/pages/live/AdmissionDelivery.tsx): lookup, tạo khóa, by-scope, import, chỉnh/bỏ applicant, phân bổ, confirm và mail |
+| Danh mục và nhập học | [Admission.tsx](../src/pages/live/Admission.tsx), [AdministrativeClassSelect.tsx](../src/pages/live/AdministrativeClassSelect.tsx), [AdmissionDelivery.tsx](../src/pages/live/AdmissionDelivery.tsx): lookup, tạo khóa cho năm hiện tại, sửa năm kết thúc của khóa chưa có lớp, by-scope, import, chỉnh/bỏ applicant, phân bổ, confirm và mail |
 | Phòng | [RoomsPage.tsx](../src/pages/academic-admin/RoomsPage.tsx): form và payload tạo/sửa theo mã phòng BE tự sinh; chưa nghiệm thu end-to-end |
 | Học vụ/đăng ký | [StudentAcademics.tsx](../src/pages/live/StudentAcademics.tsx): tổng quan, kết quả theo kỳ và chương trình đào tạo; [StudentRegistration.tsx](../src/pages/live/StudentRegistration.tsx): đợt đăng ký do BE chọn, đăng ký/hủy và thử xếp lịch nháp |
 | Lịch và xếp lịch | [WeeklyPage.tsx](../src/pages/live/WeeklyPage.tsx), [TimetablePlanning.tsx](../src/pages/live/TimetablePlanning.tsx): lịch tuần/chính thức, tạo/xem/dừng/áp dụng phương án, công bố/thu hồi |
@@ -120,6 +120,7 @@ Bảng kiểm tra khai báo của [backendContract.ts](../src/services/api/backe
 | GET | `/api/v1/students/me/academic/registration` |
 | GET | `/api/v1/semesters/{semesterId}/timetable` |
 | POST | `/api/v1/cohorts` |
+| PATCH | `/api/v1/cohorts/{cohortId}` |
 | GET | `/api/v1/training-types` |
 
 Khai báo cũ còn tồn tại trong mã, chưa được BE hỗ trợ và không thuộc route Advisor hiện hành:

@@ -6,6 +6,7 @@ export const operationActions: Record<keyof typeof ENDPOINTS, string> = {
   facultyOptions: "tải danh mục khoa",
   majorOptions: "tải danh mục ngành",
   cohortCreate: "tạo khóa tuyển sinh",
+  cohortUpdateEndYear: "sửa năm kết thúc",
   trainingTypeOptions: "tải danh mục hệ đào tạo",
   cohortOptions: "tải danh mục khóa tuyển sinh",
   createTimetablePlan: "gửi yêu cầu xếp lịch",

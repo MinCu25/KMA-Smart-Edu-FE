@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   Mail,
+  Pencil,
   Plus,
 } from "lucide-react";
 import { PortalDialog } from "../../components/common/PortalDialog";
@@ -12,6 +13,7 @@ import { Skeleton, TableSkeleton } from "../../components/common/Skeleton";
 import { useUI } from "../../context/UIContext";
 import { beginOperation } from "../../utils/notifications";
 import { failureNotice, notifyOperationFailure } from "../../utils/operationFeedback";
+import { currentVietnamYear } from "../../utils/formatDate";
 import { admissionConfirmationNotice } from "./admissionFeedback";
 import {
   API_URLS,
@@ -24,6 +26,7 @@ import {
   type ConfirmAdmissionEnrollmentRequest,
   type CreateCohortRequest,
   type MajorResponse,
+  type UpdateCohortEndYearRequest,
 } from "../../services/api/backendContract";
 import { ApiError } from "../../services/api/httpClient";
 import { AdmissionApplicants } from "./AdmissionApplicants";
@@ -33,7 +36,7 @@ import { errorMap } from "./ActionForm";
 import { useLiveRequest, useLiveSpreadsheet } from "./client";
 import "./admission.css";
 
-type Panel = "cohort" | "upload" | "applicants" | "delivery" | "confirm";
+type Panel = "cohort" | "cohortEndYear" | "upload" | "applicants" | "delivery" | "confirm";
 
 export function Admission() {
   const request = useLiveRequest();
@@ -41,7 +44,7 @@ export function Admission() {
   const { notify } = useUI();
   const [cohortId, setCohortId] = useState("");
   const [majorId, setMajorId] = useState("");
-  const [newCohort, setNewCohort] = useState<CohortResponse>();
+  const [savedCohorts, setSavedCohorts] = useState<CohortResponse[]>([]);
   const [catalogRevision, refreshCatalog] = useState(0);
   const [scopeRevision, refreshScope] = useState(0);
   const [applicantsRevision, refreshApplicants] = useState(0);
@@ -73,10 +76,15 @@ export function Admission() {
     catalogRevision,
   );
   const cohortsList = cohorts?.data ?? [];
-  const cohortOptions =
-    newCohort && !cohortsList.some(({ id }) => id === newCohort.id)
-      ? [newCohort, ...cohortsList]
-      : cohortsList;
+  const cohortOptions = [
+    ...savedCohorts.filter((saved) => !cohortsList.some(({ id }) => id === saved.id)),
+    ...cohortsList.map((item) => savedCohorts.find(({ id }) => id === item.id) ?? item),
+  ];
+  useEffect(() => {
+    if (cohorts?.data && !cohorts.pending && !cohorts.error) {
+      setSavedCohorts((current) => current.length ? [] : current);
+    }
+  }, [cohorts?.data, cohorts?.pending, cohorts?.error]);
   const hasScope = Boolean(cohortId && majorId);
   const loadPlan = useCallback(
     () =>
@@ -140,7 +148,9 @@ export function Admission() {
 
   async function run(action: string, work: (operation: ReturnType<typeof beginOperation>) => Promise<void>) {
     if (busy) return;
-    const context = scopeLabel && panel !== "cohort" ? `${action} (${scopeLabel})` : action;
+    const context = scopeLabel && panel !== "cohort" && panel !== "cohortEndYear"
+      ? `${action} (${scopeLabel})`
+      : action;
     const operation = beginOperation(`Đang ${context}…`);
     setBusy(true);
     setError(undefined);
@@ -149,7 +159,8 @@ export function Admission() {
       operation.cancel();
     } catch (failure) {
       const shownInline = panel && failure instanceof ApiError &&
-        (failure.errors.length > 0 || failure.code === 4132 || failure.code === 4141) &&
+        (failure.errors.length > 0 || failure.code === 4132 || failure.code === 4141 ||
+          (panel === "cohortEndYear" && (failure.code === 4126 || failure.code === 4127))) &&
         !failureNotice(failure, context).suppressed;
       if (shownInline) setError({ cause: failure, action: context });
       notifyOperationFailure(failure, context, {
@@ -167,10 +178,25 @@ export function Admission() {
       undefined,
       body,
     );
-    setNewCohort(created);
+    updateCohortCatalog(created);
     selectScope(String(created.id), majorId);
-    refreshCatalog((revision) => revision + 1);
     operation.finish(`Đã tạo khóa tuyển sinh ${created.cohortCode}.`);
+  }
+
+  async function updateCohortEndYear(
+    id: number,
+    body: UpdateCohortEndYearRequest,
+    operation: ReturnType<typeof beginOperation>,
+  ) {
+    const updated = await request<CohortResponse>("cohortUpdateEndYear", id, body);
+    updateCohortCatalog(updated);
+    open();
+    operation.finish(`Đã cập nhật năm kết thúc của khóa ${updated.cohortCode}.`);
+  }
+
+  function updateCohortCatalog(saved: CohortResponse) {
+    setSavedCohorts((current) => [saved, ...current.filter(({ id }) => id !== saved.id)]);
+    refreshCatalog((revision) => revision + 1);
   }
 
   async function upload(file: File, operation: ReturnType<typeof beginOperation>) {
@@ -204,6 +230,7 @@ export function Admission() {
 
   const titles: Record<Panel, string> = {
     cohort: "Tạo niên khóa mới",
+    cohortEndYear: "Sửa năm kết thúc",
     upload: plan ? "Bổ sung hồ sơ từ Excel" : "Nhập danh sách trúng tuyển",
     applicants: "Danh sách hồ sơ",
     delivery: "Tiến độ và chi tiết thông báo",
@@ -285,14 +312,26 @@ export function Admission() {
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          className="btn"
-          aria-haspopup="dialog"
-          onClick={() => open("cohort")}
-        >
-          <Plus size={16} aria-hidden="true" /> Tạo niên khóa mới
-        </button>
+        <div className="admission-actions admission-cohort-actions">
+          <button
+            type="button"
+            className="btn"
+            aria-haspopup="dialog"
+            disabled={busy}
+            onClick={() => open("cohort")}
+          >
+            <Plus size={16} aria-hidden="true" /> Tạo niên khóa mới
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-haspopup="dialog"
+            disabled={busy || cohort?.startYear == null}
+            onClick={() => open("cohortEndYear")}
+          >
+            <Pencil size={16} aria-hidden="true" /> Sửa năm kết thúc
+          </button>
+        </div>
         {(majors?.error || cohorts?.error) && (
           <div className="admission-scope-error">
             <p role="alert">{majors?.error || cohorts?.error}</p>
@@ -450,7 +489,7 @@ export function Admission() {
       {panel && (
         <PortalDialog
           title={titles[panel]}
-          subtitle={panel === "cohort" ? undefined : scopeLabel}
+          subtitle={panel === "cohortEndYear" ? cohort?.cohortCode : panel === "cohort" ? undefined : scopeLabel}
           busy={busy}
           onClose={() => open()}
           wide={panel === "applicants" || panel === "delivery"}
@@ -476,49 +515,24 @@ export function Admission() {
               <button type="button" className="btn" onClick={reloadPlan}>Cập nhật dữ liệu</button>
             )}
             {panel === "cohort" && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const data = new FormData(event.currentTarget);
-                  const startYear = Number(data.get("startYear"));
-                  const endYear = Number(data.get("endYear"));
-                  if (endYear <= startYear) {
-                    notify("Năm kết thúc phải sau năm bắt đầu.", "warning", "Chưa thể tạo khóa tuyển sinh");
-                    return;
-                  }
+              <CohortYearForm
+                startYear={currentVietnamYear()}
+                submitLabel="Tạo niên khóa"
+                onSubmit={(startYear, endYear) => {
                   void run("tạo khóa tuyển sinh", (operation) => createCohort({ startYear, endYear }, operation));
                 }}
-              >
-                <p className="admission-note">
-                  Mỗi năm tuyển sinh có một niên khóa dùng chung cho các ngành.
-                </p>
-                <div className="academic-fields">
-                  <label>
-                    Năm bắt đầu
-                    <input
-                      name="startYear"
-                      type="number"
-                      min="1"
-                      max="9998"
-                      defaultValue={new Date().getFullYear()}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Năm kết thúc
-                    <input
-                      name="endYear"
-                      type="number"
-                      min="2"
-                      max="9999"
-                      required
-                    />
-                  </label>
-                </div>
-                <div className="admission-actions admission-dialog-actions">
-                  <button className="btn primary">Tạo niên khóa</button>
-                </div>
-              </form>
+              />
+            )}
+            {panel === "cohortEndYear" && cohort?.startYear != null && (
+              <CohortYearForm
+                startYear={cohort.startYear}
+                initialEndYear={cohort.endYear}
+                submitLabel="Lưu năm kết thúc"
+                submissionBlocked={error?.cause.code === 4127}
+                onSubmit={(_, endYear) => {
+                  void run("sửa năm kết thúc", (operation) => updateCohortEndYear(cohort.id, { endYear }, operation));
+                }}
+              />
             )}
             {panel === "upload" && (
               <form
@@ -640,6 +654,52 @@ export function Admission() {
         </PortalDialog>
       )}
     </section>
+  );
+}
+
+function CohortYearForm({
+  startYear,
+  initialEndYear,
+  submitLabel,
+  submissionBlocked,
+  onSubmit,
+}: {
+  startYear: number;
+  initialEndYear?: number | null;
+  submitLabel: string;
+  submissionBlocked?: boolean;
+  onSubmit: (startYear: number, endYear: number) => void;
+}) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (submissionBlocked) return;
+        const endYear = Number(new FormData(event.currentTarget).get("endYear"));
+        onSubmit(startYear, endYear);
+      }}
+    >
+      <div className="academic-fields">
+        <label>
+          Năm bắt đầu
+          <input type="number" value={startYear} readOnly />
+        </label>
+        <label>
+          Năm kết thúc
+          <input
+            name="endYear"
+            type="number"
+            min={startYear + 1}
+            max="9999"
+            defaultValue={initialEndYear ?? ""}
+            required
+          />
+        </label>
+      </div>
+      <div className="admission-actions admission-dialog-actions">
+        <button type="submit" className="btn primary" disabled={submissionBlocked}>{submitLabel}</button>
+      </div>
+    </form>
   );
 }
 

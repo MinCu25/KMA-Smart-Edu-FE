@@ -56,9 +56,13 @@
 
 .admission-scope {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
   align-items: end;
   gap: 0.75rem;
+}
+
+.admission-cohort-actions {
+  grid-column: 1 / -1;
 }
 
 .admission-scope-error {
@@ -404,11 +408,6 @@
   .admission-scope,
   .admission-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .admission-scope > .btn {
-    justify-self: start;
-    grid-column: 1 / -1;
   }
 
   .admission-filters label:first-child {

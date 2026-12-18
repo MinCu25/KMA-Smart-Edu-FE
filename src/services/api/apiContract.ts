@@ -171,8 +171,11 @@ export interface CohortResponse {
 }
 // Tạo khóa dùng chung cho các ngành; không gửi mã/STT hoặc field khác, kể cả null.
 export interface CreateCohortRequest {
-  startYear: number; // Số nguyên 1–9998, duy nhất kể cả lịch sử đã xóa mềm.
+  startYear: number; // Năm hiện tại theo giờ Việt Nam, duy nhất kể cả lịch sử đã xóa mềm.
   endYear: number; // Số nguyên 2–9999 và lớn hơn startYear; không cố định thời gian đào tạo.
+}
+export interface UpdateCohortEndYearRequest {
+  endYear: number; // Số nguyên 2–9999 và lớn hơn năm bắt đầu đã lưu.
 }
 export interface MajorResponse {
   id: ID;
@@ -1149,6 +1152,7 @@ export const API_URLS = {
   cohorts: {
     list: API_BASE_PATH + "/cohorts", // GET trả CohortResponse[], ID giảm dần; có cả khóa cũ.
     create: API_BASE_PATH + "/cohorts", // POST CreateCohortRequest, 201 trả CohortResponse trong ApiResponse.
+    updateEndYear: (id: ID) => API_BASE_PATH + "/cohorts/" + encodePathId(id),
   },
   majors: {
     list: API_BASE_PATH + "/majors", // GET trả MajorResponse[], mã ngành tăng dần; gồm ACTIVE/INACTIVE.
